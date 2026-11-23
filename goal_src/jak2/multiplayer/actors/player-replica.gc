@@ -990,7 +990,7 @@
       ((or (player-vehicle-state? cur-state) (focus-test? proc pilot pilot-riding))
        (player-replica-release-vehicle! proc)
        (logclear! (-> proc mask) (process-mask pause sleep actor-pause))
-       (if (mp-player-daxter? record) (go-process proc target-indax-start (the handle #f)) (go-process proc target-stance))
+       (go-process proc target-stance)
        (set! (-> record runtime state-mismatch-count) 0)
        (return #t))
       ((and (nonnull? pilot-info) (nonzero? (-> pilot-info vehicle))) (player-replica-release-vehicle! proc))))
@@ -1073,7 +1073,7 @@
   (mp-player-runtime-clear-flag! record (mp-player-runtime-flags dying dead))
   (set! (-> record runtime state-mismatch-count) 0)
   (set! (-> record runtime last-action-sequence) (-> record action authoritative-sequence))
-  (if (mp-player-daxter? record) (go-process proc target-indax-start (the handle #f)) (go-process proc target-stance))
+  (go-process proc target-stance)
   (player-replica-snap-to-record-on-spawn! proc)
   (player-replica-sync-hit-flash! proc record)
   #t)
@@ -1207,10 +1207,7 @@
                                (player-replica-start-vehicle-entry! proc v-proc seat-index))))))))
                   ((and (or (= cur-state 'target-turret-stance) (= cur-state 'target-turret-get-on))
                         (not (or (= record-state 'target-turret-stance) (= record-state 'target-turret-get-on))))
-                   (send-event proc
-                               'change-state
-                               (if (mp-player-daxter? record) target-indax-start target-stance)
-                               (the handle #f))
+                   (send-event proc 'change-state target-stance)
                    (when (and (nonzero? (-> proc turret))
                               (nonzero? (-> (the-as mp-turret-info-dummy (-> proc turret)) handle)))
                      (let ((turret-proc (the-as mp-base-turret-dummy
@@ -1239,7 +1236,7 @@
   (mp-player-controller-bind-target! *mp-player-controller* player-slot self)
   (remove-setting! 'allow-pause)
   (remove-setting! 'allow-progress)
-  (if (mp-target-daxter? self) (go target-indax-start (the handle #f)) (go target-stance))
+  (go target-stance)
   (none))
 
 (defun player-replica-deactivate! ((record mp-player-record) (reason symbol))
@@ -1332,7 +1329,7 @@
                 (mp-player-runtime-clear-flag! record (mp-player-runtime-flags recovering))
                 (let ((replica (mp-player-record-target record)))
                   (when (and replica (nonzero? replica))
-                    (go-process replica target-indax-spawn-reset))))))
+                    (go-process replica target-stance))))))
           (set! (-> record runtime replica-lifecycle) (player-replica-lifecycle active)))
         (when (not p)
           (set! (-> record runtime replica-lifecycle) (player-replica-lifecycle none))))))

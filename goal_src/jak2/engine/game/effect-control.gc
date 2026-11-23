@@ -143,7 +143,7 @@
                )
          )
     (cond
-      ((and v1-3 (-> v1-3 frame-group))
+      ((nonnull? v1-3 (-> v1-3 frame-group))
        (let* ((s5-0 (-> v1-3 frame-group))
               (f30-0 (+ (* (-> v1-3 frame-num) (-> s5-0 artist-step)) (-> s5-0 artist-base)))
               )

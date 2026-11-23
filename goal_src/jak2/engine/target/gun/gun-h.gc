@@ -211,11 +211,6 @@
                     (not (and (!= (-> tgt riding-along-player-slot) MP_INVALID_PLAYER_SLOT)
                               (nonnull? (get-jak-rider tgt))))))) #t #f))
 
-(defun pilot-gun-pose? ((tgt target))
-  (if (and (nonnull? tgt)
-           (or (focus-test? tgt indax)
-               (and (focus-test? tgt pilot-riding) (not (rider-gun-pose? tgt))))) #t #f))
-
 (defun gun-upper-body-overlay? ((skel joint-control))
   (if (and (nonnull? skel) (nonzero? (-> skel float-channels))
            (= (-> skel generate-frame-function) create-interpolated2-joint-animation-frame)) #t #f))

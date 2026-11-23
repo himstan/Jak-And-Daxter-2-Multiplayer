@@ -217,6 +217,21 @@
   (none)
   )
 
+(defun daxter-movement-pose? ((tgt target))
+  (and (nonnull? tgt)
+       (not (focus-test? tgt indax board))
+       (mp-target-daxter? tgt)))
+
+(defun daxter-player-pose? ((tgt target))
+  (and (nonnull? tgt) (or (focus-test? tgt indax) (daxter-movement-pose? tgt))))
+
+(defbehavior target-update-character-draw! target ()
+  (when (and (nonnull? self (-> self draw)) (mp-target-daxter? self))
+    (unless (nonnull? (-> self sidekick))
+      (target-sidekick-setup #t))
+    (logior! (-> self draw status) (draw-control-status no-draw-bounds2)))
+  (none))
+
 (defun sidekick-player-visual-secrets ((record mp-player-record))
   (if (and record (nonzero? record))
       (if (= (-> record identity player-slot) (mp-local-player-slot))
@@ -304,7 +319,12 @@
     (when (not (nonnull? (-> self arm-ik hand)))
       (let ((elbow-index (cspace-index-by-name self (if (zero? hand) "Lelbow" "Relbow"))))
         (when (>= elbow-index 3)
-          (set! (-> self arm-ik hand) (new 'process 'joint-mod-ik self elbow-index 0.0))))))
+          (set! (-> self arm-ik hand) (new 'process 'joint-mod-ik self elbow-index 0.0)))))
+    (when (not (nonnull? (-> self leg-ik hand)))
+      (let ((knee-index (cspace-index-by-name self (if (zero? hand) "Lknee" "Rknee"))))
+        (when (>= knee-index 3)
+          (set! (-> self leg-ik hand) (new 'process 'joint-mod-ik self knee-index 0.0))
+          (set! (-> self leg-ik hand elbow-pole-vector-axis) (the-as uint 2))))))
   (none))
 
 (defstate sidekick-clone (sidekick)
@@ -410,7 +430,7 @@
       )
       (let ((gp-0 0))
         (cond
-          ((focus-test? (-> self parent 0) indax)
+          ((daxter-player-pose? (-> self parent 0))
            (daxter-update-render-pose! self))
           ((and (not (logtest? (-> self parent 0 focus-status) (focus-status edge-grab)))
                 (> (-> self parent 0 skel float-channels) 0)
@@ -443,7 +463,7 @@
             (joint-control-copy! (-> self skel) (-> self parent 0 skel))
             )
           )
-        (when (not (focus-test? (-> self parent 0) indax))
+        (when (not (daxter-player-pose? (-> self parent 0)))
           (set! (-> self skel generate-frame-function) create-interpolated-joint-animation-frame)
           (set! (-> self skel interp-select 0) 0)
           (set! (-> self skel interp-select 1) 0)
@@ -528,7 +548,7 @@
           )
         0
         )
-      (if (focus-test? (-> self parent 0) indax)
+      (if (daxter-player-pose? (-> self parent 0))
         (daxter-update-render-pose! self)
         (do-joint-math (-> self draw) (-> self node-list) (-> self skel)))
       (when *debug-segment*
@@ -582,7 +602,9 @@
     (set! (-> self draw shadow)
           (the-as
             shadow-geo
-            (if (or (and (movie?) (-> self shadow-in-movie?)) (logtest? (focus-status indax) (-> self parent 0 focus-status)))
+            (if (or (and (movie?) (-> self shadow-in-movie?))
+                    (focus-test? (-> self parent 0) indax)
+                    (mp-target-daxter? (-> self parent 0)))
                 daxter-shadow-mg
                 )
             )
@@ -660,9 +682,15 @@
           (set! (-> self skel) (new 'process 'joint-control (the-as int capacity)))
           (set! (-> self skel effect) effects)))))
   (set! (-> self pose-time) (- (current-time) 1))
+  (quaternion-identity! (-> self swing-quat))
+  (vector-reset! (-> self hang-offset))
+  (set! (-> self stride-phase) 0.0)
+  (set! (-> self crouch) 0.0)
+  (set! (-> self tuck) 0.0)
   (when (nonnull? self)
-    (set! (-> self arm-ik 0) #f)
-    (set! (-> self arm-ik 1) #f))
+    (dotimes (side 2)
+      (set! (-> self arm-ik side) #f)
+      (set! (-> self leg-ik side) #f)))
   (logior! (-> self skel status) (joint-control-status sync-math blend-shape eye-anim))
   (set! (-> self draw light-index) (the-as uint 30))
   (set! (-> self draw pc-eye-instance-id) MP_INVALID_PLAYER_SLOT)

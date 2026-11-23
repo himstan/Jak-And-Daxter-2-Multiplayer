@@ -1112,9 +1112,6 @@
 (defstate target-warp-in (target)
   :event target-generic-event-handler
   :enter (behavior ((arg0 vector) (arg1 vector) (arg2 target))
-    (if (mp-target-daxter? self)
-        (go target-indax-warp-in arg0 arg1 arg2)
-        )
     (set! (-> self control did-move-to-pole-or-max-jump-height) (the-as float arg2))
     ((-> target-warp-out enter) arg0 arg1 arg2)
     )

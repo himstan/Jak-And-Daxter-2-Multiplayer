@@ -1,13 +1,6 @@
 ;;-*-Lisp-*-
 (in-package goal)
 
-(defbehavior target-indax-footstep-effect target ((step-effect symbol))
-  (let ((ground-pat (-> self control ground-pat))
-        (poof-effect (if (< (-> self control ctrl-xz-vel) 16384.0) 'effect-just-poof 'effect-run-poof)))
-    (when (and ground-pat (nonzero? ground-pat))
-      (do-effect-for-surface (-> self skel effect) step-effect -1.0 -1 (the-as basic #f) ground-pat)
-      (do-effect-for-surface (-> self skel effect) poof-effect -1.0 -1 (the-as basic #f) ground-pat))))
-
 (defbehavior daxter-start-walk-cycle! target ()
   (let ((frame 0.0)
         (group (ja-group)))
@@ -24,9 +17,9 @@
          (suspend)
          (ja :num! (seek! max 2.0)))))
     (ja-channel-push! 2 (seconds 0.05))
-    (ja-no-eval :group! daxter-indax-run-ja :num! (identity frame) :dist 13107.2)
+    (ja-no-eval :group! daxter-indax-run-ja :num! (identity frame) :dist DAXTER_RUN_CYCLE_DIST)
     (ja-no-eval :chan 1 :group! daxter-indax-walk-ja :num! (loop!)
-                :frame-num frame :dist 5939.2 :frame-interp0 1.0 :frame-interp1 1.0))
+                :frame-num frame :dist DAXTER_WALK_CYCLE_DIST :frame-interp0 1.0 :frame-interp1 1.0))
   (none))
 
 (defbehavior daxter-update-walk-cycle! target ((run-blend float))
@@ -49,9 +42,9 @@
       (let ((curr-frame (ja-aframe-num 0))
             (max-frame (the float (ja-num-frames 0))))
         (when (and (< prev-frame (* 0.25 max-frame)) (>= curr-frame (* 0.25 max-frame)))
-          (target-indax-footstep-effect 'effect-walk-step-left))
+          (daxter-footstep! self 'effect-walk-step-left))
         (when (and (< prev-frame (* 0.75 max-frame)) (>= curr-frame (* 0.75 max-frame)))
-          (target-indax-footstep-effect 'effect-walk-step-right))
+          (daxter-footstep! self 'effect-walk-step-right))
         (set! prev-frame curr-frame))
       (when (nonnull? self (-> self control))
         (seek! run-blend (lerp-scale 0.0 1.0 (-> self control ctrl-xz-vel) 16384.0 40960.0)

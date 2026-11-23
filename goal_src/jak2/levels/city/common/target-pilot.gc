@@ -315,6 +315,8 @@
     (target-collide-set! 'normal 0.0)
     (set! (-> self control reaction) target-collision-reaction)
     (set! (-> self control cspace-offset quad) (the-as uint128 0))
+    (when (focus-test? self indax)
+      (target-indax-exit))
     (target-exit)
     )
   )

@@ -424,7 +424,9 @@
         (dotimes (index 4)
           (set! (-> *target* game gun-ammo index) (-> bootstrap-data player-data ammo index)))
         (when (zero? (-> bootstrap-data player-data health))
-          (if (mp-local-player-daxter?) (go-process *target* target-indax-death 'life) (go-process *target* target-death 'life))))))
+          (if (focus-test? *target* indax)
+              (go-process *target* target-indax-death 'life)
+              (go-process *target* target-death 'life))))))
   (none))
 
 (defmethod mp-bootstrap-finish! ((this mp-bootstrap-controller))

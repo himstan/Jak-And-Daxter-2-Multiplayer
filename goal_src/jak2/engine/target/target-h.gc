@@ -20,6 +20,7 @@
 (declare-type sparticle-launcher basic)
 
 (define-extern daxter-update-render-pose! (function sidekick none))
+(define-extern daxter-has-gun-pose? (function joint-control symbol))
 (define-extern get-daxter-pose-owner (function target sidekick))
 
 ;; NOTE - for level-info, defined in `logic-target`
@@ -396,7 +397,15 @@
    (head                 joint-mod)
    (neck                 joint-mod)
    (arm-ik               joint-mod-ik 2)
+   (leg-ik               joint-mod-ik 2)
    (pose-time            time-frame)
+   (hang-offset          vector            :inline)
+   (hang-anchor          vector            :inline)
+   (swing-pivot          vector            :inline)
+   (swing-quat           quaternion        :inline)
+   (stride-phase         float)
+   (crouch               float)
+   (tuck                 float)
    )
   (:states
     sidekick-clone

@@ -4,6 +4,12 @@
 (define-extern mp-local-player-dead-or-spectating? (function symbol))
 (define-extern mp-player-queue-gun-shot! (function uint none))
 
+(defun use-pilot-gun-animations? ((tgt target))
+  (and (nonnull? tgt)
+       (or (focus-test? tgt indax)
+           (daxter-movement-pose? tgt)
+           (and (focus-test? tgt pilot-riding) (not (rider-gun-pose? tgt))))))
+
 (defun gun-joint-under? ((node cspace) (ancestor cspace))
   (when (nonnull? ancestor)
     (while (nonnull? node)
@@ -11,20 +17,20 @@
       (set! node (-> node parent))))
   #f)
 
-(defun set-gun-joint-mask! ((owner process-drawable) (top top-anim-joint-control) (whole-body? symbol))
-  (unless (nonnull? owner (-> owner node-list) top) (return 0))
+(defun set-gun-joint-mask! ((owner process-drawable) (mask (pointer uint64)) (whole-body? symbol))
+  (unless (nonnull? owner (-> owner node-list) mask) (return 0))
   (let ((root (cspace-by-name owner (if whole-body?
                                     (if (nonnull? (as-type owner sidekick)) "upper_body" "waist_prog")
                                     (if (nonnull? (as-type owner sidekick)) "Lshoulder" "Rshould"))))
         (hips (if whole-body? (cspace-by-name owner "hips") (the-as cspace #f)))
         (gun (cspace-by-name owner "gun")))
-    (set! (-> top interp-select 0) 0)
-    (set! (-> top interp-select 1) 0)
+    (set! (-> mask 0) 0)
+    (set! (-> mask 1) 0)
     (dotimes (index (min 128 (- (-> owner node-list length) 1)))
       (let ((node (-> owner node-list data (+ index 1))))
         (when (or (and (nonnull? gun) (= node gun))
                   (and (gun-joint-under? node root) (not (gun-joint-under? node hips))))
-          (logior! (-> top interp-select (if (< index 64) 0 1))
+          (logior! (-> mask (if (< index 64) 0 1))
                    (the-as uint (ash 1 (mod index 64))))))))
   0)
 
@@ -370,7 +376,7 @@
           )
         )
     (cond
-      ((pilot-gun-pose? self)
+      ((use-pilot-gun-animations? self)
        (case (-> self gun gun-type)
          (((pickup-type eco-yellow))
           (push-anim-to-targ
@@ -543,7 +549,7 @@
             )
        (sound-play "gun-putaway")
        (cond
-         ((pilot-gun-pose? self)
+         ((use-pilot-gun-animations? self)
           (case (-> self gun gun-type)
             (((pickup-type eco-yellow))
              (push-anim-to-targ
@@ -904,7 +910,7 @@
       (quat<-gun! (the-as quaternion (-> self gun top-anim-twist-targ)) (the-as quaternion arg0))
       (set! (-> self skel top-anim frame-post-blend) 0.1333333)
       (cond
-        ((pilot-gun-pose? self)
+        ((use-pilot-gun-animations? self)
          (let ((v1-164 (the-as int arg0)))
            (cond
              ((and (= s5-0 (pickup-type eco-red)) (= v1-164 4))
@@ -1602,7 +1608,7 @@
 
 (defbehavior target-top-anim-base-mode target ((arg0 int))
   (cond
-    ((pilot-gun-pose? self)
+    ((use-pilot-gun-animations? self)
      (case (-> self gun gun-type)
        (((pickup-type eco-yellow))
         (push-anim-to-targ
@@ -2092,7 +2098,7 @@
            (= (-> self skel prebind-function) rebase-gun-upper-body!))
        (set! (-> self skel prebind-function) #f))))
   (cond
-    ((pilot-gun-pose? self)
+    ((use-pilot-gun-animations? self)
      (let ((v1-3 (-> self gun gun-type)))
        (set! (-> self skel top-anim base-anim) (cond
                                                  ((= v1-3 (pickup-type eco-yellow))
@@ -2474,7 +2480,7 @@
          (case (-> gp-0 gun-type)
            (((pickup-type eco-blue))
             (cond
-              ((pilot-gun-pose? self)
+              ((use-pilot-gun-animations? self)
                (let ((v1-15 (get-channel (-> self skel top-anim) 0)))
                  (when (not (or (= (-> self skel top-anim frame-group) (pilot-gun-anim blue-fire))
                                 (and v1-15 (= (-> v1-15 frame-group) (pilot-gun-anim blue-fire)))
@@ -2541,7 +2547,7 @@
             )
            (((pickup-type eco-yellow))
             (cond
-              ((pilot-gun-pose? self)
+              ((use-pilot-gun-animations? self)
                (push-anim-to-targ
                  (-> self skel top-anim)
                  (the-as art-joint-anim (pilot-gun-anim yellow-fire))
@@ -2580,7 +2586,7 @@
                          )
                   )
               (cond
-                ((pilot-gun-pose? self)
+                ((use-pilot-gun-animations? self)
                  (push-anim-to-targ
                    (-> self skel top-anim)
                    (the-as art-joint-anim (pilot-gun-anim red-fire))
@@ -2659,7 +2665,7 @@
             )
            (((pickup-type eco-dark))
             (cond
-              ((pilot-gun-pose? self)
+              ((use-pilot-gun-animations? self)
                (push-anim-to-targ
                  (-> self skel top-anim)
                  (the-as art-joint-anim (pilot-gun-anim dark-fire))
@@ -2711,7 +2717,9 @@
       (cond
         ((focus-test? self indax))
         ((rider-gun-pose? self)
-         (set-gun-joint-mask! self (-> self skel top-anim) (nonzero? (-> self pilot seat-index))))
+         (when (nonnull? (-> self skel top-anim))
+           (set-gun-joint-mask! self (&-> self skel top-anim interp-select 0)
+                                (nonzero? (-> self pilot seat-index)))))
         ((and (focus-test? self pilot-riding) (not (rider-gun-pose? self))
               (nonzero? (-> self skel float-channels)))
          (set! (-> self skel top-anim interp-select 0) (the-as uint #x800000))
@@ -2848,7 +2856,7 @@
              (set! (-> self gun top-anim-blue-cycle) f0-24)
              (push-anim-to-targ
                (-> self skel top-anim)
-               (the-as art-joint-anim (if (pilot-gun-pose? self)
+               (the-as art-joint-anim (if (use-pilot-gun-animations? self)
                                           (pilot-gun-anim blue-fire)
                                           jakb-gun-blue-fire-ja
                                           )

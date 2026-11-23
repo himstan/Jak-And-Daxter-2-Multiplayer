@@ -98,11 +98,12 @@
   :code
     (behavior ((health float))
       (when (nonnull? self (-> self control) (-> self fact))
-        (when (mp-target-daxter? self)
-          (target-indax-init #f #f))
+        (target-update-character-draw!)
+        (when (and (mp-target-jak? self) (nonnull? (-> self sidekick)))
+          (send-event (ppointer->process (-> self sidekick)) 'matrix #f))
         (set! (-> self fact health) health)
         (animate-player-character-size!)
-        (if (mp-target-daxter? self) (go target-indax-stance) (go target-stance))))
+        (go target-stance)))
   :post post-player-character-change)
 
 (defun apply-player-character-change! ((record mp-player-record) (character mp-player-character))

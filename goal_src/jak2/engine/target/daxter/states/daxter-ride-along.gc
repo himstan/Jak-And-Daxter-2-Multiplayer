@@ -83,9 +83,9 @@
 
 (defbehavior jump-off-jak target ()
   (log 'debug "[Daxter-Ride-Along] Exiting ride along state...~%")
-  (go target-indax-jump
-      (-> *TARGET-bank* indax-jump-height-min)
-      (-> *TARGET-bank* indax-jump-height-max)
+  (go target-jump
+      (-> *TARGET-bank* jump-height-min)
+      (-> *TARGET-bank* jump-height-max)
       (the-as surface #f)))
 
 (defbehavior update-ride-along-jump! target ((progress float) (start-rotation quaternion))
@@ -142,7 +142,7 @@
       (when (and (nonnull? (-> self next-state)) (= (-> self next-state name) 'target-indax-grab))
         (set! *local-riding-before-grabbed?* #t))
       (release-ride-along! self)
-      (target-indax-init #f #f))
+      (target-indax-exit))
   :trans
     (behavior ()
       (unless (nonnull? (get-attached-jak-proc self))
@@ -187,8 +187,10 @@
                      (mp-target-jak? jak-proc)
                      (or (player-replica? self) (jak-crouching? jak-proc))
                      (not (focus-test? jak-proc dead inactive)))
-          (go target-indax-stance))
-        (let ((rider (get-jak-rider jak-proc))) (when (and (nonnull? rider) (!= rider self)) (go target-indax-stance)))
+          (go target-stance))
+        (let ((rider (get-jak-rider jak-proc)))
+          (when (and (nonnull? rider) (!= rider self)) (go target-stance)))
+        (target-daxter-restore-indax!)
         (set! (-> self riding-along-player-slot) jak-player-slot)
         (set! (-> jak-proc riding-along-player-slot) (-> self player-slot)))
       (when (nonnull? self)
@@ -217,10 +219,10 @@
         (until (ja-done? 0)
           (unless (update-ride-along-jump! (/ (ja-frame-num 0) (the float (max 1 (- (ja-num-frames 0) 1))))
                                            start-rotation)
-            (go target-indax-falling #f))
+            (go target-falling #f))
           (suspend)
           (ja :num! (seek!)))
         (unless (update-ride-along-jump! 1.0 start-rotation)
-          (go target-indax-falling #f)))
+          (go target-falling #f)))
       (go target-ride-along))
   :post target-no-move-post)

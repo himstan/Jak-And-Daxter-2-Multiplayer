@@ -10,13 +10,6 @@
       (target-indax-init #t #t))
   :post target-indax-post)
 
-(defstate target-indax-spectate-respawn (target)
-  :event target-standard-event-handler
-  :code
-    (behavior ()
-      (target-indax-init #t #f))
-  :post target-indax-post)
-
 (defstate target-indax-stance (target)
   :event target-indax-handler
   :enter
