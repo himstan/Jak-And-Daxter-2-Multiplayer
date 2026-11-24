@@ -1877,7 +1877,8 @@
           )
         )
        )
-     (target-gun-find-track)
+     (unless (ride-along-gunner? self)
+       (target-gun-find-track))
      (cond
        ((and (= (-> self gun gun-type) (pickup-type eco-blue))
              (not (logtest? (-> self gun track?) (gun-track-flags gutflags-0)))
@@ -2304,21 +2305,13 @@
   (none))
 
 (defbehavior target-gun-compute-pos target ()
-  (let* ((owner (get-target-pose-owner self))
+  (let* ((owner (if (mp-target-ride-along? self) (get-gun-draw-owner self) (get-target-pose-owner self)))
          (gun-joint (if (nonnull? owner (-> owner node-list)) (cspace-by-name owner "gun") (the-as cspace #f)))
          (gp-0 (new 'stack-no-clear 'matrix)))
     (matrix-identity! gp-0)
     (unless (nonnull? self (-> self gun) (-> self control) gun-joint (-> gun-joint bone))
       (return gp-0))
-    (let ((passenger (if (nonnull? (-> self sidekick))
-                       (as-type (ppointer->process (-> self sidekick)) sidekick)
-                       (the-as sidekick #f))))
-      (if (and (< 0.0 (-> self gun gun-daxter)) (nonnull? passenger (-> passenger node-list)))
-        (let ((passenger-gun (cspace-by-name passenger "gun")))
-          (if (nonnull? passenger-gun (-> passenger-gun bone))
-            (matrix-lerp! gp-0 (-> gun-joint bone transform) (-> passenger-gun bone transform) (-> self gun gun-daxter))
-            (matrix-copy! gp-0 (-> gun-joint bone transform))))
-        (matrix-copy! gp-0 (-> gun-joint bone transform))))
+    (matrix-copy! gp-0 (-> gun-joint bone transform))
     (matrix->transformq (-> self gun gun-pos) gp-0)
     (set! (-> self gun gun-pos scale quad) (-> self control scale quad))
     (when (gun-on-ledge? self) (place-gun-on-ledge! self gp-0))
@@ -2328,17 +2321,13 @@
 
 (defbehavior target-gun-joint-points target ()
   (when (-> self gun gun)
-    (set! (-> self gun gun-daxter)
-          (if (and (focus-test? self pilot-riding) (not (rider-gun-pose? self))
-                   (nonzero? (-> self skel float-channels))
-                   (= (-> (get-channel (-> self skel top-anim) (the-as int (+ (-> self skel float-channels) -1))) frame-interp 1)
-                      1.0
-                      )
-                   )
-              1.0
-              0.0
-              )
-          )
+    (set! (-> self gun daxter-pilot-gun-scale?)
+          (if (and (focus-test? self indax) (focus-test? self pilot-riding)
+                   (not (rider-gun-pose? self)) (nonnull? (-> self skel) (-> self skel top-anim))
+                   (nonzero? (-> self skel float-channels)))
+              (let ((channel (get-channel (-> self skel top-anim) (the-as int (- (-> self skel float-channels) 1)))))
+                (if (and (nonnull? channel) (= (-> channel frame-interp 1) 1.0)) #t #f))
+              #f))
     (cond
       ((using-gun? self)
        (set! (-> self gun gun-roty-targ) (y-angle (-> self control)))
@@ -2459,7 +2448,9 @@
 (defbehavior target-gun-fire target ((arg0 pickup-type))
   (when (and (nonnull? self (-> self gun) (-> self game) (-> self control) (-> self skel)
                        (-> self skel top-anim) (-> self fact) (-> self clock))
-             (using-gun? self))
+             (using-gun? self)
+             (or (not (mp-target-ride-along? self))
+                 (shoulder-gunning-allowed? (get-attached-jak-proc self))))
     (let* ((gp-0 (-> self gun))
            (a1-0 (gun->ammo arg0))
            (f0-0 (-> self game gun-ammo (+ a1-0 -13)))
@@ -2712,7 +2703,9 @@
   )
 
 (defbehavior target-gun-check target ()
-  (when (using-gun? self)
+  (when (and (using-gun? self)
+             (or (not (mp-target-ride-along? self))
+                 (shoulder-gunning-allowed? (get-attached-jak-proc self))))
     (let ((gp-0 (-> self gun)))
       (cond
         ((focus-test? self indax))
@@ -2732,7 +2725,8 @@
           0
           )
         )
-      (if (not (or (focus-test? self in-head) (= (-> self gun gun-type) (pickup-type eco-red))))
+      (if (and (not (focus-test? self in-head))
+               (or (ride-along-gunner? self) (!= (-> self gun gun-type) (pickup-type eco-red))))
           (gun-info-method-9 gp-0)
           )
       (if (and (logtest? (surface-flag spin) (-> self control current-surface flags))
@@ -2745,24 +2739,8 @@
           )
       (case (-> gp-0 gun-control)
         ((1)
-         (when (and 
-           (let ((ride-record
-                   (mp-nearest-player-character-record
-                     self
-                     (mp-player-character daxter)
-                     (mp-player-slot-from-process self))))
-           (or 
-             (cpad-pressed? (-> self control cpad number) r1) 
-             (and 
-               (mp-target-jak? self)
-               (focus-test? self pilot-riding)
-               ride-record
-               (nonzero? ride-record)
-               (mp-player-record-target ride-record)
-               (mp-target-ride-along? (mp-player-record-target ride-record))
-               (cpad-pressed?
-                 (-> (mp-player-record-target ride-record) control cpad number) r1))))
-            (< (the-as time-frame (+ (-> gp-0 fire-delay) -30)) (- (current-time) (-> gp-0 fire-time))))
+         (when (and (cpad-pressed? (-> self control cpad number) r1)
+                    (< (the-as time-frame (+ (-> gp-0 fire-delay) -30)) (- (current-time) (-> gp-0 fire-time))))
            (set-time! (-> gp-0 fire-pending-time))
            (if (zero? (-> self gun fire-pending))
                (+! (-> self gun fire-pending) 1)

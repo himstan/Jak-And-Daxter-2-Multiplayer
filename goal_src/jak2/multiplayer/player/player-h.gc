@@ -147,6 +147,7 @@
    (leftx           uint8)
    (lefty           uint8)
    (equipped-weapon uint8)
+   (ride-aim-pitch  int16)
    (camera-angle-y  float))
   :size-assert 12)
 
@@ -254,6 +255,7 @@
 (define-extern mp-broadcast-player-leave! (function mp-player-record none))
 (define-extern player-target-alive? (function target symbol))
 (define-extern get-player-attacker (function process target))
+(define-extern target-driven-vehicle (function target vehicle))
 (define-extern player-using-turret? (function target symbol))
 (define-extern player-projectile-contact! (function projectile none))
 (define-extern player-friendly-attack-blocked? (function process symbol))

@@ -550,7 +550,9 @@
         )
       (if (daxter-player-pose? (-> self parent 0))
         (daxter-update-render-pose! self)
-        (do-joint-math (-> self draw) (-> self node-list) (-> self skel)))
+        (begin
+          (apply-shoulder-gun-overlay! self (-> self parent 0))
+          (do-joint-math (-> self draw) (-> self node-list) (-> self skel))))
       (when *debug-segment*
         (let ((gp-3 (-> *display* frames (-> *display* on-screen) profile-array data 0)))
           (when (and *dproc* *debug-segment*)

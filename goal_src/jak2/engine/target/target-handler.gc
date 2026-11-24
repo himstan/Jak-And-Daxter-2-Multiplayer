@@ -959,7 +959,12 @@
         (set! v0-0 #t)
         (b! #t cfg-291 :delay (nop!))
         (label cfg-46)
-        (b! (or (!= v1-0 'change-mode) (and (not-player-replica? self) (mp-target-ride-along? self))) cfg-191 :delay (nop!))
+        (b! (or (!= v1-0 'change-mode)
+                (not (nonnull? arg3))
+                (and (not-player-replica? self)
+                     (mp-target-ride-along? self)
+                     (!= (-> arg3 param 0) 'gun)))
+            cfg-191 :delay (nop!))
         (let ((v1-45 (-> arg3 param 0)))
           (set! v0-0
                 (cond

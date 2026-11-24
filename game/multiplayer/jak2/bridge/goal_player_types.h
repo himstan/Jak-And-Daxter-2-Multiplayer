@@ -67,6 +67,7 @@ struct MPReplicationPlayerActionGOAL {
 struct MPReplicationPlayerInputGOAL {
   float camera_angle_y;
   uint16_t buttons;
+  int16_t ride_aim_pitch;
   uint8_t leftx;
   uint8_t lefty;
   uint8_t equipped_weapon;
@@ -77,4 +78,5 @@ static_assert(sizeof(MPReplicationPlayerIdentityGOAL) == 295);
 static_assert(sizeof(MPPlayerLevelSlotGOAL) == 2);
 static_assert(sizeof(MPReplicationPlayerTransformGOAL) == 48);
 static_assert(sizeof(MPReplicationPlayerActionGOAL) == 19);
-static_assert(sizeof(MPReplicationPlayerInputGOAL) == 9);
+static_assert(sizeof(MPReplicationPlayerInputGOAL) == 11);
+static_assert(offsetof(MPReplicationPlayerInputGOAL, ride_aim_pitch) == 6);

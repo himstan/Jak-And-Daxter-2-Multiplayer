@@ -8,7 +8,6 @@
 (define-extern *setting-control* setting-control)
 (define-extern can-exit-duck? (function target symbol))
 (define-extern target-collide-set! (function symbol float int :behavior target))
-(define-extern get-jak-rider (function target target))
 
 (declare-type gun-blue-shot projectile)
 (declare-type gun-yellow-shot projectile)
@@ -90,7 +89,7 @@
    (fire-delay              uint32)
    (gun-control             uint32)
    (gun-target              uint32)
-   (gun-daxter              float)
+   (daxter-pilot-gun-scale?  symbol)
    (gun-roty-rel            degrees)
    (gun-roty                degrees)
    (gun-roty-targ           degrees)
@@ -206,10 +205,9 @@
 (defun rider-gun-pose? ((tgt target))
   (if (and (nonnull? tgt (-> tgt pilot)) (focus-test? tgt pilot-riding)
            (not (daxter-stadium-bike? tgt))
-           (or (and (focus-test? tgt indax) (zero? (-> tgt pilot seat-index)))
-               (and (not (focus-test? tgt indax))
-                    (not (and (!= (-> tgt riding-along-player-slot) MP_INVALID_PLAYER_SLOT)
-                              (nonnull? (get-jak-rider tgt))))))) #t #f))
+           (or (not (focus-test? tgt indax)) (zero? (-> tgt pilot seat-index))))
+      #t
+      #f))
 
 (defun gun-upper-body-overlay? ((skel joint-control))
   (if (and (nonnull? skel) (nonzero? (-> skel float-channels))

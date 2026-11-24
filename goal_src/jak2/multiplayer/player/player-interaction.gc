@@ -47,6 +47,16 @@
             (('target-turret-get-on 'target-turret-stance 'target-turret-get-off) (return #t)))))))
   #f)
 
+(defun get-player-projectile-ignore-handle ((player target) (initial-ignore handle))
+  (when (nonnull? player)
+    (let* ((carrier (get-attached-jak-proc player))
+           (vehicle (target-driven-vehicle carrier)))
+      (cond
+        ((nonnull? vehicle) (return (process->handle vehicle)))
+        ((nonnull? carrier) (return (process->handle carrier)))
+        ((not (focus-test? player pilot grabbed)) (return (process->handle player))))))
+  initial-ignore)
+
 (defun player-projectile-contact! ((shot projectile))
   (when (and (mp-session-in-game?) (nonnull? shot (-> shot root)))
     (let* ((owner (handle->process-safe (-> shot owner-handle)))
@@ -54,8 +64,7 @@
            (prim (-> shot root root-prim)))
       (when (nonnull? player)
         (set! (-> shot owner-handle) (process->handle player))
-        (when (not (focus-test? player pilot grabbed))
-          (set! (-> shot ignore-handle) (process->handle player)))
+        (set! (-> shot ignore-handle) (get-player-projectile-ignore-handle player (-> shot ignore-handle)))
         (when (nonnull? prim *mp-world-state*)
           (dotimes (index (-> shot root total-prims))
             (logclear! (-> prim collide-with) (collide-spec jak replica))

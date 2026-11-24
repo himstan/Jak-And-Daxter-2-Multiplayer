@@ -17,7 +17,7 @@ struct PlayerStatePacket : platform::wire::Packet<PlayerStatePacket, PacketType:
       .priority = platform::MessagePriority::CRITICAL,
       .cadence = platform::CadenceMode::PERIODIC,
       .interval_ms = 33,
-      .maximum_payload_bytes = 62};
+      .maximum_payload_bytes = 64};
 
   uint32_t sample_time_ms = 0;
   core::PlayerActivity activity = core::PlayerActivity::UNAVAILABLE;
@@ -33,6 +33,7 @@ struct PlayerStatePacket : platform::wire::Packet<PlayerStatePacket, PacketType:
   uint8_t lefty = 0;
   uint8_t flags = 0;
   float camera_angle_y = 0.0f;
+  int16_t ride_aim_pitch = 0;
   uint32_t vehicle_id = 0;
   uint8_t vehicle_seat = 0;
   uint8_t equipped_weapon = 0;
@@ -82,6 +83,10 @@ bool serialize_fields(Stream& stream, PacketT&& packet) {
       !platform::wire::serialize_uint_bits(stream, packet.mission_flags, 2) ||
       !platform::wire::serialize_uint_bits(stream, packet.visual_secrets, 3) ||
       !platform::wire::serialize_uint_bits(stream, packet.selected_traffic_authority, 4)) {
+    return false;
+  }
+  if (packet.equipped_weapon != 0 && packet.riding_along_player_slot < kMPMaxPlayers &&
+      !platform::wire::serialization::serialize_i16(stream, packet.ride_aim_pitch)) {
     return false;
   }
   bool anchored = packet.anchor_id != 0;

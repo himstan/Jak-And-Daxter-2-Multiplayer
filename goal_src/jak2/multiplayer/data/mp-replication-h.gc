@@ -42,10 +42,11 @@
 (deftype mp-replication-player-input (structure)
   ((camera-angle-y  float)
    (buttons         uint16)
+   (ride-aim-pitch  int16)
    (leftx           uint8)
    (lefty           uint8)
    (equipped-weapon uint8))
-  :size-assert 9)
+  :size-assert 11)
 
 (deftype mp-replication-player-vehicle (structure)
   ((state         mp-vehicle-state :inline)

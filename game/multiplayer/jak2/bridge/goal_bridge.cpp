@@ -118,6 +118,7 @@ core::PlayerState read_player(const MPReplicationPlayerGOAL& source) {
                      source.transform.velocity[2]};
   result.angle = source.transform.angle;
   result.camera_angle_y = source.input.camera_angle_y;
+  result.ride_aim_pitch = source.input.ride_aim_pitch;
   result.state_id = source.action.target_state_id;
   result.darkjak_stage = static_cast<uint8_t>(source.action.darkjak_stage);
   result.buttons = source.input.buttons;
@@ -470,6 +471,7 @@ void write_player(const core::PlayerState& source,
   destination.input.lefty = source.lefty;
   destination.input.equipped_weapon = source.equipped_weapon;
   destination.input.camera_angle_y = source.camera_angle_y;
+  destination.input.ride_aim_pitch = source.ride_aim_pitch;
   destination.vehicle.vehicle_id = source.vehicle_id;
   destination.vehicle.seat_index = source.vehicle_seat;
   destination.vehicle.turret_active = source.turret_active;

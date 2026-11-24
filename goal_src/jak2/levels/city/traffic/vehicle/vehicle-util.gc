@@ -624,13 +624,14 @@
   )
 
 (defun mp-vehicle-rider-proc? ((this vehicle) (proc process))
-  "Returns true if proc is currently seated in any seat of this vehicle."
   (when (and this (nonzero? this) proc (nonzero? proc))
     (dotimes (i (the int (-> this info seat-count)))
       (if (= (get-rider-in-seat this i) proc)
           (return #t)
           )
       )
+    (when (= (target-driven-vehicle (get-attached-jak-proc (as-type proc target))) this)
+      (return #t))
     )
   #f
   )

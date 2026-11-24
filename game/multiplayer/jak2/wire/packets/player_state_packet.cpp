@@ -11,6 +11,7 @@ bool validate_packet(const PlayerStatePacket& packet) {
          platform::wire::valid_linear_velocity_array(packet.velocity) && packet.state_id <= 0xffu &&
          core::valid_player_level_state(packet.levels, packet.primary_level_slot) && packet.vehicle_seat <= 3u &&
          packet.equipped_weapon <= 4u &&
+         packet.ride_aim_pitch >= -8192 && packet.ride_aim_pitch <= 8192 &&
          platform::wire::valid_angle(packet.camera_angle_y) && packet.action_sequence <= 0xffu &&
          packet.action_state_id <= 0xffu &&
          valid_wire_player_reference(packet.riding_along_player_slot) &&
@@ -36,6 +37,7 @@ PlayerStatePacket to_packet(const core::PlayerState& state) {
               pack_player_state_flags(state.spectator_only, state.scene_active, state.turret_active,
                                       state.respawn_flags, state.hit_invulnerable, state.typing),
           .camera_angle_y = platform::wire::canonical_angle(state.camera_angle_y),
+          .ride_aim_pitch = state.ride_aim_pitch,
           .vehicle_id = state.vehicle_id,
           .vehicle_seat = state.vehicle_seat,
           .equipped_weapon = state.equipped_weapon,
@@ -74,6 +76,7 @@ void from_packet(const PlayerStatePacket& packet, core::PlayerState& state) {
   state.typing = is_player_state_flag_typing(packet.flags);
   state.respawn_flags = has_player_state_flag_respawn_flags(packet.flags);
   state.camera_angle_y = packet.camera_angle_y;
+  state.ride_aim_pitch = packet.ride_aim_pitch;
   state.vehicle_id = packet.vehicle_id;
   state.vehicle_seat = packet.vehicle_seat;
   state.anchor_id = packet.anchor_id;

@@ -179,6 +179,7 @@ struct PlayerState {
   std::array<float, 3> velocity = {};
   float angle = 0.0f;
   float camera_angle_y = 0.0f;
+  int16_t ride_aim_pitch = 0;
   uint32_t state_id = 0;
   uint8_t darkjak_stage = 0;
   uint16_t buttons = 0;

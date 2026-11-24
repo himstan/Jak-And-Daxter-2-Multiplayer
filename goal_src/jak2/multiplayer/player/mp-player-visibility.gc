@@ -18,6 +18,40 @@
       (set! (-> jak-target riding-along-player-slot) MP_INVALID_PLAYER_SLOT)))
   (the-as target #f))
 
+(defun get-attached-jak-proc ((rider target))
+  (when (and (nonnull? rider) (mp-player-slot-valid? (the uint (-> rider riding-along-player-slot))))
+    (let ((jak-target (mp-player-target-by-slot (-> rider riding-along-player-slot))))
+      (when (and (nonnull? jak-target (-> jak-target control))
+                 (mp-target-jak? jak-target)
+                 (not (focus-test? jak-target dead inactive))
+                 (= (-> jak-target riding-along-player-slot) (-> rider player-slot)))
+        (return jak-target))))
+  (the-as target #f))
+
+(defun ride-along-gunner? ((rider target))
+  (if (and (nonnull? rider (-> rider state) (-> rider gun))
+           (= (-> rider state name) 'target-ride-along)
+           (using-gun? rider))
+      #t
+      #f))
+
+(defun set-shot-query-ignores! ((query collide-query) (source process) (carrier target) (ignored process))
+  (when (nonnull? query)
+    (set! (-> query ignore-process0)
+          (if (and (nonnull? carrier ignored) (type? ignored vehicle)) carrier source))
+    (set! (-> query ignore-process1) ignored))
+  (none))
+
+(defun shoulder-gunning-allowed? ((carrier target))
+  (when (and (nonnull? carrier (-> carrier state))
+             (not (focus-test? carrier pole edge-grab grabbed dead inactive teleporting)))
+    (case (-> carrier state name)
+      (('target-roll 'target-roll-flip 'target-flop
+        'target-pole-cycle 'target-pole-flip-up 'target-pole-flip-up-jump
+        'target-pole-flip-forward 'target-pole-flip-forward-jump
+        'target-edge-grab 'target-edge-grab-jump 'target-edge-grab-off) #f)
+      (else #t))))
+
 (defun mp-update-player-target-visibility! ((player-target target) (in-movie? symbol))
   (when (and player-target (nonzero? player-target) (-> player-target draw) (nonzero? (-> player-target draw)))
     (if (or in-movie? (mp-target-ride-along? player-target))

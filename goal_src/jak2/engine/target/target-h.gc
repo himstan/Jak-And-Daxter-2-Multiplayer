@@ -22,6 +22,8 @@
 (define-extern daxter-update-render-pose! (function sidekick none))
 (define-extern daxter-has-gun-pose? (function joint-control symbol))
 (define-extern get-daxter-pose-owner (function target sidekick))
+(define-extern apply-shoulder-gun-overlay! (function sidekick target none))
+(define-extern get-gun-draw-owner (function target process-drawable))
 
 ;; NOTE - for level-info, defined in `logic-target`
 (define-extern start (function symbol continue-point target))
