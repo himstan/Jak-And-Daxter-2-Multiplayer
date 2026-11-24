@@ -26,6 +26,7 @@
    (airlock-elevators pair) ;; elevator entity names serving this airlock; the first spawned one is used
    (on-notice      pair)   ;; evaluated on initialization to determine which levels must be loaded to open the airlock (can include task conditions)
    (on-blocked     pair)   ;; actions executed once when a player approaches while on-notice has no valid destination
+   (while-blocked  pair)   ;; actions executed every frame while a player stays near the airlock and on-notice has no valid destination
    (on-activate    pair)   ;; actions executed when activating the airlock (e.g. load levels with 'want-load', load sound banks with 'want-sound')
    (on-enter       pair)   ;; actions executed once the airlock finishes opening (e.g. display levels using 'want-display', load sound banks with `want-sound`)
    (on-reconcile   pair)   ;; two idempotent scripts: load intent, then display intent after loading
@@ -43,6 +44,7 @@
                                  &key (airlock-elevators #f)
                                  &key (on-notice #f)
                                  &key (on-blocked #f)
+                                 &key (while-blocked #f)
                                  &key (on-activate #f)
                                  &key (on-enter #f)
                                  &key (on-reconcile #f)
@@ -58,6 +60,7 @@
      :other-side-levels ,other-side-levels
      :on-notice ,on-notice
      :on-blocked ,on-blocked
+     :while-blocked ,while-blocked
      :on-activate ,on-activate
      :on-enter ,on-enter
      :on-reconcile ,on-reconcile
@@ -113,6 +116,7 @@
    (airlock-elevators      pair) ;; added
    (on-notice              pair) ;; added
    (on-blocked             pair) ;; added
+   (while-blocked          pair) ;; added
    (blocked-script-ran?    symbol) ;; added
    (on-activate            pair) ;; added
    (on-enter               pair) ;; added

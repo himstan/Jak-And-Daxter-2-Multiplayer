@@ -4,11 +4,13 @@
 (define-extern get-player-character-count (function mp-player-character int))
 (define-extern should-player-block-remote-respawn? (function symbol))
 (define-extern mp-tomb-boulder-snapshot-task-closed? (function game-task-node symbol))
-(define-extern should-player-block-remote-respawn? (function symbol))
+(define-extern player-changing-character? (function target symbol))
 
 (define-perm *mp-tomb-boulder-reconnect-restart?* symbol #t)
 (define-perm *mp-tomb-boulder-completion-pending?* symbol #f)
 (define-perm *mp-tomb-boulder-bootstrap-local-placement?* symbol #f)
+
+(define *tomb-swap-continue* (the-as string #f))
 
 (defun mp-tomb-boulder-set-respawn-policy! ((blocked? symbol))
   (mp-set-respawn-blocks! blocked? blocked?)
@@ -18,6 +20,7 @@
   (set! *mp-tomb-boulder-reconnect-restart?* #t)
   (set! *mp-tomb-boulder-completion-pending?* #f)
   (set! *mp-tomb-boulder-bootstrap-local-placement?* #f)
+  (set! *tomb-swap-continue* #f)
   (mp-tomb-boulder-set-respawn-policy! (should-player-block-remote-respawn?))
   (none))
 
@@ -271,3 +274,63 @@
        (and (mp-local-player-daxter?)
             *mp-tomb-boulder-completion-pending?*
             (= node-index (the-as int (game-task-node tomb-poles-boulder))))))
+
+(defun tomb-local-ready? ()
+  (and (nonnull? *target* (-> *target* control) *level*)
+       (not (movie?))
+       (not (load-in-progress? *level*))
+       (not (focus-test? *target* dead teleporting))))
+
+(defun tomb-swap-ready? ()
+  (and (tomb-local-ready?)
+       (not *tomb-swap-continue*)
+       (not (player-changing-character? *target*))
+       (can-display-query? *target* (the-as string #f) -99.0)))
+
+(defun tomb-prompt-text! ((text text-id) (y int))
+  (let ((font (new 'stack
+                   'font-context
+                   *font-default-matrix*
+                   32
+                   y
+                   0.0
+                   (font-color default)
+                   (font-flags shadow kerning middle-vert large))))
+    (set! (-> font width) 440.0)
+    (set! (-> font height) 40.0)
+    (set! (-> font scale) 0.5)
+    (print-game-text (lookup-text! *common-text* text #f) font #f 44 (bucket-id progress)))
+  (none))
+
+(defun tomb-swap-character! ((character mp-player-character) (continue-name string))
+  (when (nonnull? *multiplayer-preferences*)
+    (set! (-> *multiplayer-preferences* preferred-character) (the-as uint8 character))
+    (when (= (save-multiplayer-preferences!) 1)
+      (set! *tomb-swap-continue* continue-name)))
+  (none))
+
+(defun tomb-swap-finished? ()
+  (let ((record (mp-local-player-record)))
+    (and *tomb-swap-continue*
+         (nonnull? record *multiplayer-preferences* *target*)
+         (= (-> record identity character)
+            (the-as mp-player-character (-> *multiplayer-preferences* preferred-character)))
+         (not (player-changing-character? *target*)))))
+
+(defun tomb-chase-door-hint! ()
+  (when (and (mp-local-player-jak?) (not (mp-tomb-boulder-complete?)) (tomb-swap-ready?))
+    (tomb-prompt-text! (text-id tomb-door-needs-boulder-chase) 310)
+    (when (zero? (get-player-character-count (mp-player-character daxter)))
+      (tomb-prompt-text! (text-id press-triangle-to-switch-to-daxter) 280)
+      (when (cpad-pressed? 0 triangle)
+        (cpad-clear! 0 triangle)
+        (tomb-swap-character! (mp-player-character daxter) "tomb-boulder"))))
+  (none))
+
+(defun tomb-character-swap-update! ()
+  (when (tomb-swap-finished?)
+    (let ((continue-name *tomb-swap-continue*))
+      (set! *tomb-swap-continue* #f)
+      (start 'play (get-continue-by-name *game-info* continue-name))
+      (mp-tomb-boulder-set-respawn-policy! (mp-tomb-boulder-chase-continue? continue-name))))
+  (none))

@@ -378,6 +378,7 @@
   (when (not (or (movie?) *scene-player*))
     (mp-sync-enemies-update))
   (mp-tomb-daxter-wait-update!)
+  (tomb-character-swap-update!)
   (tomb-relay-tasks!)
   (mp-update-traffic-authority)
   (mp-sync-traffic-update)

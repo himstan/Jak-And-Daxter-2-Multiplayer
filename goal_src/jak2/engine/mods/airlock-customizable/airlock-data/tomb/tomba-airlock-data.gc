@@ -39,6 +39,7 @@
               (static-airlock-data 
                 :airlock-name "tomb-wing-door-1"
                 :on-notice '(when (and (task-closed? "tomb-poles-boulder") (or (not (task-closed? "tomb-poles-resolution")) (task-closed? "tomb-boss-resolution"))) '(tombb))
+                :while-blocked '(apply tomb-chase-door-hint!)
                 :on-activate #f
                 :on-enter '(want-display 'tombb 'display)
                 :on-reconcile '((want-load 'tomba 'tombb #f) (want-display 'tombb 'display))

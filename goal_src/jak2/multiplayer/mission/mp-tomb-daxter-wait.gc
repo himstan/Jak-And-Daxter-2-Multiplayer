@@ -254,16 +254,7 @@
   (none))
 
 (defun mp-tomb-daxter-wait-local-ready? ()
-  (and (mp-local-player-daxter?)
-       *target*
-       (nonzero? *target*)
-       (-> *target* control)
-       (nonzero? (-> *target* control))
-       (not (movie?))
-       *level*
-       (nonzero? *level*)
-       (not (load-in-progress? *level*))
-       (not (logtest? (focus-status dead teleporting) (-> *target* focus-status)))))
+  (and (mp-local-player-daxter?) (tomb-local-ready?)))
 
 (defun mp-tomb-daxter-wait-inside-zone? ()
   (and (mp-tomb-daxter-wait-local-ready?)
@@ -285,26 +276,6 @@
            (nonzero? (-> *target* control))
            (> (vector-vector-distance (-> *target* control trans) (-> slot position))
               MP_TOMB_DAXTER_WAIT_MOVE_THRESHOLD)))))
-
-(defun mp-tomb-daxter-wait-prompt! ()
-  (when (can-display-query? *target* (the-as string #f) -99.0)
-    (let ((font (new 'stack
-                     'font-context
-                     *font-default-matrix*
-                     32
-                     280
-                     0.0
-                     (font-color default)
-                     (font-flags shadow kerning middle-vert large))))
-      (set! (-> font width) 340.0)
-      (set! (-> font height) 80.0)
-      (set! (-> font scale) 0.9)
-      (print-game-text (lookup-text! *common-text* (text-id press-triangle-to-wait-for-jak) #f)
-                       font
-                       #f
-                       44
-                       (bucket-id progress))))
-  (none))
 
 (defun mp-tomb-daxter-wait-apply! ((player-slot uint))
   (when (< player-slot (the uint MP_MAX_PLAYERS))
@@ -393,6 +364,18 @@
       (mp-tomb-daxter-wait-destroy-npc! u-pid)))
   (none))
 
+(defun tomb-jak-return-continue-name ()
+  (if (task-node-closed? (game-task-node tomb-poles-resolution)) "tomb-start-bottom" "tomb-boulder-end"))
+
+(defun tomb-jak-return-update! ()
+  (when (and (zero? (get-player-character-count (mp-player-character jak)))
+             (not (task-node-closed? (game-task-node tomb-boss-door))))
+    (tomb-prompt-text! (text-id press-square-to-switch-to-jak) 310)
+    (when (cpad-pressed? 0 square)
+      (cpad-clear! 0 square)
+      (tomb-swap-character! (mp-player-character jak) (tomb-jak-return-continue-name))))
+  (none))
+
 (defun mp-tomb-daxter-wait-update! ()
   (mp-tomb-daxter-wait-suppress-og-npc!)
   (let ((local-id (mp-local-player-slot)))
@@ -417,11 +400,12 @@
              (when (!= (-> slot state) 'inactive)
                (mp-tomb-daxter-wait-slot-clear! u-pid))
              (mp-tomb-daxter-wait-destroy-npc! u-pid))))))
-    (when (and (mp-tomb-daxter-wait-local-ready?)
-               (= (-> *mp-tomb-daxter-wait-slots* local-id state) 'inactive)
-               (mp-tomb-daxter-wait-inside-zone?))
-      (mp-tomb-daxter-wait-prompt!)
-      (when (and (can-display-query? *target* (the-as string #f) -99.0) (cpad-pressed? 0 triangle))
+    (when (and (= (-> *mp-tomb-daxter-wait-slots* local-id state) 'inactive)
+               (mp-tomb-daxter-wait-inside-zone?)
+               (tomb-swap-ready?))
+      (tomb-prompt-text! (text-id press-triangle-to-wait-for-jak) 280)
+      (when (cpad-pressed? 0 triangle)
         (cpad-clear! 0 triangle)
-        (mp-tomb-daxter-wait-start-local!))))
+        (mp-tomb-daxter-wait-start-local!))
+      (tomb-jak-return-update!)))
   (none))
