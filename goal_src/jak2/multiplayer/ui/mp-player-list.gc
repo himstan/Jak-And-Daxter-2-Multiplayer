@@ -258,7 +258,7 @@
   (none))
 
 (defun draw-nametag-line! ((buffer dma-buffer) (projection matrix) (color font-color) (measured string) (lines float))
-  (let ((context (new 'stack 'font-context projection 0 0 0.0 color (font-flags shadow kerning large))))
+  (let ((context (new 'stack 'font-context projection 0 0 0.0 color (font-flags kerning large))))
     (when (nonnull? context)
       (let ((width (-> (get-string-length measured context) length)))
         (set! (-> context origin x) (* -0.5 width))
