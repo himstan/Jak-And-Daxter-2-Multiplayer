@@ -75,6 +75,12 @@
 (define-extern target-indax-pilot-hit (state symbol attack-info target))
 (define-extern target-indax-pilot-death (state symbol target))
 (define-extern skel-sidekick skeleton-group)
+(define-extern light-daxter? (function process object))
+(define-extern darkjak-bomb-group (function process sparticle-launch-group))
+(define-extern darkjak-effect-body (function target process-drawable))
+(define-extern light-daxter-scale (function float float))
+(define-extern light-daxter-glow! (function target none))
+(define-extern light-recolor-blast! (function (pointer process) target none))
 
 (deftype indax-info (basic)
   ((indax-start-time    time-frame)

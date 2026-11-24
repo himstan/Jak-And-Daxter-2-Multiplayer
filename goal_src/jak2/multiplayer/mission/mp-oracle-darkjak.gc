@@ -10,22 +10,10 @@
     (game-task-node city-oracle-level2-training)
     (game-task-node city-oracle-level3-training)))
 
-(defun mp-oracle-darkjak-training-allowed? ()
-  (or (not (mp-session-in-game?)) (mp-local-player-jak?)))
-
-(defun oracle-training-skip? ()
-  (unless (and (mp-session-in-game?) (mp-local-player-daxter?))
-    (return #f))
-  (mp-for-each-player-record (player-slot record)
-    (when (and (mp-remote-gameplay-player-connected? record) (mp-player-jak? record))
-      (return #f)))
-  #t)
-
 (defun receive-oracle-training-complete! ((event oracle-training-complete-event) (source-record mp-player-record))
   (when (and (mp-session-host?)
              (nonnull? event *game-info* (-> *game-info* sub-task-list))
-             (mp-remote-gameplay-player-connected? source-record)
-             (or (mp-player-jak? source-record) (oracle-training-skip?)))
+             (mp-remote-gameplay-player-connected? source-record))
     (let ((step (-> event payload)))
       (when (< step (-> *oracle-training-nodes* length))
         (let ((node (the-as game-task-node (-> *oracle-training-nodes* step))))
@@ -43,15 +31,12 @@
   (none))
 
 (defbehavior oracle-training-start-darkjak! task-manager ()
-  (set! (-> self data-int32 0) (if (mp-oracle-darkjak-training-allowed?) 1 0))
   (set! (-> self data-int32 1) 0)
   (set! (-> self data-int8 0) 0)
   (set! (-> self beep-time) (the-as time-frame 0))
-  (set! (-> self sound-id 0) (the-as sound-id 0))
-  (when (nonzero? (-> self data-int32 0))
-    (set! (-> self sound-id 0)
-          (add-process *gui-control* self (gui-channel message) (gui-action play) (-> self name) 81920.0 0)))
-  (when (and (nonzero? (-> self data-int32 0)) (nonnull? *target*))
+  (set! (-> self sound-id 0)
+        (add-process *gui-control* self (gui-channel message) (gui-action play) (-> self name) 81920.0 0))
+  (when (nonnull? *target*)
     (set! (-> self data-float 0) (the-as float (send-event *target* 'test-pickup (pickup-type eco-pill-dark))))
     (send-event *target* 'change-mode 'darkjak #f (darkjak-stage force-on no-anim))
     (send-event *target* 'get-notify self))
@@ -72,8 +57,6 @@
                   (or (zero? (-> self beep-time)) (time-elapsed? (-> self beep-time) (seconds 1))))
          (set-time! (-> self beep-time))
          (send-oracle-training-complete! (-> self info final-node))))
-      ((zero? (-> self data-int32 0))
-       (when (oracle-training-skip?) (oracle-training-complete!)))
       ((nonnull? *target*)
        (cond
          ((focus-test? *target* dark) (set! (-> self data-int32 1) 1))
@@ -82,7 +65,7 @@
   (none))
 
 (defbehavior oracle-training-stop-darkjak! task-manager ()
-  (when (and (nonzero? (-> self data-int32 0)) (nonnull? *target*))
+  (when (nonnull? *target*)
     (send-event *target* 'get-pickup (pickup-type eco-pill-dark) (-> self data-float 0))
     (if (focus-test? *target* dark)
       (send-event *target* 'change-mode 'darkjak #f (darkjak-stage disable-force-on)))
@@ -135,7 +118,6 @@
   (if (and (logtest? raw-stage (darkjak-stage active)) (logtest? raw-stage (darkjak-stage giant)))
     (when (and replica
                (nonzero? replica)
-               (mp-target-jak? replica)
                observer
                (nonzero? observer)
                (focus-test? replica dark)
@@ -154,7 +136,7 @@
   (none))
 
 (defun mp-darkjak-apply-remote-stage! ((replica target) (raw-stage uint))
-  (when (and replica (nonzero? replica) (mp-target-jak? replica))
+  (when (and replica (nonzero? replica))
     (let ((stage (mp-darkjak-persistent-stage raw-stage))
           (state-name (if (and (-> replica state) (nonzero? (-> replica state))) (-> replica state name) #f)))
       (cond
@@ -163,8 +145,9 @@
            (begin
              (set! (-> replica darkjak stage) (the-as darkjak-stage stage))
              (set! (-> replica darkjak want-stage) (the-as darkjak-stage stage))
-             (set! (-> replica darkjak-interp) 1.0)
-             (set! (-> replica darkjak-giant-interp) (if (logtest? stage (darkjak-stage giant)) 2.0 1.0))
+             (when (not (mp-target-daxter? replica))
+               (set! (-> replica darkjak-interp) 1.0)
+               (set! (-> replica darkjak-giant-interp) (if (logtest? stage (darkjak-stage giant)) 2.0 1.0)))
              (if (logtest? stage (darkjak-stage invinc))
                (logior! (-> replica state-flags) (state-flags sf4))
                (logclear! (-> replica state-flags) (state-flags sf4))))

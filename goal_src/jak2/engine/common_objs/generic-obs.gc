@@ -1368,7 +1368,7 @@
   (let* ((a0-1 *target*)
          (v1-2 (if (not a0-1)
                    (-> arg0 root trans)
-                   (get-trans a0-1 3)
+                   (pickup-target-pos a0-1)
                    )
                )
          (v0-1 (-> arg0 root trans))

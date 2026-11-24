@@ -895,13 +895,15 @@
        (if (>= (- (-> *display* game-clock frame-counter) (-> this eco-pill-dark-pickup-time)) (seconds 0.05))
            (sound-play "get-dark-eco")
            )
-       (send-event (-> this process) 'color-effect 'eco-pill-dark (seconds 0.2))
+       (send-event (-> this process) 'color-effect
+                   (if (mp-target-daxter? (the-as target (-> this process))) 'light-eco 'eco-pill-dark)
+                   (seconds 0.2))
        (cond
          ((>= (- (-> *display* game-clock frame-counter) (-> (the-as target (-> this process)) shock-effect-time))
               (seconds 0.1)
               )
           (set! (-> (the-as target (-> this process)) shock-effect-time) (-> *display* game-clock frame-counter))
-          (let ((s3-3 (rand-vu-int-range 0 2)))
+          (let ((s3-3 (if (mp-target-daxter? (the-as target (-> this process))) 0 (rand-vu-int-range 0 2))))
             (dotimes (s2-2 s3-3)
               (process-drawable-shock-effect
                 (the-as process-drawable (-> this process))

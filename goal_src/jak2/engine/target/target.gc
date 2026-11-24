@@ -2019,7 +2019,7 @@
   :code (behavior ()
     (let ((gp-0 jakb-attack-from-stance-ja))
       (cond
-        ((and (focus-test? self dark) (nonzero? (-> self darkjak)))
+        ((and (focus-test? self dark) (nonzero? (-> self darkjak)) (not (mp-target-daxter? self)))
          (set! gp-0 jakb-darkjak-attack-spin-ja)
          (quaternion-rotate-y! (-> self control quat-for-control) (-> self control quat-for-control) -1365.3334)
          )
@@ -2096,7 +2096,7 @@
       (ja :num! (seek! max (-> self control current-surface align-speed)))
       )
     (cond
-      ((and (focus-test? self dark) (nonzero? (-> self darkjak)))
+      ((and (focus-test? self dark) (nonzero? (-> self darkjak)) (not (mp-target-daxter? self)))
        (quaternion-rotate-y! (-> self control quat-for-control) (-> self control quat-for-control) -12743.111)
        )
       ((using-gun? self)

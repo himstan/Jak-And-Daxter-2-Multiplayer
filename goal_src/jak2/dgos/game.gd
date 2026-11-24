@@ -475,6 +475,7 @@
   "daxter-ag.go"
   "daxter-anim.o" ;; added
   "daxter.o" ;; added
+  "daxter-light.o" ;; added
   "daxter-stance.o" ;; added
   "daxter-walk.o" ;; added
   "daxter-duck.o" ;; added

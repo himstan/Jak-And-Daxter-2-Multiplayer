@@ -2020,6 +2020,17 @@
         (set! (-> s5-5 w) 1.0)
         s5-5
         )
+       (('light)
+        (let ((f30-1 (rand-vu-float-range 0.2 1.0)))
+          (set-vector! (-> this draw color-mult) (lerp 1.0 0.6 f30-1) (lerp 1.0 0.9 f30-1) 1.0 1.0)
+          (set! s5-5 (-> this draw color-emissive))
+          (set! (-> s5-5 x) 0.0)
+          (set! (-> s5-5 y) (lerp 0.0 0.15 f30-1))
+          (set! (-> s5-5 z) (lerp 0.0 0.3 f30-1))
+          )
+        (set! (-> s5-5 w) 1.0)
+        s5-5
+        )
        ((#f)
         (set-vector! (-> this draw color-mult) 1.0 1.0 1.0 1.0)
         (set! s5-5 (-> this draw color-emissive))

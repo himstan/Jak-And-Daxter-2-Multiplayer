@@ -48,7 +48,7 @@
     ((arg0 process) (arg1 int) (arg2 symbol) (arg3 event-message-block))
     (case arg2
       (('notify)
-       (when (and arg3 (nonzero? arg3) (nonzero? (-> self data-int32 0)))
+       (when (and arg3 (nonzero? arg3))
          (case (-> arg3 param 0)
            (('attack)
             (if (= (-> arg3 param 1) 16)
@@ -135,7 +135,7 @@
     ((arg0 process) (arg1 int) (arg2 symbol) (arg3 event-message-block))
     (case arg2
       (('notify)
-       (when (and arg3 (nonzero? arg3) (nonzero? (-> self data-int32 0)))
+       (when (and arg3 (nonzero? arg3))
          (case (-> arg3 param 0)
            (('attack)
             (if (= (-> arg3 param 1) 17)
@@ -288,7 +288,7 @@
     ((arg0 process) (arg1 int) (arg2 symbol) (arg3 event-message-block))
     (case arg2
       (('notify)
-       (when (and arg3 (nonzero? arg3) (nonzero? (-> self data-int32 0)))
+       (when (and arg3 (nonzero? arg3))
          (case (-> arg3 param 0)
            (('attack)
             (if (= (-> arg3 param 1) 18)

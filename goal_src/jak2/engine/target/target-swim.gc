@@ -415,7 +415,7 @@
   )
 
 (defbehavior target-swim-surface-tilt target ()
-  (if (and (focus-test? self indax)
+  (if (and (daxter-player-pose? self)
            (not (and (free-swimming? self) (nonnull? self (-> self gun)) (using-gun? self))))
       (target-swim-tilt 0.0 2.0 -1.0 1.0)
       (target-swim-tilt 0.0 2.0 0.0 1.0)
@@ -423,14 +423,14 @@
   )
 
 (defbehavior target-swim-walk-target-speed target ()
-  (if (or (free-swimming? self) (focus-test? self indax))
+  (if (or (free-swimming? self) (daxter-player-pose? self))
       28672.0
       (* (-> self align delta trans z) (-> self control current-surface alignv) (-> self clock frames-per-second))
       )
   )
 
 (defbehavior target-swim-jump-height-boost target ()
-  (if (focus-test? self indax)
+  (if (daxter-player-pose? self)
       2048.0
       0.0
       )
@@ -1151,7 +1151,7 @@
       (let ((jump-boost (target-swim-jump-height-boost)))
         (if (focus-test? self indax)
             (go target-indax-jump (+ f0-7 arg0 jump-boost) (+ f0-7 arg1 jump-boost) (the-as surface #f))
-            (go target-swim-jump-jump (+ f0-7 arg0) (+ f0-7 arg1) (the-as surface #f))
+            (go target-swim-jump-jump (+ f0-7 arg0 jump-boost) (+ f0-7 arg1 jump-boost) (the-as surface #f))
             )
         )
       )

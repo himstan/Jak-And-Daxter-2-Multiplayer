@@ -1084,7 +1084,7 @@
                    )
                   ((= v1-45 'darkjak)
                    (cond
-                     ((mp-target-daxter? self)
+                     ((focus-test? self indax)
                       #f
                       )
                      ((not (and (focus-test? self dark) (nonzero? (-> self darkjak))))

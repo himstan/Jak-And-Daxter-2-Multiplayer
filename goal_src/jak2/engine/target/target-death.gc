@@ -1289,7 +1289,7 @@
   (send-event *camera* 'joystick 0.0 -1.0)
   (compute-alignment! (-> self align))
   (let ((gp-0 (new 'stack-no-clear 'vector)))
-    (when (not (logtest? (-> self align flags) (align-flags disabled)))
+    (when (not (or (logtest? (-> self align flags) (align-flags disabled)) (mp-target-daxter? self)))
       (vector-matrix*! gp-0 (-> self align delta trans) (-> self control c-R-w))
       (vector-float*! (-> self control transv) gp-0 (-> self clock frames-per-second))
       )

@@ -511,6 +511,7 @@
           (set! (-> self draw pc-player-tint-strengths skin-slot)
                 (-> self parent 0 draw pc-player-tint-strengths skin-slot)))
         )
+      (light-daxter-apply-draw! (-> self draw) (-> self parent 0))
       (sidekick-update-eye-instance-id! self)
       (set! (-> self draw force-fade) (-> self parent 0 draw force-fade))
       (set! (-> self draw death-vertex-skip) (-> self parent 0 draw death-vertex-skip))

@@ -142,6 +142,9 @@ class Merc2 {
     
     GLuint darkjak_interp;
     GLuint darkjak_texture;
+    GLuint eye_glow;
+    GLuint rim_glow;
+    GLuint light_recolor;
     
     GLuint player_tint_color;
     GLuint player_tint_enabled;
@@ -212,6 +215,8 @@ class Merc2 {
     u8 no_strip;
     u64 hash;
     float darkjak_interp = -1.f;
+    float light_glow = 0.f;
+    float light_recolor = 0.f;
     u32 eye_instance_id = UINT32_MAX;
     u32 player_tint_color = 0;
     float player_tint_strength = 0.f;

@@ -283,8 +283,16 @@
        (set! (-> this collect-effect2) group-eco-green-pill-collect)
        )
       (((pickup-type eco-pill-dark))
-       (set! s5-0 group-eco-dark-pill)
-       (set! (-> this collect-effect) group-eco-dark-pill-collect)
+       (cond
+         ((mp-local-player-daxter?)
+          (set! s5-0 group-light-eco-pill)
+          (set! (-> this collect-effect) group-light-eco-pill-collect)
+          )
+         (else
+           (set! s5-0 group-eco-dark-pill)
+           (set! (-> this collect-effect) group-eco-dark-pill-collect)
+           )
+         )
        )
       )
     (if s5-0
@@ -461,7 +469,7 @@
                        )
                      (a2-0 (if (not a0-9)
                                (-> arg0 root trans)
-                               (get-trans (the-as process-focusable a0-9) 3)
+                               (pickup-target-pos (the-as process-focusable a0-9))
                                )
                            )
                      )
@@ -520,7 +528,7 @@
       (let ((a0-6 (as-type s2-0 process-focusable)))
         (when a0-6
           (let ((s2-1 (-> self root root-prim prim-core))
-                (gp-1 (get-trans a0-6 3))
+                (gp-1 (pickup-target-pos a0-6))
                 )
             (if (and arg1 (rand-vu-percent? 0.25))
                 (eco-blue-glow (-> s2-1 world-sphere))
@@ -2329,11 +2337,6 @@
 
 (defbehavior birth-pickup-at-point process ((arg0 vector) (arg1 pickup-type) (arg2 float) (arg3 symbol) (arg4 process-tree) (arg5 fact-info))
   (local-vars (sv-32 vector) (sv-36 float) (sv-40 (pointer process)) (sv-48 int) (sv-56 fact-info) (sv-64 int))
-  ;; block dark eco from dropping if we're daxter, he cant turn into anything dark so whats the point of dropping them
-  (when (and (= arg1 (pickup-type eco-pill-dark))
-             (mp-local-player-daxter?))
-    (return (the-as (pointer process) #f))
-    )
   (set! sv-32 (new-stack-vector0))
   (set! sv-36 (res-lump-float
                 (if (and arg5 (nonzero? (-> arg5 process)))

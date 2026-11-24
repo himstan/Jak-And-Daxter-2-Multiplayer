@@ -778,6 +778,9 @@ void Merc2::init_shader_common(Shader& shader, Uniforms* uniforms, bool include_
   
   if (include_lights) {
     uniforms->darkjak_interp = glGetUniformLocation(id, "darkjak_interp");
+    uniforms->eye_glow = glGetUniformLocation(id, "eye_glow");
+    uniforms->rim_glow = glGetUniformLocation(id, "rim_glow");
+    uniforms->light_recolor = glGetUniformLocation(id, "light_recolor");
     uniforms->darkjak_texture = glGetUniformLocation(id, "tex_T1");
     glUniform1i(uniforms->darkjak_texture, 1);
     glUniform1f(uniforms->darkjak_interp, -1.f);
@@ -1157,6 +1160,10 @@ Merc2::Draw* Merc2::alloc_normal_draw(const tfrag3::MercDraw& mdraw, const DrawA
   draw->hash = args.hash;
   draw->eye_instance_id = args.eye_instance_id;
   draw->darkjak_interp = args.darkjak_interp;
+  const float light_amount = std::max(args.darkjak_interp, 0.f);
+  const auto character = static_cast<PlayerCharacter>(args.player_tint_character);
+  draw->light_glow = character == PlayerCharacter::DAXTER ? light_amount : 0.f;
+  draw->light_recolor = character == PlayerCharacter::UNKNOWN ? light_amount : 0.f;
   draw->player_tint_color = 0;
   draw->player_tint_strength = 0.f;
   if (args.jak1_water_mode) {
@@ -1306,6 +1313,14 @@ void Merc2::do_draws(const Draw* draw_array,
   glBindVertexArray(m_vao);
   s32 last_tex = INT32_MIN;
   u32 last_eye_instance_id = UINT32_MAX;
+  float last_eye_glow = 0.f;
+  float last_rim_glow = 0.f;
+  float last_light_recolor = 0.f;
+  if (!set_fade) {
+    glUniform1f(uniforms.eye_glow, 0.f);
+    glUniform1f(uniforms.rim_glow, 0.f);
+    glUniform1f(uniforms.light_recolor, 0.f);
+  }
   int last_light = -1;
   bool normal_vtx_buffer_bound = true;
 
@@ -1420,6 +1435,22 @@ void Merc2::do_draws(const Draw* draw_array,
         }
         last_tex = draw.texture;
         last_eye_instance_id = is_eye_texture ? draw.eye_instance_id : UINT32_MAX;
+      }
+    }
+
+    if (!set_fade) {
+      const float eye_glow = (draw.texture & 0xffffff00) == 0xefffff00 ? draw.light_glow : 0.f;
+      if (eye_glow != last_eye_glow) {
+        glUniform1f(uniforms.eye_glow, eye_glow);
+        last_eye_glow = eye_glow;
+      }
+      if (draw.light_glow != last_rim_glow) {
+        glUniform1f(uniforms.rim_glow, draw.light_glow);
+        last_rim_glow = draw.light_glow;
+      }
+      if (draw.light_recolor != last_light_recolor) {
+        glUniform1f(uniforms.light_recolor, draw.light_recolor);
+        last_light_recolor = draw.light_recolor;
       }
     }
 

@@ -670,7 +670,7 @@
 
 (defun mp-event-handler-change-mode-darkjak ((source-player-slot uint))
   (let ((source-record (mp-player-record-by-slot source-player-slot)))
-    (when (and source-record (nonzero? source-record) (mp-player-jak? source-record))
+    (when (and source-record (nonzero? source-record))
       (let ((replica (mp-player-record-target source-record)))
         (when (and replica (nonzero? replica))
           (log 'debug "[MP-Event-Handlers] Remote player activated Dark Jak! Triggering engine change-mode...~%")
@@ -680,7 +680,7 @@
 
 (defun mp-event-handler-end-mode-darkjak ((source-player-slot uint))
   (let ((source-record (mp-player-record-by-slot source-player-slot)))
-    (when (and source-record (nonzero? source-record) (mp-player-jak? source-record))
+    (when (and source-record (nonzero? source-record))
       (let ((replica (mp-player-record-target source-record)))
         (when (and replica (nonzero? replica))
           (log 'debug "[MP-Event-Handlers] Remote player deactivated Dark Jak! Triggering engine change-mode...~%")

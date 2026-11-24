@@ -28,6 +28,7 @@ out vec4 vtx_color;
 out vec3 vtx_material_color;
 out vec3 vtx_light_color;
 out vec2 vtx_st;
+out float vtx_rim;
 
 out float fog;
 
@@ -104,4 +105,5 @@ void main() {
   vtx_material_color = rgba.rgb;
   vtx_light_color = light_color.rgb;
   vtx_st = st_in;
+  vtx_rim = pow(max(1.0 - abs(dot(rotated_nrm, normalize(vtx_pos.xyz))), 0.0), 4.0);
 }

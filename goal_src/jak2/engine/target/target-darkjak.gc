@@ -32,7 +32,6 @@
        (not *pause-lock*)
        (-> *setting-control* user-current darkjak)
        (logtest? (-> self game features) (game-feature darkjak))
-       (not (mp-target-daxter? self))
        (not (focus-test?
               self
               dead
@@ -68,6 +67,7 @@
                           )
                      )
                 (logtest? (game-feature darkjak-giant) (-> self game features))
+                (time-elapsed? (-> (the-as fact-info-target (-> self fact)) darkjak-start-time) (seconds 0.25))
                 )
            )
        )
@@ -116,6 +116,11 @@
        )
      (target-danger-set! (-> self control danger-mode) #f)
      (update-transforms (-> self control))
+     (when (mp-target-daxter? self)
+       (seek! (-> self darkjak-interp) 1.0 (* 3.0 (seconds-per-frame)))
+       (seek! (-> self darkjak-giant-interp)
+              (if (logtest? (-> self darkjak stage) (darkjak-stage giant)) 2.0 1.0)
+              (* 3.0 (seconds-per-frame))))
      (if (and (or (time-elapsed?
                     (-> (the-as fact-info-target (-> self fact)) darkjak-start-time)
                     (-> (the-as fact-info-target (-> self fact)) darkjak-effect-time)
@@ -137,7 +142,16 @@
       )
     )
   (let ((f30-0 (-> self darkjak-interp)))
-    (let ((f28-0 (lerp-scale 1.0 (* 1.05 (-> self darkjak-giant-interp)) f30-0 0.0 1.0))
+    (let ((f28-0 (lerp-scale 1.0
+                             (if (mp-target-daxter? self)
+                                 (light-daxter-scale (-> self darkjak-giant-interp))
+                                 (* 1.05 (-> self darkjak-giant-interp))
+                                 )
+                             f30-0
+                             0.0
+                             1.0
+                             )
+                 )
           (f26-0 (lerp-scale 1.0 (* 0.20000002 (+ 5.0 (-> self darkjak-giant-interp))) f30-0 0.0 1.0))
           )
       (set-vector! (-> self control scale) f28-0 f28-0 f28-0 1.0)
@@ -243,24 +257,27 @@
         (set! (-> self skel override 52) 2.0)
         )
       )
+    (when (mp-target-daxter? self)
+      (light-daxter-glow! self)
+      )
     (when (and (>= f30-0 0.5)
                (not (focus-test? self in-head))
                (not (logtest? (-> self draw status) (draw-control-status no-draw no-draw-temp)))
                (not (movie?))
                )
       (launch-particles
-        (-> *part-id-table* 178)
-        (process-drawable-random-point! self (new 'stack-no-clear 'vector))
+        (darkjak-part self 178)
+        (process-drawable-random-point! (darkjak-effect-body self) (new 'stack-no-clear 'vector))
         )
       (cond
         ((rand-vu-percent? 0.25)
          (when (>= (- (-> *display* game-clock frame-counter) (-> self shock-effect-time)) (seconds 0.02))
            (set! (-> self shock-effect-time) (-> *display* game-clock frame-counter))
            (process-drawable-shock-wall-effect
-             self
-             (-> *lightning-spec-id-table* 8)
+             (darkjak-effect-body self)
+             (darkjak-lightning self (-> *lightning-spec-id-table* 8))
              lightning-probe-callback
-             (-> *part-id-table* 179)
+             (darkjak-part self 179)
              )
            )
          )
@@ -268,10 +285,10 @@
          (when (>= (- (-> *display* game-clock frame-counter) (-> self shock-effect-time)) (seconds 0.02))
            (set! (-> self shock-effect-time) (-> *display* game-clock frame-counter))
            (process-drawable-shock-effect
-             self
-             (-> *lightning-spec-id-table* 6)
+             (darkjak-effect-body self)
+             (darkjak-lightning self (-> *lightning-spec-id-table* 6))
              lightning-probe-callback
-             (-> *part-id-table* 179)
+             (darkjak-part self 179)
              0
              0
              40960.0
@@ -292,6 +309,17 @@
       )
   )
 
+(defbehavior darkjak-raise-alert! target ()
+  (send-event
+    *traffic-manager*
+    'increase-alert-level
+    (if (logtest? (-> self darkjak stage) (darkjak-stage invinc))
+        3
+        2
+        )
+    )
+  )
+
 (defstate target-darkjak-get-on (target)
   :event (behavior ((proc process) (argc int) (message symbol) (block event-message-block))
     (case message
@@ -308,7 +336,9 @@
     )
   :exit (behavior ()
     (logclear! (-> self state-flags) (state-flags lleg-still rleg-still))
-    (set! (-> self darkjak-interp) 1.0)
+    (if (not (mp-target-daxter? self))
+        (set! (-> self darkjak-interp) 1.0)
+        )
     (remove-setting! 'bg-r)
     (remove-setting! 'bg-g)
     (remove-setting! 'bg-b)
@@ -360,6 +390,10 @@
     (if (logtest? arg0 (darkjak-stage no-anim))
         (go target-stance)
         )
+    (when (mp-target-daxter? self)
+      (darkjak-raise-alert!)
+      (go target-stance)
+      )
     (set-setting! 'bg-r 'abs 0.1 0)
     (set-setting! 'bg-b 'abs 0.1 0)
     (set-forward-vel 0.0)
@@ -413,17 +447,7 @@
           )
         )
       )
-    (send-event
-      *traffic-manager*
-      'increase-alert-level
-      (if (and (focus-test? self dark)
-               (nonzero? (-> self darkjak))
-               (logtest? (-> self darkjak stage) (darkjak-stage invinc))
-               )
-          3
-          2
-          )
-      )
+    (darkjak-raise-alert!)
     (go target-stance)
     )
   :post (-> target-grab post)
@@ -489,6 +513,9 @@
               (not (logtest? (focus-status mech) (-> self focus-status)))
               )
          (go target-swim-stance)
+         )
+        ((mp-target-daxter? self)
+         (go target-stance)
          )
         ((let ((v1-10 (ja-group)))
            (not (and v1-10 (= v1-10 jakb-darkjak-get-on-fast-ja)))
@@ -1253,7 +1280,7 @@
               (set! (-> sv-80 y) (* 0.5 (+ (-> self control trans y) (-> self control root-prim prim-core world-sphere y))))
               (set! (-> sv-80 y) (-> self control root-prim prim-core world-sphere y))
               )
-          (part-tracker-spawn :to *entity-pool* :group group-darkjak-bomb :mat-joint sv-80)
+          (part-tracker-spawn :to *entity-pool* :group (darkjak-bomb-group self) :mat-joint sv-80)
           (let ((gp-5 (process-spawn
                         manipy
                         :init manipy-init
@@ -1271,6 +1298,7 @@
               (send-event (ppointer->process gp-5) 'anim "idle")
               (set-vector! (-> (the-as process-drawable (-> gp-5 0)) root scale) sv-20 1.0 sv-20 1.0)
               (send-event (ppointer->process gp-5) 'trans-hook sv-84)
+              (light-recolor-blast! gp-5 self)
               )
             )
           )
@@ -1290,6 +1318,7 @@
             (send-event (ppointer->process gp-7) 'anim-mode 'play1)
             (send-event (ppointer->process gp-7) 'anim "idle")
             (set-vector! (-> (the-as process-drawable (-> gp-7 0)) root scale) sv-20 1.0 sv-20 1.0)
+            (light-recolor-blast! gp-7 self)
             )
           )
         (ja-no-eval :num! (seek! (ja-aframe 38.0 0)))
@@ -1353,6 +1382,7 @@
                     )
                   )
                 )
+              (light-recolor-blast! gp-10 self)
               )
             )
           (let ((gp-12 (process-spawn
@@ -1371,6 +1401,7 @@
               (send-event (ppointer->process gp-12) 'anim-mode 'play1)
               (send-event (ppointer->process gp-12) 'anim "idle")
               (set-vector! (-> (the-as process-drawable (-> gp-12 0)) root scale) sv-20 0.5 sv-20 1.0)
+              (light-recolor-blast! gp-12 self)
               )
             )
           )
@@ -1435,14 +1466,17 @@
   )
 
 (defbehavior dark-bomb-lightning-spec target ()
-  (if (and (nonnull? self (-> self darkjak))
-           (logtest? (-> self darkjak stage) (darkjak-stage giant)))
-      *giant-dark-bomb-lightning*
-      (if (nonnull? *lightning-spec-id-table*)
-          (-> *lightning-spec-id-table* 10)
-          (the-as lightning-spec #f)
-          )
-      )
+  (darkjak-lightning
+    self
+    (if (and (nonnull? self (-> self darkjak))
+             (logtest? (-> self darkjak stage) (darkjak-stage giant)))
+        *giant-dark-bomb-lightning*
+        (if (nonnull? *lightning-spec-id-table*)
+            (-> *lightning-spec-id-table* 10)
+            (the-as lightning-spec #f)
+            )
+        )
+    )
   )
 
 ;; WARN: Return type mismatch object vs none.
@@ -1871,8 +1905,10 @@
   :event target-standard-event-handler
   :exit (behavior ()
     (logclear! (-> self state-flags) (state-flags lleg-still rleg-still))
-    (set! (-> self darkjak-interp) 1.0)
-    (set! (-> self darkjak-giant-interp) (the-as float (-> self control unknown-word04)))
+    (when (not (mp-target-daxter? self))
+      (set! (-> self darkjak-interp) 1.0)
+      (set! (-> self darkjak-giant-interp) (the-as float (-> self control unknown-word04)))
+      )
     (when (= (the-as float (-> self control unknown-word04)) 1.0)
       (logclear! (-> self darkjak stage) (darkjak-stage giant))
       (set! (-> self darkjak want-stage) (-> self darkjak stage))
@@ -1886,7 +1922,9 @@
     (set! (-> self control mod-surface) *darkjak-trans-mods*)
     (logior! (-> self darkjak stage) (darkjak-stage giant))
     (set! (-> self darkjak want-stage) (-> self darkjak stage))
-    (play-darkjak-transform-sound)
+    (if (not (mp-target-daxter? self))
+        (play-darkjak-transform-sound)
+        )
     (let ((gp-1 (new 'stack-no-clear 'collide-query)))
       (let ((s5-1 (new 'stack-no-clear 'inline-array 'sphere 1)))
         (dotimes (s4-0 1)
@@ -1925,22 +1963,24 @@
           (set-setting! 'string-spline-max-move-player 'abs (meters 1.5) 0)
           (set-setting! 'string-spline-accel-player 'abs (meters 0.035) 0)
           )
-        (ja-channel-push! 1 (seconds 0.1))
-        (ja-no-eval :group! jakb-darkjak-get-on-fast-ja :num! (seek! (ja-aframe 17.0 0)) :frame-num 0.0)
-        (until (ja-done? 0)
-          (cond
-            (gp-2
-              (set! (-> self darkjak-giant-interp) (lerp-scale 1.0 2.0 (ja-aframe-num 0) 5.0 15.0))
+        (when (not (mp-target-daxter? self))
+          (ja-channel-push! 1 (seconds 0.1))
+          (ja-no-eval :group! jakb-darkjak-get-on-fast-ja :num! (seek! (ja-aframe 17.0 0)) :frame-num 0.0)
+          (until (ja-done? 0)
+            (cond
+              (gp-2
+                (set! (-> self darkjak-giant-interp) (lerp-scale 1.0 2.0 (ja-aframe-num 0) 5.0 15.0))
+                )
+              ((>= (ja-aframe-num 0) 10.0)
+               (set! (-> self darkjak-giant-interp) (lerp-scale 2.0 1.0 (ja-aframe-num 0) 5.0 15.0))
+               )
+              (else
+                (set! (-> self darkjak-giant-interp) (lerp-scale 1.0 2.0 (ja-aframe-num 0) 5.0 15.0))
+                )
               )
-            ((>= (ja-aframe-num 0) 10.0)
-             (set! (-> self darkjak-giant-interp) (lerp-scale 2.0 1.0 (ja-aframe-num 0) 5.0 15.0))
-             )
-            (else
-              (set! (-> self darkjak-giant-interp) (lerp-scale 1.0 2.0 (ja-aframe-num 0) 5.0 15.0))
-              )
+            (suspend)
+            (ja :num! (seek! (ja-aframe 17.0 0)))
             )
-          (suspend)
-          (ja :num! (seek! (ja-aframe 17.0 0)))
           )
         )
       )

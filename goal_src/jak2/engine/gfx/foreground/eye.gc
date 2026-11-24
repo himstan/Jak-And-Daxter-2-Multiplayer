@@ -1341,6 +1341,15 @@
                   (the-as eye-control #f))))
         (the-as eye-control #f))))
 
+(defun light-daxter-eye-override! ((control eye-control) (draw-control draw-control))
+  (when (and (daxter-eye-draw-control? draw-control) (< 0.0 (-> draw-control pc-darkjak-interp)))
+    (let ((open (fmax 0.0 (- 1.0 (-> draw-control pc-darkjak-interp)))))
+      (set! (-> control left iris-scale) (* open (-> control left iris-scale)))
+      (set! (-> control left pupil-scale) (* open (-> control left pupil-scale)))
+      (set! (-> control right iris-scale) (* open (-> control right iris-scale)))
+      (set! (-> control right pupil-scale) (* open (-> control right pupil-scale)))))
+  (none))
+
 (defun merc-eye-anim ((arg0 process-drawable))
   (when (nonnull? arg0 (-> arg0 draw) (-> arg0 skel))
     (let* ((draw-control (-> arg0 draw))
@@ -1378,6 +1387,7 @@
                 (else
                   (format *stdcon* "no eye anim data for ~s~%" (-> arg0 name))
                   (eye-control-set-default! control))))
+            (light-daxter-eye-override! control draw-control)
             (logior! (-> skel status) (joint-control-status eye-anim-valid)))))
       (when (logtest? (-> skel status) (joint-control-status eye-anim-valid))
         (logclear! (-> skel status) (joint-control-status eye-anim-valid)))))

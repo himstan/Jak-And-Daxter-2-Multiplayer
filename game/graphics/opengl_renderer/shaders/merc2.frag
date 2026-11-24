@@ -5,12 +5,16 @@ in vec4 vtx_color;
 in vec3 vtx_material_color;
 in vec3 vtx_light_color;
 in vec2 vtx_st;
+in float vtx_rim;
 in float fog;
 
 uniform sampler2D tex_T0;
 uniform sampler2D tex_T1;
 
 uniform float darkjak_interp;
+uniform float eye_glow;
+uniform float rim_glow;
+uniform float light_recolor;
 
 uniform vec3 player_tint_color;
 uniform int player_tint_enabled;
@@ -117,6 +121,11 @@ void main() {
         clamp(player_tint_strength, 0.0, 1.0));
     }
 
+    color.rgb = mix(color.rgb, T0.rgb * 2.0, eye_glow);
+    if (rim_glow > 0.0) {
+      color.rgb += vec3(0.3, 0.65, 1.0) * vtx_rim * rim_glow;
+    }
+    color.rgb = mix(color.rgb, vec3(0.55, 0.85, 1.0) * max(color.r, max(color.g, color.b)), light_recolor);
     color.a *= 2;
   } else {
     color.rgb = vtx_color.rgb;

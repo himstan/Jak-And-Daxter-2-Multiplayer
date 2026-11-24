@@ -161,6 +161,7 @@
                                       )
                         )
                    (not (focus-test? *target* in-head pole board mech dark indax))
+                   (not (mp-target-daxter? *target*))
                    (can-display-query? self (the-as string #f) -99.0)
                    (-> *setting-control* user-current pilot)
                    (not (mech-reserved-by-remote? self))

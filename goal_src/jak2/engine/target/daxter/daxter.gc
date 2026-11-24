@@ -499,6 +499,8 @@
 
 (defun get-ride-along-mount-record ((rider target))
   (when (and (nonnull? rider (-> rider control))
+             (not (focus-test? rider dark))
+             (= (-> rider darkjak-interp) 0.0)
              (can-draw-ride-along-prompt? rider))
     (let* ((jak-record (mp-jak-record-for rider))
            (jak-target (mp-player-record-target jak-record)))
