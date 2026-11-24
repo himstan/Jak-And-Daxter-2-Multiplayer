@@ -208,13 +208,9 @@
   (let ((replica (mp-player-record-target record)))
     (unless (nonnull? replica)
       (return (the-as process-drawable #f)))
-    (if (and (mp-player-daxter? record) (mp-target-ride-along? replica))
-      (let ((jak-target (get-attached-jak-proc replica)))
-        (when (nonnull? jak-target (-> jak-target sidekick))
-          (let ((sidekick-proc (the-as sidekick (ppointer->process (-> jak-target sidekick)))))
-            (when (nonnull? sidekick-proc)
-              (return (the-as process-drawable sidekick-proc)))))
-        (the-as process-drawable #f))
+    (if (mp-player-daxter? record)
+      (the-as process-drawable
+              (get-daxter-pose-owner (if (mp-target-ride-along? replica) (get-attached-jak-proc replica) replica)))
       (the-as process-drawable replica))))
 
 (defun get-player-nametag-anchor! ((position vector) (record mp-player-record))
@@ -227,8 +223,7 @@
       (return #f))
     (let* ((daxter? (mp-player-daxter? record))
            (nodes (-> process node-list))
-           (head-index (if daxter? (joint-node-index daxter-lod0-jg head) (joint-node-index jakb-lod0-jg neckB)))
-           (shoulder-sidekick? (the-as symbol (and daxter? (type? process sidekick)))))
+           (head-index (if daxter? (joint-node-index daxter-lod0-jg head) (joint-node-index jakb-lod0-jg neckB))))
       (unless (and (>= head-index 0) (< head-index (-> nodes length)) (nonnull? (-> nodes data)))
         (return #f))
       (let ((head (-> nodes data head-index)))
@@ -237,10 +232,7 @@
         (unless (!= (-> head bone transform trans w) 0.0)
           (return #f))
         (vector<-cspace! position head))
-      (+! (-> position y)
-          (if daxter?
-            (if shoulder-sidekick? PLAYER_NAMETAG_DAXTER_RIDING_CLEARANCE PLAYER_NAMETAG_DAXTER_CLEARANCE)
-            PLAYER_NAMETAG_JAK_CLEARANCE))))
+      (+! (-> position y) (if daxter? PLAYER_NAMETAG_DAXTER_CLEARANCE PLAYER_NAMETAG_JAK_CLEARANCE))))
   #t)
 
 (defun set-player-nametag-matrix! ((projection matrix) (anchor vector))
