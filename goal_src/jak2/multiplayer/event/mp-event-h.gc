@@ -355,6 +355,13 @@
   ((payload vehicle-honk-event-data :inline :override :overlay-at payload))
   :size-assert 80)
 
+(deftype hover-battle-owner-event-data (mp-aid-event-data)
+  ((owner uint8)))
+
+(deftype hover-battle-owner-event (mp-aid-event)
+  ((payload hover-battle-owner-event-data :inline :override :overlay-at payload))
+  :size-assert 80)
+
 (deftype under-block-event-data (structure)
   ((aid     uint32)
    (spawner int8)
@@ -371,7 +378,7 @@
   ((payload uint8 :overlay-at (-> data 0)))
   :size-assert 80)
 
-(deftype oracle-training-complete-event (mp-event)
+(deftype task-close-request-event (mp-event)
   ((payload uint8 :overlay-at (-> data 0)))
   :size-assert 80)
 

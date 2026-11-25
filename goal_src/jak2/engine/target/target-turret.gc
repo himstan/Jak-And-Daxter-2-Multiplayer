@@ -6,6 +6,7 @@
 ;; dgos: DMI
 
 (define-extern *turret-get-on-mods* surface)
+(define-extern drill-turret-prepare-respawn! (function base-turret symbol))
 
 ;; DECOMP BEGINS
 
@@ -922,7 +923,10 @@
   )
 
 (defbehavior turret-handler base-turret ((arg0 process) (arg1 int) (arg2 symbol) (arg3 event-message-block))
-  (turret-event-handler self arg0 arg1 arg2 arg3)
+  (if (and (= arg2 'remote-explode) (not (base-turret-local-rider? (handle->process (-> self rider)))))
+      (go-virtual die)
+      (turret-event-handler self arg0 arg1 arg2 arg3)
+      )
   )
 
 (defmethod get-trans ((this base-turret) (arg0 int))
@@ -1127,6 +1131,12 @@
       (('fire-pressed)
        (set-time! (-> self fire-time))
        (base-turret-method-45 self argc message)
+       )
+      (('remote-fire)
+       (when (not (base-turret-local-rider? (handle->process (-> self rider))))
+         (set-time! (-> self fire-time))
+         (base-turret-method-45 self argc message)
+         )
        )
       (('bonk)
        #f
@@ -1367,7 +1377,9 @@
       )
     (base-turret-method-40 self)
     (base-turret-method-47 self)
-    (set! (-> *game-info* score) (-> self health))
+    (if (base-turret-local-rider? (handle->process (-> self rider)))
+        (set! (-> *game-info* score) (-> self health))
+        )
     (send-event (handle->process (-> self hud)) 'set-heat (-> self heat))
     (send-event (handle->process (-> self hud)) 'set-arrow-alpha (-> self arrow-alpha))
     (send-event (handle->process (-> self hud)) 'set-arrow-angle (-> self arrow-angle))
@@ -1535,14 +1547,19 @@
     (sound-stop (-> self sound-id 1))
     (sound-stop (-> self sound-id 2))
     (set! (-> self focus-status) (focus-status disable ignore inactive))
+    (if (and (mp-session-in-game?) (base-turret-local-rider? (handle->process (-> self rider))))
+        (mp-event-enqueue-aid! MP_EVENT_TURRET_EXPLODE (-> self entity aid))
+        )
     (suspend-for (seconds 0.8)
       )
-    (send-event
-      (handle->process (-> self rider))
-      'attack
-      #f
-      (static-attack-info ((id (new-attack-id)) (mode 'turret)))
-      )
+    (if (base-turret-local-rider? (handle->process (-> self rider)))
+        (send-event
+          (handle->process (-> self rider))
+          'attack
+          #f
+          (static-attack-info ((id (new-attack-id)) (mode 'turret)))
+          )
+        )
     (let ((v1-17 (-> self root root-prim)))
       (set! (-> v1-17 prim-core collide-as) (collide-spec))
       (set! (-> v1-17 prim-core collide-with) (collide-spec))
@@ -1564,6 +1581,11 @@
       (set! (-> gp-3 quad) (-> self root trans quad))
       (+! (-> gp-3 y) 8192.0)
       (part-tracker-spawn :to self :group group-turret-explode :mat-joint gp-3)
+      )
+    (when (drill-turret-prepare-respawn! self)
+      (suspend-for (seconds 5)
+        )
+      (go-virtual idle)
       )
     (while (-> self child)
       (suspend)
@@ -1902,7 +1924,10 @@
          (vf4 :class vf)
          )
     (init-vf0-vector)
-    (when (< (-> this heat) 1.0)
+    (when (or (< (-> this heat) 1.0) (= arg1 'remote-fire))
+      (when (and (mp-session-in-game?) (base-turret-local-rider? (handle->process (-> this rider))))
+        (mp-event-enqueue-aid! MP_EVENT_TURRET_SHOT (-> this entity aid))
+        )
       (let ((s3-0 (new 'static 'array int32 4 5 11 7 9))
             (s4-0 (* (-> this gun-index) 2))
             (s2-0 (+ (* (-> this gun-index) 2) 1))
@@ -2093,13 +2118,15 @@
     )
   (update-transforms (-> self control))
   (target-no-move-post)
-  (cond
-    ((cpad-pressed? (-> self control cpad number) r1)
-     (send-event (handle->process (-> self turret handle)) 'fire-pressed)
-     )
-    ((cpad-hold? (-> self control cpad number) r1)
-     (send-event (handle->process (-> self turret handle)) 'fire-down)
-     )
+  (when (= self *target*)
+    (cond
+      ((cpad-pressed? (-> self control cpad number) r1)
+       (send-event (handle->process (-> self turret handle)) 'fire-pressed)
+       )
+      ((cpad-hold? (-> self control cpad number) r1)
+       (send-event (handle->process (-> self turret handle)) 'fire-down)
+       )
+      )
     )
   0
   (none)

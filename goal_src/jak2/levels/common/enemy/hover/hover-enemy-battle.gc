@@ -156,6 +156,7 @@
   :event (behavior ((proc process) (argc int) (message symbol) (block event-message-block))
     (case message
       (('trigger)
+       (claim-hover-battle! self)
        (go-virtual spawning)
        )
       (else
@@ -182,11 +183,14 @@
   :enter (behavior ()
     (let ((a0-0 (-> self formation)))
       (if a0-0
-          (set-anchor-proc a0-0 (process->handle *target*))
+          (set-anchor-proc a0-0 (nearest-player-handle (-> self entity extra trans)))
           )
       )
     )
   :code (behavior ()
+    (while (hover-battle-claim-pending? self)
+      (suspend)
+      )
     (let ((gp-0 (-> self command-table)))
       (dotimes (s5-0 (-> gp-0 length))
         (case (-> gp-0 s5-0 command)
@@ -279,7 +283,7 @@
   )
 
 (defmethod spawn-enemy ((this hover-enemy-manager) (arg0 uint))
-  (when (and (or (not (mp-session-in-game?)) (mp-session-host?))
+  (when (and (hover-battle-local-owner? this)
              (< arg0 (the-as uint (-> this actor-group-count))))
     (dotimes (s4-0 (-> this actor-group arg0 length))
       (let ((spawn-ent (-> this actor-group arg0 data s4-0 actor)))

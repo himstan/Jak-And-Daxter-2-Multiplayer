@@ -620,6 +620,7 @@
   "mp-enemy-state-mapper.o" ;; added
   "mp-enemy-sync.o" ;; added
   "mp-enemy-animation.o" ;; added
+  "hover-battle-sync.o" ;; added
   "mp-enemy-authority.o" ;; added
   "mp-battle-sync.o" ;; added
   "boss-sync.o"

@@ -860,6 +860,12 @@
        (nonzero? (-> proc state))
        (or (= (-> proc state name) 'target-turret-stance) (= (-> proc state name) 'target-turret-get-on))))
 
+(defun send-turret-event! ((aid uint) (message symbol))
+  (let ((ent (entity-by-aid aid)))
+    (when (nonnull? ent (-> ent extra) (-> ent extra process))
+      (send-event (-> ent extra process) message)))
+  (none))
+
 (defun player-replica-apply-turret-aim! ((turret-proc mp-base-turret-dummy) (info mp-player-record))
   (when (and turret-proc (nonzero? turret-proc) info (nonzero? info) (nonzero? (-> info vehicle turret-active?)))
     (set! (-> turret-proc enable-controls) #f)
@@ -1147,7 +1153,6 @@
                                (player-replica-start-vehicle-entry! proc v-proc seat-index))))))))
                   ((and (or (= cur-state 'target-turret-stance) (= cur-state 'target-turret-get-on))
                         (not (or (= record-state 'target-turret-stance) (= record-state 'target-turret-get-on))))
-                   (send-event proc 'change-state target-stance)
                    (when (and (nonzero? (-> proc turret))
                               (nonzero? (-> (the-as mp-turret-info-dummy (-> proc turret)) handle)))
                      (let ((turret-proc (the-as mp-base-turret-dummy
@@ -1156,7 +1161,10 @@
                          (set! (-> turret-proc rider) (the-as handle #f))
                          (set! (-> turret-proc available-for-pickup) #t)
                          (set! (-> turret-proc enable-controls) #t)
-                         (send-event turret-proc 'exit)))))
+                         (send-event turret-proc 'exit))))
+                   (if (= record-state 'target-turret-get-off)
+                       (send-event proc 'change-state target-turret-get-off)
+                       (send-event proc 'change-state target-stance)))
                   ((and (or (= record-state 'target-pilot-get-off) (= record-state 'target-indax-pilot-get-off))
                         (not (or (= cur-state 'target-pilot-get-off) (= cur-state 'target-indax-pilot-get-off)))
                         (focus-test? proc pilot)

@@ -218,7 +218,15 @@
                                          vehicle-honk-event-data
                                          (receive-vehicle-honk! (the-as vehicle-honk-event evt)
                                                                 (-> evt source-player-slot)))
-                  (MP_EVENT_ORACLE_TRAINING_COMPLETE 77
-                                                     uint8
-                                                     (receive-oracle-training-complete! (the-as oracle-training-complete-event evt)
-                                                                                        source-record)))
+                  (MP_EVENT_TASK_NODE_CLOSE 77
+                                            uint8
+                                            (receive-task-close-request! (the-as task-close-request-event evt) source-record))
+                  (MP_EVENT_TURRET_SHOT 78
+                                        mp-aid-event-data
+                                        (send-turret-event! (-> (the-as mp-aid-event evt) payload aid) 'remote-fire))
+                  (MP_EVENT_TURRET_EXPLODE 79
+                                           mp-aid-event-data
+                                           (send-turret-event! (-> (the-as mp-aid-event evt) payload aid) 'remote-explode))
+                  (MP_EVENT_HOVER_BATTLE_OWNER 80
+                                               hover-battle-owner-event-data
+                                               (receive-hover-battle-owner! (the-as hover-battle-owner-event evt))))

@@ -739,11 +739,36 @@
               :origin-joint-index 4
               )
 
+(defun drill-egg-group-station ((group actor-group))
+  (if (and (nonnull? group) (> (-> group length) 0) (nonnull? (-> group data 0 actor)))
+      (the-as string (res-lump-struct (-> group data 0 actor) 'task-name structure))
+      (the-as string #f)
+      )
+  )
+
+(defun drill-egg-group-station? ((group actor-group) (station string))
+  (let ((name (drill-egg-group-station group)))
+    (and (nonnull? name station) (string= name station))
+    )
+  )
+
+(defun drill-egg-group-closed? ((group actor-group))
+  (let ((name (drill-egg-group-station group)))
+    (and (nonnull? name) (task-closed? name))
+    )
+  )
+
 (defstate idle (drill-wall)
   :virtual #t
   :event (behavior ((proc process) (argc int) (message symbol) (block event-message-block))
     (local-vars (v1-2 symbol))
     (case message
+      (('station-closed)
+       (when (drill-egg-group-station? (-> self egg-group) (the-as string (-> block param 0)))
+         (logclear! (-> self mask) (process-mask actor-pause))
+         (go-virtual hit #f)
+         )
+       )
       (('trigger)
        (let ((v1-1 (-> self egg-group)))
          (when v1-1
@@ -896,7 +921,9 @@
       )
     )
   (cond
-    ((and (-> this entity) (logtest? (-> this entity extra perm status) (entity-perm-status subtask-complete)))
+    ((or (and (-> this entity) (logtest? (-> this entity extra perm status) (entity-perm-status subtask-complete)))
+         (drill-egg-group-closed? (-> this egg-group))
+         )
      (logclear! (-> this mask) (process-mask actor-pause))
      (go (method-of-object this hit) #t)
      )
@@ -976,6 +1003,14 @@
       (('die)
        (logclear! (-> self mask) (process-mask actor-pause))
        (go-virtual hit #f)
+       )
+      (('station-closed)
+       (when (or (drill-egg-group-station? (-> self egg-group) (the-as string (-> block param 0)))
+                 (task-node-closed? (game-task-node drill-eggs-resolution))
+                 )
+         (logclear! (-> self mask) (process-mask actor-pause))
+         (go-virtual hit #f)
+         )
        )
       )
     )
@@ -1162,6 +1197,7 @@
   (cond
     ((or (and (-> this entity) (logtest? (-> this entity extra perm status) (entity-perm-status subtask-complete)))
          (task-node-closed? (game-task-node drill-eggs-resolution))
+         (drill-egg-group-closed? (-> this egg-group))
          )
      (logclear! (-> this mask) (process-mask actor-pause))
      (go (method-of-object this hit) #t)

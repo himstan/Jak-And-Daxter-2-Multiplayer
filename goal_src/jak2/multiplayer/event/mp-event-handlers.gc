@@ -859,9 +859,9 @@
 
 (defun mp-event-handler-hover-enemy-spawn ((evt mp-hover-enemy-spawn-event))
   (when (and (nonnull? evt)
-             (mp-session-client?)
-             (= (-> evt source-player-slot) (mp-host-player-slot))
+             (!= (-> evt source-player-slot) (mp-local-player-slot))
              (nonzero? (-> evt payload manager-aid))
+             (hover-battle-spawn-source? (-> evt payload manager-aid) (-> evt source-player-slot))
              (nonzero? (-> evt payload source-aid))
              (>= (-> evt payload enemy-aid) #x60000000)
              (< (-> evt payload enemy-aid) #x70000000))

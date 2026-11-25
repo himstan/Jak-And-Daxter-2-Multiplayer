@@ -681,6 +681,14 @@
        (logclear! (-> self mask) (process-mask actor-pause))
        (go-virtual die)
        )
+      (('station-closed)
+       (let ((station (res-lump-struct (-> self entity) 'task-name structure)))
+         (when (and (nonnull? station) (string= (the-as string station) (the-as string (-> block param 0))))
+           (logclear! (-> self mask) (process-mask actor-pause))
+           (go-virtual die)
+           )
+         )
+       )
       )
     )
   :code (behavior ()
@@ -699,7 +707,8 @@
 (defstate die (drill-metalhead-eggs)
   :virtual #t
   :enter (behavior ()
-    (local-vars (v1-8 symbol))
+    (local-vars (v1-8 symbol) (already-resolved? symbol))
+    (set! already-resolved? (task-node-closed? (game-task-node drill-eggs-resolution)))
     (process-entity-status! self (entity-perm-status subtask-complete) #t)
     (let* ((v1-0 (-> self notify-actor))
            (a0-1 (if v1-0
@@ -725,20 +734,16 @@
     (label cfg-14)
     (when v1-8
       (let ((a0-12 (res-lump-struct (-> self entity) 'task-name structure)))
-        (if a0-12
-            (task-close! (the-as string a0-12))
-            )
+        (when a0-12
+          (task-close! (the-as string a0-12))
+          (send-task-close-request! (the-as string a0-12))
+          )
         )
       )
-    (when (not (search-process-tree
-                 *entity-pool*
-                 (lambda ((arg0 process))
-                   (and (-> arg0 entity)
-                        (type? arg0 drill-metalhead-eggs)
-                        (not (logtest? (-> arg0 entity extra perm status) (entity-perm-status subtask-complete)))
-                        )
-                   )
-                 )
+    (when (and (task-node-closed? (game-task-node drill-eggs-eggs-0))
+               (task-node-closed? (game-task-node drill-eggs-eggs-1))
+               (task-node-closed? (game-task-node drill-eggs-eggs-2))
+               (not already-resolved?)
                )
       (task-node-close! (game-task-node drill-eggs-resolution))
       (talker-spawn-func (-> *talker-speech* 99) *entity-pool* (target-pos 0) (the-as region #f))

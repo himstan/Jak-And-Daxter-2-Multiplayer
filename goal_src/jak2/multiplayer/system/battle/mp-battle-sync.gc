@@ -1060,4 +1060,5 @@
 
 (defun mp-reset-battle-sync-state! ()
   (mp-battle-initialize-storage!)
+  (release-hover-battles!)
   (none))

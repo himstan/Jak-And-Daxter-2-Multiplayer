@@ -593,7 +593,7 @@
     )
   :code sleep-code
   :post (behavior ()
-    (set-anchor-proc (-> self formation) (process->handle *target*))
+    (set-anchor-proc (-> self formation) (nearest-player-handle (-> self entity extra trans)))
     (hover-formation-control-method-14 (-> self formation))
     (when (and (logtest? (-> self formation flags) 2)
                (time-elapsed? (the-as int (-> self formation-timer)) (seconds 0.2))

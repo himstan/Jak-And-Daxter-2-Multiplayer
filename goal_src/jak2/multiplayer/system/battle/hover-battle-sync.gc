@@ -1,0 +1,98 @@
+;;-*-Lisp-*-
+(in-package goal)
+
+(define *owned-hover-battle-aids* (new 'static 'boxed-array :type uint32 18936 18937 18939))
+
+(define-perm *hover-battle-owners* (array int8) (new 'static 'boxed-array :type int8 -1 -1 -1))
+
+(defun hover-battle-index ((aid uint))
+  (dotimes (index (-> *owned-hover-battle-aids* length))
+    (when (= aid (-> *owned-hover-battle-aids* index))
+      (return index)))
+  -1)
+
+(defun hover-battle-process-index ((proc process))
+  (if (nonnull? proc (-> proc entity)) (hover-battle-index (-> proc entity aid)) -1))
+
+(defun hover-battle-owner ((index int))
+  (let ((owner (the int (-> *hover-battle-owners* index))))
+    (cond
+      ((< owner 0) -1)
+      ((nonnull? (mp-player-record-by-slot (the uint owner))) owner)
+      (else (the int (mp-host-player-slot))))))
+
+(defun hover-battle-local-owner? ((manager process))
+  (if (not (mp-session-in-game?))
+      #t
+      (let ((index (hover-battle-process-index manager)))
+        (if (< index 0)
+            (mp-session-host?)
+            (= (hover-battle-owner index) (the int (mp-local-player-slot)))))))
+
+(defun hover-battle-claim-pending? ((manager process))
+  (let ((index (hover-battle-process-index manager)))
+    (and (mp-session-in-game?) (>= index 0) (< (hover-battle-owner index) 0))))
+
+(defun hover-battle-enemy-owner ((proc enemy))
+  (let ((manager (if (nonnull? (-> proc parent)) (as-type (ppointer->process (-> proc parent)) process) (the-as process #f))))
+    (let ((index (hover-battle-process-index manager)))
+      (if (< index 0) -1 (hover-battle-owner index)))))
+
+(defun hover-battle-spawn-source? ((manager-aid uint) (player-slot uint))
+  (let ((index (hover-battle-index manager-aid)))
+    (cond
+      ((< index 0) (= player-slot (mp-host-player-slot)))
+      (else
+       (when (< (hover-battle-owner index) 0)
+         (set! (-> *hover-battle-owners* index) (the int8 player-slot)))
+       (= (the int player-slot) (hover-battle-owner index))))))
+
+(defun send-hover-battle-owner! ((aid uint) (owner int))
+  (let ((event (new 'stack-no-clear 'hover-battle-owner-event)))
+    (when (and (nonnull? event) (mp-event-prepare! event MP_EVENT_HOVER_BATTLE_OWNER))
+      (set! (-> event payload aid) aid)
+      (set! (-> event payload owner) (the uint8 owner))
+      (mp-event-enqueue! event)))
+  (none))
+
+(defun grant-hover-battle! ((index int) (owner int))
+  (set! (-> *hover-battle-owners* index) (the int8 owner))
+  (send-hover-battle-owner! (-> *owned-hover-battle-aids* index) owner)
+  (none))
+
+(defun claim-hover-battle! ((manager process))
+  (let ((index (hover-battle-process-index manager)))
+    (when (and (mp-session-in-game?) (>= index 0) (< (hover-battle-owner index) 0))
+      (if (mp-session-host?)
+          (grant-hover-battle! index (the int (mp-local-player-slot)))
+          (send-hover-battle-owner! (-> *owned-hover-battle-aids* index) (the int (mp-local-player-slot))))))
+  (none))
+
+(defun receive-hover-battle-owner! ((evt hover-battle-owner-event))
+  (let ((index (hover-battle-index (-> evt payload aid)))
+        (owner (if (= (-> evt payload owner) #xff) -1 (the int (-> evt payload owner))))
+        (source (the int (-> evt source-player-slot))))
+    (when (>= index 0)
+      (cond
+        ((mp-session-host?)
+         (cond
+           ((< owner 0)
+            (when (= (hover-battle-owner index) source)
+              (grant-hover-battle! index -1)))
+           ((= owner source)
+            (if (< (hover-battle-owner index) 0)
+                (grant-hover-battle! index owner)
+                (send-hover-battle-owner! (-> evt payload aid) (hover-battle-owner index))))))
+        ((= source (the int (mp-host-player-slot)))
+         (set! (-> *hover-battle-owners* index) (the int8 owner))))))
+  (none))
+
+(defun release-hover-battles! ()
+  (dotimes (index (-> *hover-battle-owners* length))
+    (cond
+      ((not (mp-session-in-game?))
+       (set! (-> *hover-battle-owners* index) -1))
+      ((= (hover-battle-owner index) (the int (mp-local-player-slot)))
+       (set! (-> *hover-battle-owners* index) -1)
+       (send-hover-battle-owner! (-> *owned-hover-battle-aids* index) -1))))
+  (none))

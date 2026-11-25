@@ -221,7 +221,7 @@
   (the-as mp-enemy-auth-record #f))
 
 (defun mp-enemy-current-battle-owner ((proc enemy))
-  (let ((owner (mp-battle-enemy-owner-player-slot proc)))
+  (let ((owner (max (mp-battle-enemy-owner-player-slot proc) (hover-battle-enemy-owner proc))))
     (if (and (>= owner 0) (not (nonnull? (mp-player-record-by-slot (the uint owner))))) (the int (mp-host-player-slot)) owner)))
 
 (defun mp-enemy-authoritative? ((e-proc enemy))
@@ -503,7 +503,7 @@
 
 (defun resend-child-enemy-spawns! ((manager process) (last-sent (pointer time-frame)))
   (when (and (mp-session-in-game?)
-             (mp-session-host?)
+             (hover-battle-local-owner? manager)
              (nonnull? manager (-> manager entity))
              (time-elapsed? (-> last-sent 0) (seconds 2)))
     (set-time! (-> last-sent 0))
