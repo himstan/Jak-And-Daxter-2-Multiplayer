@@ -378,6 +378,8 @@
         (collide-spec backgnd obstacle hit-by-player-list hit-by-others-list pusher)
         )
       )
+  (when (and arg1 (mp-session-active?))
+    (logior! (-> self mask) (process-mask no-kill)))
   (set! (-> self sound)
         (new 'process 'ambient-sound (static-sound-spec "zoom-teleport" :fo-max 30) (-> self root trans))
         )

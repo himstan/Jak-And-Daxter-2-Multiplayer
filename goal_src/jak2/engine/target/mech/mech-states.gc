@@ -2428,6 +2428,8 @@
     (logclear! (-> self state-flags) (state-flags sf5))
     )
   :code (behavior ()
+    (when (player-replica? self)
+      (player-replica-snap-to-record-on-spawn! self))
     (logior! (-> self state-flags) (state-flags sf5))
     (set! (-> self control mod-surface) *empty-mods*)
     (rot->dir-targ! (-> self control))
