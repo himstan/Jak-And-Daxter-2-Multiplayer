@@ -607,7 +607,7 @@
             shadow-geo
             (if (or (and (movie?) (-> self shadow-in-movie?))
                     (focus-test? (-> self parent 0) indax)
-                    (mp-target-daxter? (-> self parent 0)))
+                    (and (mp-target-daxter? (-> self parent 0)) (not (focus-test? (-> self parent 0) mech))))
                 daxter-shadow-mg
                 )
             )

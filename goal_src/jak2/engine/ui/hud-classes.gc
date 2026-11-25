@@ -236,7 +236,7 @@
                                64.0 64.0))
     (hud-sprite-set-texture! (-> this sprites 21)
                              (cond
-                               (light? (get-texture hud-mech-shield-01 level-default-minimap))
+                               (light? (the-as texture #f))
                                (full? (get-texture hud-darksymbol-lit-01 level-default-minimap))
                                (else (get-texture hud-darksymbol-01 level-default-minimap)))
                              32.0 32.0))
