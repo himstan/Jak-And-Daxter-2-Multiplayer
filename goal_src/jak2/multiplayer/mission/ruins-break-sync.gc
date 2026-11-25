@@ -1,0 +1,65 @@
+;;-*-Lisp-*-
+(in-package goal)
+
+(defconstant RUINS_WALL_ID_BASE (the uint #x79000000))
+(defconstant RUINS_PILLAR_ID_BASE (the uint #x79800000))
+(defconstant RUINS_ID_END (the uint #x7a000000))
+
+(defun ruins-sync-process ((aid uint))
+  (let ((ent (if (nonnull? *level*) (entity-by-aid aid) (the-as entity #f))))
+    (if (nonnull? ent (-> ent extra)) (-> ent extra process) (the-as process #f))))
+
+(defun report-ruins-break! ((id uint))
+  (when (and (mp-session-in-game?) (not (mp-aid-dead-in-perm-list? id)))
+    (mp-record-aid-dead-in-perm-list! id)
+    (mp-event-enqueue-aid! MP_EVENT_BREAK id))
+  (none))
+
+(defun ruins-wall-break-side ((wall process-drawable) (side int))
+  (let ((preset (-> wall entity extra perm user-uint8 0)))
+    (cond
+      ((nonzero? preset) (+ preset -1))
+      (else
+       (report-ruins-break! (+ RUINS_WALL_ID_BASE (* (-> wall entity aid) 2) (the uint side)))
+       side))))
+
+(defun report-ruins-pillar-fall! ((pillar process-drawable))
+  (report-ruins-break! (+ RUINS_PILLAR_ID_BASE (-> pillar entity aid)))
+  (none))
+
+(defun apply-ruins-wall-break! ((aid uint) (side int))
+  (let ((perm (aid-perm aid #t)))
+    (when (and (nonnull? perm) (zero? (-> perm user-uint8 0)))
+      (logior! (-> perm status) (entity-perm-status subtask-complete bit-5))
+      (set! (-> perm user-uint8 0) (+ side 1))
+      (send-event (ruins-sync-process aid) 'remote-break)))
+  (none))
+
+(defun apply-ruins-pillar-fall! ((aid uint))
+  (mp-record-aid-dead-in-perm-list! (+ RUINS_PILLAR_ID_BASE aid))
+  (let ((perm (aid-perm aid #t)))
+    (when (nonnull? perm)
+      (logior! (-> perm status) (entity-perm-status subtask-complete))
+      (send-event (ruins-sync-process aid) 'remote-fall)))
+  (none))
+
+(defun ruins-pillar-process? ((aid uint))
+  (let ((proc (ruins-sync-process aid)))
+    (and (nonnull? proc) (= (-> proc type symbol) 'ruins-pillar-collapse))))
+
+(defun sync-ruins-break! ((id uint) (message symbol))
+  (cond
+    ((and (= message 'break) (ruins-pillar-process? id))
+     (apply-ruins-pillar-fall! id)
+     #t)
+    ((or (< id RUINS_WALL_ID_BASE) (>= id RUINS_ID_END)) #f)
+    ((= message 'synchronized?) (mp-aid-dead-in-perm-list? id))
+    (else
+     (mp-record-aid-dead-in-perm-list! id)
+     (if (< id RUINS_PILLAR_ID_BASE)
+         (let ((offset (- id RUINS_WALL_ID_BASE)))
+           (apply-ruins-wall-break! (/ offset 2) (the int (logand offset 1))))
+         (apply-ruins-pillar-fall! (- id RUINS_PILLAR_ID_BASE)))
+     #t)))
+
+(set! *actor-sync-handlers* (cons sync-ruins-break! *actor-sync-handlers*))

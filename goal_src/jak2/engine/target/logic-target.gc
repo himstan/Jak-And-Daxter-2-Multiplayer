@@ -1961,6 +1961,22 @@
     )
   )
 
+(define *moving-edge-grab-info* (new 'static 'pilot-edge-grab-info))
+
+(defbehavior target-follow-moving-edge! target ((info edge-grab-info))
+  (let ((actor (as-type (handle->process (-> info actor-handle)) process-drawable))
+        (grab *moving-edge-grab-info*))
+    (when (and (not-player-replica? self) (nonnull? actor (-> actor node-list)) (send-event actor 'edge-grab-follow?))
+      (let ((inverse (matrix-4x4-inverse! (new 'stack-no-clear 'matrix) (-> actor node-list data 0 bone transform))))
+        (vector-matrix*! (-> grab local-pos) (-> info center-hold) inverse)
+        (vector-rotate*! (-> grab local-dir)
+                         (vector-! (new 'stack-no-clear 'vector) (-> info world-vertex 0) (-> info world-vertex 1))
+                         inverse)
+        (vector-normalize! (-> grab local-dir) 1.0)
+        (set! (-> grab handle) (-> info actor-handle))
+        (send-event self 'pilot-edge-grab grab))))
+  (none))
+
 (defbehavior target-compute-edge target ()
   (let ((s5-0 (-> self edge-grab-state info)))
     (when (not s5-0)
@@ -2008,6 +2024,7 @@
          )
       )
       (else
+        (target-follow-moving-edge! s5-0)
         (if (and (not-player-replica? self) (not (edge-grab-info-method-9 s5-0)))
           (begin
             (send-event self 'end-mode)

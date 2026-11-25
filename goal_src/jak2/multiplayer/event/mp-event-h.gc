@@ -362,6 +362,14 @@
   ((payload hover-battle-owner-event-data :inline :override :overlay-at payload))
   :size-assert 80)
 
+(deftype mech-block-grab-event-data (mp-aid-event-data)
+  ((trans float 3)
+   (quat  float 4)))
+
+(deftype mech-block-grab-event (mp-aid-event)
+  ((payload mech-block-grab-event-data :inline :override :overlay-at payload))
+  :size-assert 80)
+
 (deftype under-block-event-data (structure)
   ((aid     uint32)
    (spawner int8)

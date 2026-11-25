@@ -836,38 +836,6 @@
     )
   )
 
-(defstate target-pilot-edge-grab (target)
-  :event (-> target-edge-grab event)
-  :enter (behavior ((arg0 pilot-edge-grab-info))
-    (set! (-> self control status) (collide-status))
-    (let ((gp-0 (-> self edge-grab-state info)))
-      (mem-copy! (the-as pointer (-> gp-0 pilot-edge-grab)) (the-as pointer arg0) 40)
-      (set! (-> gp-0 pilot-grab-interp) 0.0)
-      (set! (-> gp-0 pilot-start-grab-pos quad) (-> self control trans quad))
-      (set! (-> gp-0 actor-handle) (-> arg0 handle))
-      ((-> target-edge-grab enter))
-      (let ((a0-9 (the-as process (as-type (handle->process (-> gp-0 actor-handle)) process-focusable))))
-        (set! (-> gp-0 pilot-edge-grab?)
-              (if (and a0-9
-                       (< 24576.0 (fabs (- (-> (get-trans (the-as process-focusable a0-9) 0) y) (-> self control trans y))))
-                       )
-                  'target-double-jump
-                  'target-jump
-                  )
-              )
-        )
-      )
-
-    (if (not-player-replica? self)
-        (mp-event-hook-edge-grab! self #t)
-        )
-    )
-  :exit (-> target-edge-grab exit)
-  :trans (-> target-edge-grab trans)
-  :code (-> target-edge-grab code)
-  :post target-no-move-post
-  )
-
 (defstate target-pilot-hit (target)
   :event target-generic-event-handler
   :enter (behavior ()

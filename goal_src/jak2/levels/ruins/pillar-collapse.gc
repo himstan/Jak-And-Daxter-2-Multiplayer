@@ -94,6 +94,9 @@
       (('combo)
        #t
        )
+      (('remote-fall)
+       (go-virtual fall #f)
+       )
       )
     )
   :enter (behavior ()
@@ -199,6 +202,7 @@
           (collide-spec)
           )
     (process-entity-status! self (entity-perm-status subtask-complete) #t)
+    (report-ruins-pillar-fall! self)
     (let* ((s5-0 (-> self draw art-group))
            (s4-0 (method-of-object s5-0 get-art-by-name-method))
            )

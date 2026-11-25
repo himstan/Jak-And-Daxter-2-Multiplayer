@@ -11,7 +11,7 @@ struct EventDescriptor {
   uint8_t payload_size;
 };
 
-inline constexpr std::array<EventDescriptor, 76> kEvents = {{
+inline constexpr std::array<EventDescriptor, 77> kEvents = {{
     {1, "ORB", 12},
     {2, "GEM", 12},
     {3, "BREAK", 4},
@@ -88,6 +88,7 @@ inline constexpr std::array<EventDescriptor, 76> kEvents = {{
     {78, "TURRET_SHOT", 4},
     {79, "TURRET_EXPLODE", 4},
     {80, "HOVER_BATTLE_OWNER", 5},
+    {81, "MECH_BLOCK_GRAB", 32},
 }};
 
 inline const EventDescriptor* event_descriptor(uint8_t id) {

@@ -252,9 +252,18 @@
         (set! (-> state placement-pending?) (the uint8 1)))))
   (none))
 
+(defun hanging-on-carried-block? ((carrier target) (hanger target))
+  (let ((block (handle->process (-> carrier carry other))))
+    (the-as symbol (and (nonnull? block (-> hanger edge-grab-state) (-> hanger edge-grab-state info))
+                        (focus-test? carrier mech)
+                        (focus-test? hanger edge-grab)
+                        (= (handle->process (-> hanger edge-grab-state info actor-handle)) block)))))
+
 (defun player-pair-nonblocking? ((player target) (other target) (release? symbol))
   (unless (and (player-collision-enabled?) (nonnull? player other) (!= player other))
     (return #f))
+  (when (or (hanging-on-carried-block? player other) (hanging-on-carried-block? other player))
+    (return #t))
   (let ((state (get-player-contact-state player))
         (other-state (get-player-contact-state other)))
     (when (nonnull? state other-state)

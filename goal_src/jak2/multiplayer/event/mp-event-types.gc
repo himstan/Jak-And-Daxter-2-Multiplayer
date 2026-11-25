@@ -229,4 +229,8 @@
                                            (send-turret-event! (-> (the-as mp-aid-event evt) payload aid) 'remote-explode))
                   (MP_EVENT_HOVER_BATTLE_OWNER 80
                                                hover-battle-owner-event-data
-                                               (receive-hover-battle-owner! (the-as hover-battle-owner-event evt))))
+                                               (receive-hover-battle-owner! (the-as hover-battle-owner-event evt)))
+                  (MP_EVENT_MECH_BLOCK_GRAB 81
+                                            mech-block-grab-event-data
+                                            (receive-mech-block-grab! (the-as mech-block-grab-event evt)
+                                                                      (mp-player-record-target source-record))))

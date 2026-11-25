@@ -294,6 +294,9 @@
       (('combo)
        #t
        )
+      (('remote-break)
+       (go-virtual hit)
+       )
       )
     )
   :enter (behavior ()
@@ -358,6 +361,7 @@
               (set! gp-2 1)
               )
           )
+        (set! gp-2 (ruins-wall-break-side self gp-2))
         (set! (-> self side) (-> self info sides gp-2))
         (process-entity-status! self (entity-perm-status subtask-complete) #t)
         (let ((v1-21 (-> self entity extra perm)))
