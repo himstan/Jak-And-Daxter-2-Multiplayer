@@ -677,6 +677,7 @@
   "drill-mech-sync.o"
   "under-mech-sync.o"
   "under-sig-sync.o"
+  "liftcat-sync.o"
   "defend-stadium-sync.o"
   "castle-sync.o"
   "nest-sync.o"

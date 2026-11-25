@@ -1396,6 +1396,9 @@
 (defmethod init-enemy! ((this bot))
   "Common method called to initialize the enemy, typically sets up default field values and calls ancillary helper methods"
   (process-entity-status! this (entity-perm-status bit-4) #t)
+  (if (mp-session-client?)
+      (process-entity-status! this (entity-perm-status no-kill) #t)
+      )
   (set! (-> this ai-ctrl) (new 'process 'ai-task-control *bot-task-pool*))
   (logclear! (-> this mask) (process-mask enemy))
   (logior! (-> this mask) (process-mask bot))

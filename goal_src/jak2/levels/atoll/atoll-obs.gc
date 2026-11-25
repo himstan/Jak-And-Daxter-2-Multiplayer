@@ -382,7 +382,7 @@
   :virtual #t
   :event (behavior ((proc process) (argc int) (message symbol) (block event-message-block))
     (case message
-      (('ridden 'edge-grabbed)
+      (('ridden 'edge-grabbed 'remote-lower)
        (go-virtual going-down)
        )
       (('query)
@@ -407,6 +407,7 @@
   :enter (behavior ()
     (set-time! (-> self state-time))
     (sound-play "liftcat")
+    (report-liftcat-lowered! self)
     )
   :trans (behavior ()
     (rider-trans)

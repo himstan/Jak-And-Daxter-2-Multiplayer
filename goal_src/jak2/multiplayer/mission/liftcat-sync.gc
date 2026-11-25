@@ -1,0 +1,30 @@
+;;-*-Lisp-*-
+(in-package goal)
+
+(define *liftcat-aids* (new 'static 'boxed-array :type uint32 4507 5483))
+
+(defun liftcat-lowered? ((aid uint))
+  (let ((perm (aid-perm aid #f)))
+    (the symbol (and (nonnull? perm) (logtest? (-> perm status) (entity-perm-status subtask-complete))))))
+
+(defun report-liftcat-lowered! ((proc process-drawable))
+  (when (and (mp-session-in-game?) (nonnull? proc (-> proc entity)))
+    (let ((aid (-> proc entity aid)))
+      (unless (liftcat-lowered? aid)
+        (mark-aid-complete! aid (entity-perm-status subtask-complete))
+        (mp-event-enqueue-aid! MP_EVENT_BREAK aid))))
+  (none))
+
+(defun sync-liftcat! ((aid uint) (message symbol))
+  (when (not (aid-listed? aid *liftcat-aids*))
+    (return #f))
+  (when (= message 'synchronized?)
+    (return (liftcat-lowered? aid)))
+  (unless (liftcat-lowered? aid)
+    (mark-aid-complete! aid (entity-perm-status subtask-complete))
+    (let ((ent (if (nonnull? *level*) (entity-by-aid aid) (the-as entity #f))))
+      (when (nonnull? ent (-> ent extra) (-> ent extra process))
+        (send-event (-> ent extra process) 'remote-lower))))
+  #t)
+
+(set! *actor-sync-handlers* (cons sync-liftcat! *actor-sync-handlers*))

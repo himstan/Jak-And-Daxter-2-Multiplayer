@@ -452,14 +452,7 @@
               (if (mp-scene-sync-use-entity-trigger? scene-name)
                 (log 'debug "[MP-Event-Handlers] Found scene object ~S. Snapping and sending trigger.~%" entity-name)
                 (log 'debug "[MP-Event-Handlers] Found NPC ~S. Snapping and signaling force-step.~%" entity-name))
-              (when (and npc-proc
-                         (nonzero? npc-proc)
-                         (-> npc-proc root)
-                         (nonzero? (-> npc-proc root))
-                         *target*
-                         (nonzero? *target*)
-                         (-> *target* control)
-                         (nonzero? (-> *target* control)))
+              (when (and (type? npc process-drawable) (nonnull? (-> npc-proc root) *target* (-> *target* control)))
                 (vector-copy! (-> npc-proc root trans) (-> *target* control trans)))
               (if (mp-scene-sync-use-entity-trigger? scene-name)
                 (let ((old-remote-context *mp-processing-remote-event*))
