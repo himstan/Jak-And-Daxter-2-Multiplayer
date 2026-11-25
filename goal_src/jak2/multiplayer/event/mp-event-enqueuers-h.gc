@@ -18,7 +18,7 @@
 (define-extern mp-event-enqueue-edge-grab! (function uint edge-grab-state-event-data none))
 (define-extern mp-event-enqueue-scene! (function uint string string none))
 (define-extern mp-event-enqueue-mountain-resolution! (function uint none))
-(define-extern mp-event-enqueue-warp-gate! (function uint uint uint string vector vector none))
+(define-extern mp-event-enqueue-warp-gate! (function uint uint string vector vector none))
 (define-extern mp-event-enqueue-mtn-plat-shoot! (function uint vector none))
 (define-extern mp-event-enqueue-mtn-dice! (function uint int vector vector none))
 (define-extern mp-event-enqueue-fort-missile-target! (function uint none))

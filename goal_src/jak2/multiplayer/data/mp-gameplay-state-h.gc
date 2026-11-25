@@ -30,7 +30,6 @@
 (define-perm *mp-shuttle-override-seat-index* int -1)
 (define-perm *mp-krew-collection-picked-mask* uint (the uint 0))
 (define-perm *mp-krew-collection-consumed-mask* uint (the uint 0))
-(define *daxter-pole-y-offset* 950.0)
 (define *visibility-overriden?* #f)
 (define *remote-players-hidden?* #f)
 (define *local-riding-before-grabbed?* #f)

@@ -2,9 +2,10 @@
 (in-package goal)
 
 (defstate target-indax-trip (target)
-  :event target-indax-jump-event-handler
+  :event target-indax-handler
   :enter
     (behavior ()
+      (target-daxter-restore-indax!)
       (set-time! (-> self state-time))
       (sound-play "jump" :vol 70)
       (logclear! (-> self control status) (collide-status on-surface on-ground touch-surface)))
@@ -39,12 +40,12 @@
         (else
          (case message
            (('end-mode)
-            (if (and *local-riding-before-grabbed?* (not *scene-player*)) (go target-ride-along) (go target-indax-stance)))
+            (if (and *local-riding-before-grabbed?* (not *scene-player*)) (go target-ride-along) (go target-stance)))
            (('play-anim) (go target-indax-grab (the-as symbol (-> block param 0))))
            (('clone-anim) (go target-clone-anim (process->handle (the-as process (-> block param 0)))))
            (('change-mode)
             (case (-> block param 0)
-              (('normal) (go target-indax-start (the handle #f)))))
+              (('normal) (go target-stance))))
            (('anim)
             (let ((v0-0 (the-as object (-> block param 0))))
               (set! (-> self control unknown-word04) (the-as uint v0-0))
@@ -139,26 +140,3 @@
     (behavior ()
       (if (logtest? (-> self control status) (collide-status on-surface)) (set! (-> self control transv quad) (the-as uint128 0)))
       (target-indax-post)))
-
-(defbehavior target-indax-float-handler target ((proc process) (argc int) (message symbol) (block event-message-block))
-  (if (and (= message 'query) (= (-> block param 0) 'mode))
-    'indax
-    (target-generic-event-handler proc argc message block)))
-
-(defstate target-indax-float (target)
-  :event target-indax-float-handler
-  :enter
-    (behavior ()
-      (target-daxter-restore-indax!)
-      ((-> target-float enter)))
-  :exit
-    (behavior ()
-      ((-> target-float exit))
-      (target-indax-exit))
-  :trans
-    (-> target-float
-        trans)
-  :code
-    (-> target-indax-stance
-        code)
-  :post target-indax-post)

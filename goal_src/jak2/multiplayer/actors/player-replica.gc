@@ -364,12 +364,7 @@
       'target-attack-air
       'target-attack-uppercut
       'target-attack-uppercut-jump
-      'target-darkjak-running-attack
-      'target-indax-attack
-      'target-indax-attack-air
-      'target-indax-running-attack
-      'target-indax-attack-uppercut
-      'target-indax-attack-uppercut-jump)
+      'target-darkjak-running-attack)
      #t)
     (else #f)))
 
@@ -382,11 +377,6 @@
       'target-duck-high-jump
       'target-duck-high-jump-jump
       'target-attack-uppercut-jump
-      'target-indax-jump
-      'target-indax-double-jump
-      'target-indax-high-jump
-      'target-indax-high-jump-jump
-      'target-indax-attack-uppercut-jump
       'target-board-jump
       'target-board-jump-kick
       'target-board-flip
@@ -560,46 +550,6 @@
     (('target-darkjak-giant)
      (darkjak-emit-replica-transform-feedback! proc *target*)
      (go-process proc target-darkjak-giant))
-    (('target-indax-jump)
-     (go-process proc
-                 target-indax-jump
-                 (-> *TARGET-bank* indax-jump-height-min)
-                 (-> *TARGET-bank* indax-jump-height-max)
-                 (the-as surface #f)))
-    (('target-indax-double-jump)
-     (go-process proc
-                 target-indax-double-jump
-                 (-> *TARGET-bank* indax-double-jump-height-min)
-                 (-> *TARGET-bank* indax-double-jump-height-max)))
-    (('target-indax-high-jump)
-     (go-process proc
-                 target-indax-high-jump
-                 (-> *TARGET-bank* duck-jump-height-min)
-                 (-> *TARGET-bank* duck-jump-height-max)
-                 'duck))
-    (('target-indax-high-jump-jump)
-     (go-process proc
-                 target-indax-high-jump-jump
-                 (-> *TARGET-bank* duck-jump-height-min)
-                 (-> *TARGET-bank* duck-jump-height-max)
-                 'duck))
-    (('target-indax-roll) (go-process proc target-indax-roll))
-    (('target-indax-roll-flip)
-     (go-process proc target-indax-roll-flip (-> *TARGET-bank* roll-flip-height) (-> *TARGET-bank* roll-flip-dist)))
-    (('target-indax-flop) (go-process proc target-indax-flop 0.0 0.0 0.0))
-    (('target-indax-attack) (go-process proc target-indax-attack))
-    (('target-indax-attack-air) (go-process proc target-indax-attack-air #f))
-    (('target-indax-running-attack) (go-process proc target-indax-running-attack))
-    (('target-indax-attack-uppercut)
-     (go-process proc
-                 target-indax-attack-uppercut
-                 (-> *TARGET-bank* attack-jump-height-min)
-                 (-> *TARGET-bank* attack-jump-height-max)))
-    (('target-indax-attack-uppercut-jump)
-     (go-process proc
-                 target-indax-attack-uppercut-jump
-                 (-> *TARGET-bank* attack-jump-height-min)
-                 (-> *TARGET-bank* attack-jump-height-max)))
     (('target-board-jump)
      (go-process proc
                  target-board-jump
@@ -663,7 +613,6 @@
                (nonzero? (-> proc control))
                (time-elapsed? (-> record runtime action-warmup-start) *player-replica-action-warmup-time*)
                cur-state
-               (!= cur-state 'target-indax-start)
                (!= cur-state 'dead-state))
       (let ((action-seq (-> record action authoritative-sequence))
             (action-state (mp-target-get-state-from-id (-> record action action-state-id))))
@@ -689,14 +638,10 @@
   (or (= state 'target-edge-grab)
       (= state 'target-edge-grab-jump)
       (= state 'target-edge-grab-off)
-      (= state 'target-indax-edge-grab)
-      (= state 'target-indax-edge-grab-jump)
-      (= state 'target-indax-edge-grab-off)
-      (= state 'target-pilot-edge-grab)
-      (= state 'target-indax-pilot-edge-grab)))
+      (= state 'target-pilot-edge-grab)))
 
 (defun mp-target-pilot-edge-grab-state? ((state symbol))
-  (or (= state 'target-pilot-edge-grab) (= state 'target-indax-pilot-edge-grab)))
+  (= state 'target-pilot-edge-grab))
 
 (defun player-replica-in-edge-grab-state? ((proc target) (cur-state symbol))
   (and proc (nonzero? proc) (or (focus-test? proc edge-grab) (mp-target-edge-grab-state? cur-state))))
@@ -716,7 +661,7 @@
       (when (nonnull? control (-> control root-prim))
         (logior! (-> control root-prim prim-core action) (collide-action can-ride))
         (when (and (mp-target-daxter? proc)
-                   (or (= cur-state 'target-indax-falling) (= cur-state 'target-falling))
+                   (= cur-state 'target-falling)
                    (player-body-collision-ready? proc)
                    (or (not (logtest? (-> control root-prim prim-core action) (collide-action solid)))
                        (not (logtest? (-> control root-prim prim-core collide-with) (collide-spec backgnd)))))
@@ -732,12 +677,12 @@
 
 (defun replica-falling-state? ((state symbol))
   (case state
-    (('target-falling 'target-indax-falling 'target-board-falling 'target-mech-falling 'target-carry-falling) #t)
+    (('target-falling 'target-board-falling 'target-mech-falling 'target-carry-falling) #t)
     (else #f)))
 
 (defun replica-warp-state? ((state symbol))
   (case state
-    (('target-warp-in 'target-warp-out 'target-indax-warp-in 'target-indax-warp-out) #t)
+    (('target-warp-in 'target-warp-out) #t)
     (else #f)))
 
 (defun player-replica-apply-transform-correction! ((proc target) (record target-record) (cur-state symbol))
@@ -839,12 +784,7 @@
       'target-pole-flip-up
       'target-pole-flip-up-jump
       'target-pole-flip-forward
-      'target-pole-flip-forward-jump
-      'target-indax-pole-cycle
-      'target-indax-pole-flip-up
-      'target-indax-pole-flip-up-jump
-      'target-indax-pole-flip-forward
-      'target-indax-pole-flip-forward-jump)
+      'target-pole-flip-forward-jump)
      #t)
     (else #f)))
 
@@ -1115,7 +1055,7 @@
                    (set! (-> record runtime state-mismatch-count) 0))
                   ((and (mp-target-death-state? record-state) (mp-target-death-state? cur-state))
                    (set! (-> record runtime state-mismatch-count) 0))
-                  ((or (= record-state 'target-hit) (= record-state 'target-indax-hit))
+                  ((= record-state 'target-hit)
                    (send-event proc 'mp-hit)
                    (set! (-> record runtime state-mismatch-count) 0))
                   ((and (= record-state 'target-ride-along) (!= 'target-indax-jump-on cur-state))

@@ -36,7 +36,7 @@ inline constexpr std::array<EventDescriptor, 73> kEvents = {{
     {22, "POLE_GRAB", 4},
     {23, "BATTLE_EVENT", 55},
     {24, "PLAYER_GUN_SHOT", 9},
-    {25, "WARP_GATE", 62},
+    {25, "WARP_GATE", 61},
     {26, "ENEMY_GEM", 13},
     {27, "MTN_PLAT_SHOOT", 20},
     {28, "MTN_DICE", 37},

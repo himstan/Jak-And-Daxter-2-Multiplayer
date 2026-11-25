@@ -281,19 +281,6 @@
     (target-hit-ground-hard float)
     target-ice-stance
     target-ice-walk
-    target-indax-attack
-    (target-indax-attack-air symbol)
-    (target-indax-death symbol)
-    (target-indax-double-jump float float)
-    (target-indax-falling symbol)
-    (target-indax-hit symbol attack-info)
-    (target-indax-hit-ground symbol)
-    (target-indax-jump float float surface)
-    target-indax-running-attack
-    target-indax-stance
-    (target-indax-start handle)
-    target-indax-trip
-    target-indax-walk
     (target-jump float float surface)
     (target-jump-forward float float)
     (target-launch float symbol vector int)
@@ -333,7 +320,6 @@
     (target-pilot-start handle symbol symbol)
     (target-indax-pilot-clone-anim handle)
     (target-indax-pilot-death symbol)
-    (target-indax-pilot-edge-grab pilot-edge-grab-info)
     target-indax-pilot-get-off
     target-indax-pilot-get-on
     target-indax-pilot-grab
@@ -377,8 +363,6 @@
     target-wade-walk
     target-walk
     target-ride-along
-    (target-indax-warp-in vector vector target)
-    (target-indax-warp-out vector vector target)
     (target-warp-in vector vector target)
     (target-warp-out vector vector target)
     target-yellow-jump-blast

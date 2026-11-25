@@ -492,7 +492,7 @@
     (local-vars (v0-0 object))
     (case message
       (('touch 'attack)
-       (if (not (-> self current-pause))
+       (if (not (or (-> self current-pause) (= (-> self sub-mode) 2)))
            (send-event
              proc
              'attack
@@ -929,7 +929,9 @@
                                    )
             )
       )
-    (when (or (< (-> self distance) -40960.0) (< (-> self target-speed) -5.0))
+    (when (and (!= (-> self sub-mode) 2)
+               (or (< (-> self distance) -40960.0) (< (-> self target-speed) -5.0))
+               )
       (if (< (-> self mode) (the-as uint 10))
           (send-event
             *target*

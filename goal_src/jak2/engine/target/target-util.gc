@@ -693,14 +693,6 @@
        (set! (-> gp-0 collision-spheres 1 transform-index) 26)
        (set! (-> gp-0 collision-spheres 2 transform-index) 8)
        )
-      ((= arg0 'indax-pole)
-       (set-vector! (-> gp-0 collision-spheres 0 local-sphere) 0.0 0.0 0.0 (-> *TARGET-bank* body-radius))
-       (set-vector! (-> gp-0 collision-spheres 1 local-sphere) 0.0 0.0 0.0 (-> *TARGET-bank* body-radius))
-       (set-vector! (-> gp-0 collision-spheres 2 local-sphere) 0.0 0.0 0.0 (-> *TARGET-bank* body-radius))
-       (set! (-> gp-0 collision-spheres 0 transform-index) 31)
-       (set! (-> gp-0 collision-spheres 1 transform-index) 29)
-       (set! (-> gp-0 collision-spheres 2 transform-index) 8)
-       )
       ((= arg0 'board)
        (logior! (-> self control penetrate-using) (penetrate touch board))
        )
@@ -1180,10 +1172,7 @@
 
 ;; WARN: Return type mismatch object vs none.
 (defbehavior target-jump-go target ()
-  (if (focus-test? self indax)
-    (go target-indax-jump (-> *TARGET-bank* jump-height-min) (-> *TARGET-bank* jump-height-max) (the-as surface #f))
-    (go target-jump (-> *TARGET-bank* jump-height-min) (-> *TARGET-bank* jump-height-max) (the-as surface #f))
-  )
+  (go target-jump (-> *TARGET-bank* jump-height-min) (-> *TARGET-bank* jump-height-max) (the-as surface #f))
   (none)
   )
 

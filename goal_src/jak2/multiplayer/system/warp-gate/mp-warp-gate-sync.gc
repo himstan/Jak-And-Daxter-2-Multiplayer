@@ -3,19 +3,14 @@
 
 (declare-type warp-gate process-drawable)
 
-(defun mp-warp-gate-indax? ((evt mp-warp-gate-event))
-  (unless (nonnull? evt)
-    (return #f))
-  (logtest? (-> evt payload flags) MP_WARP_GATE_FLAG_INDAX))
-
 (defun mp-warp-gate-build-vector! ((dst vector) (x float) (y float) (z float))
   (set-vector! dst x y z 1.0)
   (none))
 
-(defun mp-warp-gate-target-state ((phase uint) (as-indax? symbol))
+(defun mp-warp-gate-target-state ((phase uint))
   (case phase
-    ((MP_WARP_GATE_PHASE_BEGIN) (if as-indax? target-indax-warp-out target-warp-out))
-    ((MP_WARP_GATE_PHASE_ARRIVE) (if as-indax? target-indax-warp-in target-warp-in))
+    ((MP_WARP_GATE_PHASE_BEGIN) target-warp-out)
+    ((MP_WARP_GATE_PHASE_ARRIVE) target-warp-in)
     (else #f)))
 
 (defun mp-warp-gate-send-change-state! ((actor target)
@@ -41,12 +36,11 @@
 
 (defun warp-gate-play-replica! ((replica target)
                                 (phase uint)
-                                (as-indax? symbol)
                                 (start-pos vector)
                                 (end-pos vector)
                                 (gate-handle handle))
   (when (player-replica-valid? replica)
-    (mp-warp-gate-send-change-state! replica (mp-warp-gate-target-state phase as-indax?) start-pos end-pos gate-handle))
+    (mp-warp-gate-send-change-state! replica (mp-warp-gate-target-state phase) start-pos end-pos gate-handle))
   (none))
 
 (defun remote-warp-arrival-for ((player-slot uint))
@@ -64,7 +58,6 @@
     (when (remote-warp-arrival-pending? record)
       (warp-gate-play-replica! replica
                                MP_WARP_GATE_PHASE_ARRIVE
-                               (-> arrival indax?)
                                (-> arrival start)
                                (-> arrival end)
                                (the-as handle #f)))
@@ -80,13 +73,11 @@
 (defun mp-warp-gate-queue-event! ((gate-aid uint)
                                   (continue continue-point)
                                   (phase uint)
-                                  (as-indax? symbol)
                                   (start-pos vector)
                                   (end-pos vector))
   (when (and (nonzero? gate-aid) (nonnull? start-pos end-pos))
     (mp-event-enqueue-warp-gate! gate-aid
                                  phase
-                                 (the-as uint (if as-indax? MP_WARP_GATE_FLAG_INDAX 0))
                                  (if (nonnull? continue (-> continue name)) (-> continue name) (the-as string #f))
                                  start-pos
                                  end-pos))
@@ -107,7 +98,6 @@
     (return (the-as none 0)))
   (let ((gate-proc (mp-warp-gate-find-proc (-> evt payload gate-aid)))
         (phase (the-as uint (-> evt payload phase)))
-        (as-indax? (mp-warp-gate-indax? evt))
         (record (mp-player-record-by-slot (-> evt source-player-slot)))
         (start-pos (new 'stack-no-clear 'vector))
         (end-pos (new 'stack-no-clear 'vector)))
@@ -121,7 +111,6 @@
            (set! (-> arrival pending?) #f)
            (warp-gate-play-replica! (mp-player-record-target record)
                                     phase
-                                    as-indax?
                                     start-pos
                                     end-pos
                                     (if (nonnull? gate-proc) (process->handle gate-proc) (the-as handle #f))))
@@ -130,7 +119,6 @@
            (vector-copy! (-> arrival start) start-pos)
            (vector-copy! (-> arrival end) end-pos)
            (set! (-> arrival time) (current-time))
-           (set! (-> arrival indax?) as-indax?)
            (set! (-> arrival pending?) #t)))))
     (when (and (mp-session-client?)
                (mp-target-ride-along? *target*)

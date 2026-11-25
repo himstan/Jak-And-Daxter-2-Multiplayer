@@ -104,14 +104,14 @@
 (defun mp-teleport-board-vehicle-seat! ((player target) (veh vehicle) (seat-idx int))
   (when (and (mp-teleport-target-ready? player) veh (nonzero? veh) (!= seat-idx -1))
     (set! *mp-shuttle-override-seat-index* seat-idx)
-    (if (or (focus-test? player indax) (mp-target-daxter? player))
+    (if (mp-target-daxter? player)
       (go-process player target-indax-pilot-start (process->handle veh) #t #t)
       (go-process player target-pilot-start (process->handle veh) #t #f)))
   (none))
 
 (defun mp-teleport-reset-local-base-state! ((player target))
   (when (and player (nonzero? player))
-    (if (focus-test? player indax) (go-process player target-indax-start (the handle #f)) (go-process player target-stance)))
+    (go-process player target-stance))
   (none))
 
 (define *teleport-edge-grab-info* (new 'static 'pilot-edge-grab-info))
@@ -275,10 +275,7 @@
   #f)
 
 (defstate target-player-teleport-wait (target)
-  :event (behavior ((proc process) (argc int) (message symbol) (block event-message-block))
-    (if (focus-test? self indax)
-      ((-> target-indax-grab event) proc argc message block)
-      ((-> target-grab event) proc argc message block)))
+  :event (-> target-grab event)
   :enter (behavior ((player-slot uint) (ride-along? symbol) (scene? symbol))
     (when (nonnull? self (-> self control))
       (logior! (-> self focus-status) (focus-status grabbed))
@@ -287,7 +284,7 @@
         (when (nonnull? record)
           (mp-teleport-player-to-record-coords! self record 4096.0)))))
   :exit (behavior ()
-    (if (focus-test? self indax) (target-indax-exit) (target-exit)))
+    (target-exit))
   :code (behavior ((player-slot uint) (ride-along? symbol) (scene? symbol))
     (while (and (mp-session-in-game?) (or scene? (not (mp-respawn-policy-blocks-remote-placement?))))
       (cond
@@ -295,7 +292,6 @@
          (when (not (or *mp-pending-scene-sync?* *mp-scene-sync-target-hold?*))
            (cond
              ((not (nonnull? *scene-player*)) (mp-teleport-reset-local-base-state! self))
-             ((focus-test? self indax) (go target-indax-grab 'stance))
              (else (go target-grab 'stance)))))
         (else
          (let ((record (mp-player-record-by-slot player-slot)))

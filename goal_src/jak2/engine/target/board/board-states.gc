@@ -479,9 +479,6 @@
   :event target-board-handler
   :exit target-board-exit
   :code (behavior ((arg0 object))
-    (when (focus-test? self indax)
-      (target-indax-exit)
-      )
     (target-board-init)
     (remove-exit)
     (go target-board-get-on)
@@ -2815,7 +2812,6 @@
   :exit (behavior ()
     (when (not (and (-> self next-state) (let ((v1-3 (-> self next-state name)))
                                            (or (= v1-3 'target-death)
-                                               (= v1-3 'target-indax-death)
                                                (= v1-3 'target-board-get-off))
                                            )
                     )

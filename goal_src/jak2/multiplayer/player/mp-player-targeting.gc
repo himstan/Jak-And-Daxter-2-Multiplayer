@@ -73,7 +73,6 @@
 
 (defun mp-target-death-state? ((state-name symbol))
   (or (= state-name 'target-death)
-      (= state-name 'target-indax-death)
       (= state-name 'target-tube-death)
       (= state-name 'target-pilot-death)
       (= state-name 'target-indax-pilot-death)

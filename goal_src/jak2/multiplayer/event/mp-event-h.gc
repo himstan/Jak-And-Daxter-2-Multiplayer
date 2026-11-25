@@ -7,7 +7,6 @@
 (defconstant MP_PALACE_SQUID_EVT_RESOLUTION (the-as uint8 4))
 (defconstant MP_WARP_GATE_PHASE_BEGIN (the-as uint8 1))
 (defconstant MP_WARP_GATE_PHASE_ARRIVE (the-as uint8 2))
-(defconstant MP_WARP_GATE_FLAG_INDAX (the-as uint8 1))
 (defconstant MP_BATTLE_EVT_START (the-as uint8 1))
 (defconstant MP_BATTLE_EVT_END (the-as uint8 2))
 (defconstant MP_BATTLE_EVT_SPAWN (the-as uint8 3))
@@ -479,8 +478,7 @@
    (end-z         float)
    (gate-aid      uint32)
    (continue-name uint8 32)
-   (phase         uint8)
-   (flags         uint8)))
+   (phase         uint8)))
 
 (deftype mp-warp-gate-event (mp-event)
   ((payload mp-warp-gate-event-data :inline :overlay-at (-> data 0)))

@@ -8,14 +8,6 @@
 ;; name in dgo: target-swim
 ;; dgos: ENGINE, GAME
 
-(define-extern target-swim-stance-ja (function art-element :behavior target))
-(define-extern target-swim-walk-ja (function art-element :behavior target))
-(define-extern target-swim-walk-to-down-ja (function art-element :behavior target))
-(define-extern target-swim-down-ja (function art-element :behavior target))
-(define-extern target-swim-down-to-up-ja (function art-element :behavior target))
-(define-extern target-swim-up-ja (function art-element :behavior target))
-(define-extern target-swim-up-to-stance-ja (function art-element :behavior target))
-(define-extern target-swim-jump-ja (function art-element :behavior target))
 (define-extern target-swim-surface-tilt (function float :behavior target))
 (define-extern target-swim-walk-target-speed (function float :behavior target))
 (define-extern target-swim-jump-height-boost (function float :behavior target))
@@ -133,7 +125,7 @@
            (set! gp-0 30)
            )
           ((let ((v1-16 (ja-group)))
-             (and v1-16 (= v1-16 (target-swim-walk-ja)))
+             (and v1-16 (= v1-16 jakb-swim-walk-ja))
              )
            (set! gp-0 120)
            )
@@ -358,62 +350,6 @@
   (set! (-> self control draw-offset y) (-> self control unknown-float001))
   )
 
-(defbehavior target-swim-stance-ja target ()
-  (if (focus-test? self indax)
-      (target-swim-down-ja)
-      jakb-swim-stance-ja
-      )
-  )
-
-(defbehavior target-swim-walk-ja target ()
-  (if (focus-test? self indax)
-      (target-swim-down-ja)
-      jakb-swim-walk-ja
-      )
-  )
-
-(defbehavior target-swim-walk-to-down-ja target ()
-  (if (focus-test? self indax)
-      daxter-swim-walk-to-down-ja
-      jakb-swim-walk-to-down-ja
-      )
-  )
-
-(defbehavior target-swim-down-ja target ()
-  (if (focus-test? self indax)
-      daxter-swim-down-ja
-      jakb-swim-down-ja
-      )
-  )
-
-(defbehavior target-swim-down-to-up-ja target ()
-  (if (focus-test? self indax)
-      daxter-swim-down-to-up-ja
-      jakb-swim-down-to-up-ja
-      )
-  )
-
-(defbehavior target-swim-up-ja target ()
-  (if (focus-test? self indax)
-      daxter-swim-up-ja
-      jakb-swim-up-ja
-      )
-  )
-
-(defbehavior target-swim-up-to-stance-ja target ()
-  (if (focus-test? self indax)
-      daxter-swim-up-to-stance-ja
-      jakb-swim-up-to-stance-ja
-      )
-  )
-
-(defbehavior target-swim-jump-ja target ()
-  (if (focus-test? self indax)
-      daxter-swim-jump-ja
-      jakb-swim-jump-ja
-      )
-  )
-
 (defbehavior target-swim-surface-tilt target ()
   (if (and (daxter-player-pose? self)
            (not (and (free-swimming? self) (nonnull? self (-> self gun)) (using-gun? self))))
@@ -498,14 +434,8 @@
         (set! (-> self control mod-surface) *swim-mods*))))
   #f)
 
-(defbehavior swim-event-handler target ((proc process) (argc int) (message symbol) (block event-message-block))
-  (if (and (nonnull? self) (focus-test? self indax)
-           (or (= message 'attack) (= message 'attack-invinc) (= message 'attack-or-shove)))
-      (target-indax-handler proc argc message block)
-      (target-standard-event-handler proc argc message block)))
-
 (defstate target-swim-stance (target)
-  :event swim-event-handler
+  :event target-standard-event-handler
   :enter (behavior ()
     (set-time! (-> self state-time))
     (set! (-> self control mod-surface) *swim-mods*)
@@ -580,7 +510,7 @@
     (if (and (!= (-> *cpad-list* cpads (-> self control cpad number) stick0-speed) 0.0)
              (let ((gp-0 (ja-group)))
                (ja-aframe-num 0)
-               (if (or (and (= gp-0 (target-swim-up-ja)) #t) (and (= gp-0 (target-swim-down-to-up-ja)) #t))
+               (if (or (and (= gp-0 jakb-swim-up-ja) #t) (and (= gp-0 jakb-swim-down-to-up-ja) #t))
                    #f
                    #t
                    )
@@ -594,9 +524,9 @@
   :code (behavior ()
     (let ((v1-2 (ja-group)))
       (cond
-        ((and v1-2 (or (= v1-2 (target-swim-up-ja)) (= v1-2 (target-swim-down-to-up-ja))))
+        ((and v1-2 (or (= v1-2 jakb-swim-up-ja) (= v1-2 jakb-swim-down-to-up-ja)))
          (ja-channel-push! 1 (seconds 0.075))
-         (ja-no-eval :group! (target-swim-up-to-stance-ja)
+         (ja-no-eval :group! jakb-swim-up-to-stance-ja
                      :num! (seek! max (if (= (-> *cpad-list* cpads (-> self control cpad number) stick0-speed) 0.0)
                                     1.0
                                     2.0
@@ -622,7 +552,7 @@
          )
         (else
           (let ((v1-43 (ja-group)))
-            (if (and v1-43 (= v1-43 (target-swim-walk-ja)))
+            (if (and v1-43 (= v1-43 jakb-swim-walk-ja))
                 (ja-channel-push! 1 (seconds 0.83))
                 (ja-channel-push! 1 (seconds 0.15))
                 )
@@ -630,29 +560,23 @@
           )
         )
       )
-    (if (focus-test? self indax)
-        (until #f
-          (ja :group! (target-swim-stance-ja) :num! (identity (ja-aframe 104.0 0)))
-          (suspend)
-          )
-        (until #f
-          (ja :group! (target-swim-stance-ja) :num! min)
-          (until (and (ja-done? 0) (= (-> self skel root-channel 0) (-> self skel channel)))
-            (can-play-stance-amibent?)
-            (suspend)
-            (if (= (-> self skel root-channel 0) (-> self skel channel))
-                (ja :num! (seek!))
-                )
+    (until #f
+      (ja :group! jakb-swim-stance-ja :num! min)
+      (until (and (ja-done? 0) (= (-> self skel root-channel 0) (-> self skel channel)))
+        (can-play-stance-amibent?)
+        (suspend)
+        (if (= (-> self skel root-channel 0) (-> self skel channel))
+            (ja :num! (seek!))
             )
-          )
         )
+      )
     #f
     )
   :post target-swim-post
   )
 
 (defstate target-swim-walk (target)
-  :event swim-event-handler
+  :event target-standard-event-handler
   :enter (behavior ()
     ((-> target-swim-stance enter))
     (die-on-next-update! (-> self water bob))
@@ -707,16 +631,16 @@
   :code (behavior ()
     (let ((v1-2 (ja-group)))
       (cond
-        ((and v1-2 (or (= v1-2 (target-swim-up-ja))
-                       (= v1-2 (target-swim-down-to-up-ja))
-                       (= v1-2 (target-swim-up-to-stance-ja))))
+        ((and v1-2 (or (= v1-2 jakb-swim-up-ja)
+                       (= v1-2 jakb-swim-down-to-up-ja)
+                       (= v1-2 jakb-swim-up-to-stance-ja)))
          (ja-channel-push! 1 (seconds 0.3))
          )
         ((let ((v1-8 (ja-group)))
-           (and v1-8 (= v1-8 (target-swim-up-to-stance-ja)))
+           (and v1-8 (= v1-8 jakb-swim-up-to-stance-ja))
            )
          (ja-channel-push! 1 (seconds 0.15))
-         (ja-no-eval :group! (target-swim-walk-ja) :num! (seek!) :frame-num (ja-aframe 19.0 0))
+         (ja-no-eval :group! jakb-swim-walk-ja :num! (seek!) :frame-num (ja-aframe 19.0 0))
          (until (ja-done? 0)
            (compute-alignment! (-> self align))
            (if (not (logtest? (-> self align flags) (align-flags disabled)))
@@ -732,7 +656,7 @@
         )
       )
     (until #f
-      (ja-no-eval :group! (target-swim-walk-ja) :num! (seek!) :frame-num 0.0)
+      (ja-no-eval :group! jakb-swim-walk-ja :num! (seek!) :frame-num 0.0)
       (until (ja-done? 0)
         (compute-alignment! (-> self align))
         (if (not (logtest? (-> self align flags) (align-flags disabled)))
@@ -749,9 +673,6 @@
 
 (defstate target-swim-down (target)
   :event (behavior ((proc process) (argc int) (message symbol) (block event-message-block))
-    (when (and (nonnull? self) (focus-test? self indax)
-               (or (= message 'attack) (= message 'attack-invinc) (= message 'attack-or-shove)))
-      (return (target-indax-handler proc argc message block)))
     (local-vars (t0-7 symbol))
     (case message
       (('attack 'attack-invinc 'attack-or-shove)
@@ -869,25 +790,25 @@
           )
       (let ((v1-2 (ja-group)))
         (set! f30-0 (cond
-                      ((and v1-2 (or (= v1-2 (target-swim-stance-ja))
-                                     (= v1-2 (target-swim-walk-ja))
-                                     (= v1-2 (target-swim-up-to-stance-ja))
-                                     (= v1-2 (target-swim-up-ja))
-                                     (= v1-2 (target-swim-down-to-up-ja))
+                      ((and v1-2 (or (= v1-2 jakb-swim-stance-ja)
+                                     (= v1-2 jakb-swim-walk-ja)
+                                     (= v1-2 jakb-swim-up-to-stance-ja)
+                                     (= v1-2 jakb-swim-up-ja)
+                                     (= v1-2 jakb-swim-down-to-up-ja)
                                      )
                             )
                        (let ((t9-0 ja-channel-push!)
                              (a0-16 1)
                              (v1-7 (ja-group))
                              )
-                         (t9-0 a0-16 (the-as time-frame (if (and v1-7 (= v1-7 (target-swim-down-to-up-ja)))
+                         (t9-0 a0-16 (the-as time-frame (if (and v1-7 (= v1-7 jakb-swim-down-to-up-ja))
                                                             105
                                                             22
                                                             )
                                              )
                                )
                          )
-                       (ja-no-eval :group! (target-swim-walk-to-down-ja) :num! (seek!) :frame-num 0.0)
+                       (ja-no-eval :group! jakb-swim-walk-to-down-ja :num! (seek!) :frame-num 0.0)
                        (until (ja-done? 0)
                          (compute-alignment! (-> self align))
                          (align! (-> self align) (align-opts adjust-y-vel adjust-xz-vel) 1.0 1.0 1.0)
@@ -897,7 +818,7 @@
                          (suspend)
                          (ja :num! (seek!))
                          )
-                       (ja :group! (target-swim-down-ja) :num! min)
+                       (ja :group! jakb-swim-down-ja :num! min)
                        f30-0
                        )
                       (else
@@ -911,12 +832,12 @@
                                   )
                              (ja-channel-push! 1 (seconds 0.075))
                              (set! gp-0 120)
-                             (ja :group! (target-swim-down-ja) :num! (identity (ja-aframe 124.0 0)))
+                             (ja :group! jakb-swim-down-ja :num! (identity (ja-aframe 124.0 0)))
                              -16384.0
                              )
                             (else
                               (ja-channel-push! 1 (seconds 0.075))
-                              (ja :group! (target-swim-down-ja) :num! min)
+                              (ja :group! jakb-swim-down-ja :num! min)
                               f30-0
                               )
                             )
@@ -1013,7 +934,7 @@
       (let ((s5-0 #t)
             (gp-0 #f)
             )
-        (ja-no-eval :group! (target-swim-down-to-up-ja) :num! (seek!) :frame-num 0.0)
+        (ja-no-eval :group! jakb-swim-down-to-up-ja :num! (seek!) :frame-num 0.0)
         (until (ja-done? 0)
           (target-swim-tilt
             (if (< 8192.0 (-> self water swim-depth))
@@ -1050,7 +971,7 @@
           (ja :num! (seek!))
           )
         )
-      (ja :group! (target-swim-up-ja) :num! min)
+      (ja :group! jakb-swim-up-ja :num! min)
       (until #f
         (target-swim-tilt
           (if (< 8192.0 (-> self water swim-depth))
@@ -1120,7 +1041,7 @@
   :code (behavior ((arg0 float) (arg1 float))
     (die-on-next-update! (-> self water bob))
     (ja-channel-push! 1 (seconds 0.05))
-    (ja :group! (target-swim-jump-ja) :num! min)
+    (ja :group! jakb-swim-jump-ja :num! min)
     (until (and (ja-done? 0) (= (-> self skel root-channel 0) (-> self skel channel)))
       (compute-alignment! (-> self align))
       (if (not (logtest? (-> self align flags) (align-flags disabled)))
@@ -1149,10 +1070,7 @@
           )
         )
       (let ((jump-boost (target-swim-jump-height-boost)))
-        (if (focus-test? self indax)
-            (go target-indax-jump (+ f0-7 arg0 jump-boost) (+ f0-7 arg1 jump-boost) (the-as surface #f))
-            (go target-swim-jump-jump (+ f0-7 arg0 jump-boost) (+ f0-7 arg1 jump-boost) (the-as surface #f))
-            )
+        (go target-swim-jump-jump (+ f0-7 arg0 jump-boost) (+ f0-7 arg1 jump-boost) (the-as surface #f))
         )
       )
     )

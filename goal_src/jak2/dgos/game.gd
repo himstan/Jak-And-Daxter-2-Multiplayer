@@ -476,19 +476,8 @@
   "daxter-anim.o" ;; added
   "daxter.o" ;; added
   "daxter-light.o" ;; added
-  "daxter-stance.o" ;; added
-  "daxter-walk.o" ;; added
-  "daxter-duck.o" ;; added
-  "daxter-jump.o" ;; added
-  "daxter-falling.o" ;; added
-  "daxter-attack.o" ;; added
-  "daxter-hit.o" ;; added
-  "daxter-death.o" ;; added
-  "daxter-roll.o" ;; added
   "daxter-misc-states.o" ;; added
   "daxter-ride-along.o" ;; added
-  "daxter-pole.o" ;; added
-  "daxter-edge-grab.o" ;; added
   "jak-indax+0-ag.go" ;; added
   "jak-pilot+0-ag.go" ;; added
   "jak-pidax+0-ag.go" ;; added

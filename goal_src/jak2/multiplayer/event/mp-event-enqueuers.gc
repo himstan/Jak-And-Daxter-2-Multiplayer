@@ -95,12 +95,11 @@
 
 (defun mp-event-enqueue-warp-gate! ((gate-aid uint)
                                     (phase uint)
-                                    (flags uint)
                                     (continue-name string)
                                     (start-pos vector)
                                     (end-pos vector))
   (let ((event (new 'stack-no-clear 'mp-warp-gate-event)))
-    (mp-event-enqueue! (mp-event-build-warp-gate! event gate-aid phase flags continue-name start-pos end-pos)))
+    (mp-event-enqueue! (mp-event-build-warp-gate! event gate-aid phase continue-name start-pos end-pos)))
   (none))
 
 (defun mp-event-enqueue-mtn-plat-shoot! ((aid uint) (axe-flip vector))

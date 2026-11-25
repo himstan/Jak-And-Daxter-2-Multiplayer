@@ -120,7 +120,7 @@
           (type? attacker vehicle)
           (logtest? (-> attack mask) (attack-mask mode))
           (= (-> attack mode) 'explode))
-     (if (mp-target-daxter? player) target-indax-hit target-hit))
+     target-hit)
     ((and (nonnull? player) (focus-test? player indax)) target-indax-pilot-hit)
     (else target-pilot-hit)))
 
@@ -264,7 +264,6 @@
                                              (= v1-3 'target-indax-pilot-get-off)
                                              (= v1-3 'target-indax-pilot-grab)
                                              (= v1-3 'target-indax-pilot-clone-anim)
-                                             (= v1-3 'target-indax-pilot-edge-grab)
                                              (= v1-3 'target-indax-pilot-hit)
                                              (= v1-3 'target-indax-pilot-death)
                                              )

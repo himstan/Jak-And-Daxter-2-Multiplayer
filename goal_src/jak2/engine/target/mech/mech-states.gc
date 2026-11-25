@@ -915,7 +915,6 @@
                  (not (mp-spectate-requested?))
                  (let ((state-name (and (-> self state) (-> self state name))))
                    (not (or (= state-name 'target-death)
-                            (= state-name 'target-indax-death)
                             (= state-name 'target-mech-death)))
                    )
                  )
