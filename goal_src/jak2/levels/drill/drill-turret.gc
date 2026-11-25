@@ -273,7 +273,7 @@
         :event-type 'pause-until
         :param (lambda ()
                  (let ((a0-1 (process-by-name "drill-barons-ship-3" *active-pool*)))
-                   (and a0-1 (send-event a0-1 'pass-complete?))
+                   (or (drill-ship-destroyed?) (and a0-1 (send-event a0-1 'pass-complete?)))
                    )
                  )
         )
@@ -346,7 +346,7 @@
         :event-type 'pause-until
         :param (lambda ()
                  (let ((a0-1 (process-by-name "drill-barons-ship-3" *active-pool*)))
-                   (and a0-1 (send-event a0-1 'pass-complete?))
+                   (or (drill-ship-destroyed?) (and a0-1 (send-event a0-1 'pass-complete?)))
                    )
                  )
         )

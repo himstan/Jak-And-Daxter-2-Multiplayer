@@ -11,6 +11,18 @@
     (new 'static 'vector :x (meters -183.0) :y (meters 24.346) :z (meters -186.0) :w 1.0)))
 (define *drill-host-state* (new 'static 'drill-ship-state-data :battle-remaining #xff))
 (define *drill-host-state-serial* (the-as uint 0))
+(define *drill-ship-rail-gates*
+  (new 'static 'boxed-array :type string "drill-elec-gate-1" "drill-elec-gate-7" "drill-elec-gate-6" "drill-elec-gate-8"))
+
+(defun drill-ship-destroyed? ()
+  (task-node-closed? (game-task-node drill-ship-resolution)))
+
+(defun drill-ship-gate-opened? ((gate process))
+  (when (drill-ship-destroyed?)
+    (dotimes (index (-> *drill-ship-rail-gates* length))
+      (if (name= (-> gate name) (-> *drill-ship-rail-gates* index))
+          (return #t))))
+  #f)
 
 (defun drill-ship-process ()
   (process-by-name "drill-barons-ship-3" *active-pool*))

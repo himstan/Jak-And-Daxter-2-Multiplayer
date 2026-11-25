@@ -184,6 +184,8 @@
     count))
 
 (defun drill-rail-client-released? ((this base-turret))
+  (when (drill-ship-destroyed?)
+    (return #t))
   (when (nonnull? this (-> this path))
     (let* ((rail (drill-rail-index (the-as turret this)))
            (required (drill-rail-pause-count rail (* (get-num-segments (-> this path)) (-> this path-u)))))

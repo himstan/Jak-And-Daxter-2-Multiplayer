@@ -2,6 +2,7 @@
 (in-package goal)
 
 (define-extern mp-fort-elec-gate-remote-level-ready? (function symbol))
+(define-extern drill-ship-gate-opened? (function process symbol))
 
 ;; name: elec-gate.gc
 ;; name in dgo: elec-gate
@@ -916,6 +917,16 @@
    )
   )
 
+
+(defstate active (drill-elec-gate)
+  :virtual #t
+  :trans (behavior ()
+    (if (drill-ship-gate-opened? self)
+        (go-virtual shutdown)
+        (let ((active-trans (-> (method-of-type elec-gate active) trans)))
+          (if active-trans
+              ((the-as (function none) active-trans))))))
+  )
 
 (defmethod set-elec-scale! ((this drill-elec-gate) (arg0 float))
   "Calls associated mood functions to set the scale with the value provided
