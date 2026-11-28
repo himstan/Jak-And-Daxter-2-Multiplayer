@@ -84,7 +84,7 @@
 (defun strip-grenade-fail-local! ()
   (strip-grenade-reset-points!)
   (when (nonnull? *target* (-> *target* control))
-    (set! *mp-death-party-wipe-pending?* #t)
+    (start-party-wipe!)
     (unless (focus-test? *target* dead)
       (send-event *target* 'attack-invinc #f (static-attack-info ((id (new-attack-id)) (mode 'big-explosion))))))
   (none))

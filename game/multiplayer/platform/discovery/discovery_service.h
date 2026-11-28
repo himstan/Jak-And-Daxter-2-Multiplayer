@@ -2,6 +2,7 @@
 
 #include <atomic>
 #include <cstdint>
+#include <map>
 #include <mutex>
 #include <optional>
 #include <string>
@@ -32,6 +33,7 @@ struct DiscoveryConfig {
 struct DiscoveryResult {
   std::string invite;
   DiscoveryAdvertisement advertisement;
+  std::vector<uint8_t> summary;
 };
 
 bool discovery_advertisement_matches(const DiscoveryConfig& config,
@@ -51,11 +53,13 @@ class DiscoveryScanner {
  private:
   void scan(DiscoveryConfig config);
   bool add_result(DiscoveryResult result);
+  void attach_summary(DiscoverySummary summary);
 
   std::atomic<bool> stopping_{false};
   std::atomic<DiscoveryStatus> status_{DiscoveryStatus::IDLE};
   std::mutex result_mutex_;
   std::vector<DiscoveryResult> results_;
+  std::map<std::string, std::vector<uint8_t>> summaries_;
   std::thread thread_;
 };
 
@@ -65,6 +69,7 @@ class DiscoveryResponder {
 
   bool start(uint16_t discovery_port, DiscoveryAdvertisement advertisement);
   void update(DiscoveryAdvertisement advertisement);
+  void update_summary(std::vector<uint8_t> summary);
   void set_listed(bool listed) { listed_ = listed; }
   void stop();
   bool active() const { return active_; }
@@ -76,6 +81,7 @@ class DiscoveryResponder {
   std::atomic<bool> listed_{true};
   std::mutex advertisement_mutex_;
   DiscoveryAdvertisement advertisement_;
+  std::vector<uint8_t> summary_;
   std::thread thread_;
   uint16_t discovery_port_ = 0;
 };

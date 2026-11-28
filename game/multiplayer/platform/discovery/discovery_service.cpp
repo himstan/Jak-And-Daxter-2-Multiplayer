@@ -164,6 +164,7 @@ bool DiscoveryScanner::start(DiscoveryConfig config) {
   {
     std::lock_guard lock(result_mutex_);
     results_.clear();
+    summaries_.clear();
   }
   thread_ = std::thread([this, config = std::move(config)]() mutable { scan(std::move(config)); });
   return true;
@@ -176,11 +177,18 @@ void DiscoveryScanner::stop() {
   status_ = DiscoveryStatus::IDLE;
   std::lock_guard lock(result_mutex_);
   results_.clear();
+  summaries_.clear();
 }
 
 std::vector<DiscoveryResult> DiscoveryScanner::results() {
   std::lock_guard lock(result_mutex_);
-  return results_;
+  auto results = results_;
+  for (auto& result : results) {
+    if (const auto summary = summaries_.find(result.advertisement.room_code);
+        summary != summaries_.end())
+      result.summary = summary->second;
+  }
+  return results;
 }
 
 bool DiscoveryScanner::add_result(DiscoveryResult result) {
@@ -194,6 +202,11 @@ bool DiscoveryScanner::add_result(DiscoveryResult result) {
   }
   results_.push_back(std::move(result));
   return true;
+}
+
+void DiscoveryScanner::attach_summary(DiscoverySummary summary) {
+  std::lock_guard lock(result_mutex_);
+  summaries_[summary.room_code] = std::move(summary.summary);
 }
 
 void DiscoveryScanner::scan(DiscoveryConfig config) {
@@ -235,9 +248,13 @@ void DiscoveryScanner::scan(DiscoveryConfig config) {
           std::this_thread::sleep_for(std::chrono::milliseconds(250));
         break;
       }
+      if (ntohs(source.sin_port) != config.discovery_port)
+        continue;
       DiscoveryAdvertisement advertisement;
-      if (ntohs(source.sin_port) != config.discovery_port ||
-          !decode_discovery_advertisement({buffer, static_cast<size_t>(received)}, advertisement)) {
+      if (!decode_discovery_advertisement({buffer, static_cast<size_t>(received)}, advertisement)) {
+        if (DiscoverySummary summary; decode_discovery_summary({buffer, static_cast<size_t>(received)}, summary) &&
+            summary.game_id == config.game_id)
+          attach_summary(std::move(summary));
         continue;
       }
       const std::string address = address_to_string(source);
@@ -308,6 +325,11 @@ void DiscoveryResponder::update(DiscoveryAdvertisement advertisement) {
   advertisement_ = std::move(advertisement);
 }
 
+void DiscoveryResponder::update_summary(std::vector<uint8_t> summary) {
+  std::lock_guard lock(advertisement_mutex_);
+  summary_ = std::move(summary);
+}
+
 void DiscoveryResponder::stop() {
   active_ = false;
   if (thread_.joinable()) {
@@ -361,12 +383,19 @@ void DiscoveryResponder::respond(const uint16_t discovery_port) {
         !decode_discovery_query({buffer, static_cast<size_t>(received)}, requested_game))
       continue;
     DiscoveryAdvertisement advertisement;
+    std::vector<uint8_t> summary;
     {
       std::lock_guard lock(advertisement_mutex_);
       advertisement = advertisement_;
+      summary = summary_;
     }
     if (requested_game != advertisement.game_id)
       continue;
+    const auto summary_reply = encode_discovery_summary(
+        {.game_id = advertisement.game_id, .room_code = advertisement.room_code, .summary = summary});
+    if (!summary_reply.empty())
+      sendto(socket, reinterpret_cast<const char*>(summary_reply.data()), summary_reply.size(), 0,
+             reinterpret_cast<sockaddr*>(&source), source_size);
     const auto reply = encode_discovery_advertisement(advertisement);
     sendto(socket, reinterpret_cast<const char*>(reply.data()), reply.size(), 0,
            reinterpret_cast<sockaddr*>(&source), source_size);

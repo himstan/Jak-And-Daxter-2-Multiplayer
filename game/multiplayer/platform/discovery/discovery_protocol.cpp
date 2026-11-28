@@ -14,6 +14,7 @@ constexpr std::array<uint8_t, 4> kMagic = {'J', 'M', 'P', 'D'};
 constexpr uint8_t kVersion = 2;
 constexpr uint8_t kQuery = 1;
 constexpr uint8_t kAdvertisement = 2;
+constexpr uint8_t kSummary = 3;
 constexpr std::string_view kUnnamedHost = "Host";
 
 void append_u16(std::vector<uint8_t>& bytes, const uint16_t value) {
@@ -132,6 +133,34 @@ bool decode_discovery_advertisement(const std::span<const uint8_t> bytes,
       parsed.game_id.empty() || parsed.compatibility_identity.empty())
     return false;
   advertisement = std::move(parsed);
+  return true;
+}
+
+std::vector<uint8_t> encode_discovery_summary(const DiscoverySummary& summary) {
+  if (summary.summary.empty() || summary.summary.size() > kMaximumGameSummaryBytes ||
+      summary.room_code.size() != kMultiplayerRoomCodeLength)
+    return {};
+  std::vector<uint8_t> bytes(kMagic.begin(), kMagic.end());
+  bytes.push_back(kVersion);
+  bytes.push_back(kSummary);
+  if (!append_string(bytes, summary.game_id) || !append_string(bytes, summary.room_code))
+    return {};
+  append_u16(bytes, static_cast<uint16_t>(summary.summary.size()));
+  bytes.insert(bytes.end(), summary.summary.begin(), summary.summary.end());
+  return bytes;
+}
+
+bool decode_discovery_summary(const std::span<const uint8_t> bytes, DiscoverySummary& summary) {
+  size_t cursor = 0;
+  uint16_t size = 0;
+  DiscoverySummary parsed;
+  if (!header(bytes, kSummary, cursor) || !read_string(bytes, cursor, parsed.game_id) ||
+      !read_string(bytes, cursor, parsed.room_code) || !read_u16(bytes, cursor, size) ||
+      size == 0 || size > kMaximumGameSummaryBytes || cursor + size != bytes.size() ||
+      parsed.room_code.size() != kMultiplayerRoomCodeLength)
+    return false;
+  parsed.summary.assign(bytes.begin() + cursor, bytes.end());
+  summary = std::move(parsed);
   return true;
 }
 

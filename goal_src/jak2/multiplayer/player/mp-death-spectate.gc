@@ -8,21 +8,64 @@
            (mp-spectate-requested?)
            (and *target* (nonzero? *target*) (focus-test? *target* dead)))))
 
+(defun restart-mission-blocked? ()
+  (the symbol (or (mp-local-player-dead-or-spectating?) (and (mp-session-host?) (modifiers-disable-respawn?)))))
+
+(defun elimination-spectate-options! ((options mp-spectate-options))
+  (mp-spectate-default-options! options)
+  (logior! (-> options flags) (mp-spectate-flags inert-local-anchor roster-only-presence))
+  options)
+
+(defun party-gone? ()
+  (and (mp-session-in-game?)
+       (not (mp-bootstrap-in-progress?))
+       (not (mp-session-reconnecting?))
+       (mp-all-remote-players-dead?)))
+
+(defun enforce-elimination! ()
+  (cond
+    ((not *local-eliminated?*) (mp-spectate-stop! 'eliminated 'revived))
+    ((party-gone?) (start-party-wipe!))
+    ((and (mp-session-in-game?)
+          (not (mp-bootstrap-in-progress?))
+          (not *scene-player*)
+          (nonnull? *target* (-> *target* control))
+          (not (focus-test? *target* dead)))
+     (mp-spectate-start! 'eliminated (elimination-spectate-options! (new 'stack 'mp-spectate-options)))))
+  (none))
+
 (defun mp-death-refresh-chase-camera! ()
   (let ((tank (process-by-name "fort-robotank-2" *active-pool*)))
     (when (nonnull? tank)
       (send-event tank 'mp-camera-refresh)))
   (none))
 
+(defun start-party-wipe! ()
+  (unless *mp-death-party-wipe-pending?*
+    (set! *mp-death-party-wipe-pending?* #t)
+    (mp-event-enqueue-aid! MP_EVENT_PARTY_WIPE (the-as uint 0))
+    (run-modifier-hooks on-party-wipe))
+  (none))
+
 (defun mp-death-party-wipe-receive! ()
-  (when (mp-local-player-dead-or-spectating?)
-    (set! *mp-death-party-wipe-pending?* #t))
+  (unless *mp-death-party-wipe-pending?*
+    (when (mp-local-player-dead-or-spectating?)
+      (set! *mp-death-party-wipe-pending?* #t))
+    (run-modifier-hooks on-party-wipe))
+  (none))
+
+(defun announce-local-respawn! ()
+  (when (and *local-death-announced?* (not *local-eliminated?*))
+    (set! *local-death-announced?* #f)
+    (mp-event-enqueue-aid! MP_EVENT_PLAYER_RESPAWNED (the-as uint 0)))
   (none))
 
 (defun mp-death-respawn-event-on-spawn! ()
-  (when *mp-death-respawn-event-pending?*
-    (set! *mp-death-respawn-event-pending?* #f)
-    (mp-event-enqueue-aid! MP_EVENT_PLAYER_RESPAWNED (the-as uint 0)))
+  (when *party-reset-pending?*
+    (set! *party-reset-pending?* #f)
+    (set! *local-eliminated?* #f))
+  (set! *mp-death-respawn-event-pending?* #f)
+  (announce-local-respawn!)
   (set! *mp-death-party-wipe-pending?* #f)
   (none))
 
@@ -50,7 +93,7 @@
   (none))
 
 (defun mp-death-spectate-ready-record ((elapsed time-frame) (delay time-frame))
-  (when (and (or *scene-player* (and (> delay 0) (>= elapsed delay))) (mp-any-live-remote-player?))
+  (when (and (or *local-eliminated?* *scene-player* (and (> delay 0) (>= elapsed delay))) (mp-any-live-remote-player?))
     (let ((record (mp-spectate-selected-player-record))
           (remote (mp-prepare-remote-spectate-target!)))
       (when (and (nonnull? record remote) (mp-player-spectate-level-ready? record))
@@ -75,7 +118,7 @@
                               jump-out
                               break-surface))
       (logclear! (-> player focus-status) (focus-status touch-water))
-      (mp-event-enqueue-aid! MP_EVENT_PLAYER_RESPAWNED (the-as uint 0))
+      (announce-local-respawn!)
       (set! (-> player fact health) (/ (-> player fact health-max) 2.0))
       (remove-setting! 'mode-name)
       (when (not (mp-spectate-stop! 'death 'respawned))
@@ -83,7 +126,9 @@
       (mp-death-refresh-chase-camera!)
       (when (nonnull? *TARGET-bank*)
         (target-timed-invulnerable (the-as time-frame (-> *TARGET-bank* hit-invulnerable-timeout)) player 1))
-      (if (and (nonnull? veh) (!= seat -1)) (mp-teleport-board-vehicle-seat! player veh seat) (mp-respawn-local-target! player))))
+      (if (and (not *local-eliminated?*) (nonnull? veh) (!= seat -1))
+        (mp-teleport-board-vehicle-seat! player veh seat)
+        (mp-respawn-local-target! player))))
   (none))
 
 (defun mp-death-spectate-abort! ()
@@ -111,10 +156,12 @@
   (cond
     (*mp-death-party-wipe-pending?* #t)
     ((not (mp-session-in-game?)) #t)
-    ((not (mp-any-remote-gameplay-player-connected?)) #t)
+    ((not (mp-any-remote-gameplay-player-connected?))
+     (when *local-eliminated?*
+       (start-party-wipe!))
+     #t)
     ((mp-all-remote-players-dead?)
-     (set! *mp-death-party-wipe-pending?* #t)
-     (mp-event-enqueue-aid! MP_EVENT_PARTY_WIPE (the-as uint 0))
+     (start-party-wipe!)
      #t)
     (else #f)))
 
@@ -129,15 +176,18 @@
   (apply-settings *setting-control*)
   (let ((start-time (mp-death-spectate-now)))
     (loop
-      (while (or (mp-session-reconnecting?) (mp-session-terminal?) (local-mission-failure-active?))
+      (while (or (mp-session-reconnecting?)
+                 (mp-session-terminal?)
+                 (local-mission-failure-active?)
+                 (async-task-active? 'mp-disconnect-wait))
         (suspend))
       (when (not (mp-spectate-requested?))
         (remove-setting! 'mode-name)
         (return #t))
       (when (mp-death-spectate-reset-needed?)
-        (when (mp-session-host?)
+        (when (and (mp-session-host?) (not *party-reset-pending?*))
           (mp-fail-pending-missions-on-death!))
-        (while (and (mp-is-fail-mission-pending?) (mp-session-host?))
+        (while (or *party-reset-pending?* (and (mp-is-fail-mission-pending?) (mp-session-host?)))
           (suspend))
         (remove-setting! 'mode-name)
         (mp-spectate-stop! 'death 'no-live-player)

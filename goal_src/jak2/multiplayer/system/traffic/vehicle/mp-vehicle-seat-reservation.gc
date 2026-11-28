@@ -1,20 +1,6 @@
 ;;-*-Lisp-*-
 (in-package goal)
 
-(defun mp-player-seat-reservation-levels-match? ((record mp-player-record))
-  (let ((local-record (mp-local-player-record)))
-    (when (and record
-               (nonzero? record)
-               local-record
-               (nonzero? local-record)
-               (mp-session-in-game?)
-               (= (-> record connection activity) (mp-player-activity in-game)))
-      (let ((local-level (mp-player-primary-level-id local-record))
-            (remote-level (mp-player-primary-level-id record)))
-        (when (and (nonzero? local-level) (= local-level remote-level))
-          (return #t)))))
-  #f)
-
 (defun mp-local-vehicle-seat-claim? ((veh vehicle) (seat-index int))
   (when (and veh
              (nonzero? veh)
@@ -44,7 +30,8 @@
            (nonzero? veh)
            (-> veh info)
            (nonzero? (-> veh info))
-           (mp-player-seat-reservation-levels-match? record)
+           (mp-session-in-game?)
+           (= (-> record connection activity) (mp-player-activity in-game))
            (>= seat-index 0)
            (< seat-index (-> veh info seat-count))
            (nonzero? (-> veh net-id))

@@ -1,0 +1,51 @@
+;;-*-Lisp-*-
+(in-package goal)
+
+(define-extern reset-collected-pickups! (function none))
+
+(defconstant RUN_RESTART_DELAY_TICKS 120)
+(defconstant RUN_RESTART_TIMEOUT_TICKS 3600)
+
+(defun story-hero-mode? ()
+  (the symbol (and (nonnull? *game-info*) (logtest? (-> *game-info* purchase-secrets) (game-secrets hero-mode)))))
+
+(defun restart-run! ()
+  (log 'info "[Story-Restart] Party wiped. Starting a new game.~%")
+  (mp-death-spectate-abort!)
+  (mp-close-local-fail-mission!)
+  (set! *local-eliminated?* #f)
+  (set! *mp-mission-failed-bootstrap-await-spawn?* #f)
+  (set! *mp-mission-failed-bootstrap-pending?* #f)
+  (initialize! *game-info* 'game (the-as game-save #f) (if (story-hero-mode?) "game-start-hero" "game-start"))
+  (none))
+
+(defun save-restarted-run! ((slot int))
+  (when (>= slot 0)
+    (log 'info "[Story-Restart] Overwriting save slot ~D with the restarted run.~%" slot)
+    (auto-save-command 'save 0 slot *default-pool* #f))
+  (none))
+
+(defun restarted-run-ready? ()
+  (and (not *party-reset-pending?*)
+       (nonnull? *target* *level*)
+       (not (focus-test? *target* teleporting))
+       (= (-> *level* loading-level) (-> *level* default-level))))
+
+(defun run-restart-poll ((task async-task) (owner process))
+  (cond
+    ((zero? (-> task user-data))
+     (when (> (-> task elapsed-ticks) RUN_RESTART_DELAY_TICKS)
+       (set! (-> task user-data) (the-as uint (+ (-> *game-info* auto-save-which) 2)))
+       (restart-run!))
+     'continue)
+    ((restarted-run-ready?)
+     (save-restarted-run! (+ (the int (-> task user-data)) -2))
+     'success)
+    (else 'continue)))
+
+(defun start-run-restart! ()
+  (set! *party-reset-pending?* #t)
+  (reset-collected-pickups!)
+  (when (and (mp-session-host?) (nonnull? *game-info*) (not (async-task-active? 'run-restart)))
+    (run-async-task :tag 'run-restart :timeout RUN_RESTART_TIMEOUT_TICKS :poll run-restart-poll))
+  (none))

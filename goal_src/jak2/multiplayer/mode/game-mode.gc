@@ -1,0 +1,38 @@
+;;-*-Lisp-*-
+(in-package goal)
+
+(define *game-modes* (new 'global 'boxed-array game-mode GAME_MODE_CAPACITY))
+(set! (-> *game-modes* length) 0)
+
+(defun register-game-mode! ((mode game-mode))
+  (when (< (-> *game-modes* length) (-> *game-modes* allocated-length))
+    (set! (-> *game-modes* (-> *game-modes* length)) mode)
+    (+! (-> *game-modes* length) 1))
+  (none))
+
+(defun game-mode-by-id ((id int))
+  (dotimes (index (-> *game-modes* length))
+    (when (= (-> *game-modes* index id) id)
+      (return (-> *game-modes* index))))
+  (the-as game-mode #f))
+
+(define *game-summary-text* (new 'global 'string GAME_SUMMARY_BYTES (the-as string #f)))
+(define *game-chip-text* (new 'global 'string 64 (the-as string #f)))
+
+(defun follow-host-game-mode! ()
+  (let ((mode (game-mode-by-id (the int (-> *mp-world-state* game-mode)))))
+    (when (nonnull? mode)
+      (set! *game-mode* mode)))
+  (none))
+
+(defun publish-game-summary! ()
+  (when (nonnull? *game-mode* (-> *game-mode* summary))
+    (copyn-charp<-string (-> *mp-world-state* summary) ((-> *game-mode* summary)) GAME_SUMMARY_BYTES))
+  (none))
+
+(defun game-summary-text ()
+  (string<-charp (clear *game-summary-text*) (-> *mp-world-state* summary)))
+
+(defun labeled-chip-text ((label text-id) (value string))
+  (format (clear *game-chip-text*) "~S: ~S" (lookup-text! *common-text* label #f) value)
+  *game-chip-text*)

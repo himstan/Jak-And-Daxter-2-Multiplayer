@@ -57,6 +57,7 @@ struct RemoteReplicationFrame {
   std::array<PresentationTarget, core::kMaxPlayers> player_anchor_targets = {};
   std::array<PresentationTarget, core::kMaxPlayers> player_vehicle_targets = {};
   core::WorldState world = {};
+  bool player_rules_valid = false;
   core::GungameState gungame = {};
   core::BootstrapState bootstrap = {};
   core::EnemySnapshot enemies = {};

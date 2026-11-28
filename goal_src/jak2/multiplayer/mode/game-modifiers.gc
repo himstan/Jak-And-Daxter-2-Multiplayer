@@ -1,0 +1,59 @@
+;;-*-Lisp-*-
+(in-package goal)
+
+(define *game-modifiers* (the-as uint 0))
+(define *game-modifiers-locked?* #t)
+
+(defun active-modifiers ()
+  (if (and (mp-session-client?) (nonnull? *mp-world-state*)) (-> *mp-world-state* modifiers) *game-modifiers*))
+
+(defmethod call-get-item-index-fn ((this game-modifier))
+  (if (modifier-on? this) 0 1))
+
+(defmethod call-on-confirm ((this game-modifier) (choice int) (the-progress progress))
+  (if (zero? choice)
+    (logior! *game-modifiers* (ash 1 (-> this bit)))
+    (logclear! *game-modifiers* (ash 1 (-> this bit))))
+  (none))
+
+(defun modifiers-disable-respawn? ()
+  (when (nonnull? *game-mode* (-> *game-mode* modifiers))
+    (doarray (modifier (-> *game-mode* modifiers))
+      (when (and (-> modifier no-respawn?) (modifier-on? modifier))
+        (return #t))))
+  #f)
+
+(defun restore-saved-modifiers! ((save-slot int))
+  (set! *game-modifiers* (pc-multi-saved-modifiers (the uint save-slot)))
+  (when (nonnull? *game-mode* (-> *game-mode* modifiers))
+    (doarray (modifier (-> *game-mode* modifiers))
+      (when (nonnull? (-> modifier from-save))
+        (if ((-> modifier from-save))
+          (logior! *game-modifiers* (ash 1 (-> modifier bit)))
+          (logclear! *game-modifiers* (ash 1 (-> modifier bit)))))))
+  (when (mp-session-host?)
+    (set! *local-eliminated?* (and (modifiers-disable-respawn?) (nonzero? (pc-multi-saved-local-dead))))
+    (if *local-eliminated?*
+      (announce-local-death!)))
+  (none))
+
+(defun modifier-color ((modifier game-modifier) (base font-color))
+  (if (nonzero? (-> modifier label-color)) (-> modifier label-color) base))
+
+(defconstant MODIFIER_GRID_ROWS 3)
+
+(defun draw-modifier-grid ((font-ctx font-context) (mode game-mode) (mask uint) (column-step float) (row-step float))
+  (let ((left (-> font-ctx origin x))
+        (top (-> font-ctx origin y))
+        (index 0))
+    (when (nonnull? mode (-> mode modifiers))
+      (doarray (modifier (-> mode modifiers))
+        (when (modifier-on? modifier :mask mask)
+          (set-color! font-ctx (modifier-color modifier (font-color progress)))
+          (set! (-> font-ctx origin x) (+ left (* column-step (the float (/ index MODIFIER_GRID_ROWS)))))
+          (set! (-> font-ctx origin y) (+ top (* row-step (the float (mod index MODIFIER_GRID_ROWS)))))
+          (format (clear *game-chip-text*) "- ~S" (lookup-text! *common-text* (-> modifier name) #f))
+          (print-game-text *game-chip-text* font-ctx #f 44 (bucket-id progress))
+          (+! index 1))))
+    (set-color! font-ctx (font-color progress))
+    index))

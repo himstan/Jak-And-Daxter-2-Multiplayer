@@ -4,7 +4,7 @@
 #include <mutex>
 #include <optional>
 
-#include "game/multiplayer/jak2/api/player_data_store.h"
+#include "game/multiplayer/jak2/api/game_data_store.h"
 #include "game/multiplayer/jak2/application/presentation_runtime.h"
 #include "game/multiplayer/jak2/application/replication_mailbox.h"
 #include "game/multiplayer/jak2/core/replication_state.h"
@@ -31,7 +31,10 @@ class Jak2Adapter final : public platform::GameAdapter {
                                   std::vector<uint8_t>& canonical) override;
   std::vector<uint8_t> create_bootstrap(platform::PlayerSlot player_slot,
                                         uint32_t generation) override;
-  bool player_data_save(PlayerDataSaveAction action, uint8_t save_slot);
+  bool game_data_save(GameDataSaveAction action, uint8_t save_slot, uint32_t modifiers);
+  std::optional<uint32_t> saved_modifiers(uint8_t save_slot);
+  void store_local_player_data(const platform::PlayerId& player_id);
+  bool saved_player_dead(const platform::PlayerId& player_id);
   bool apply_bootstrap(uint32_t generation, std::span<const uint8_t> payload) override;
   void player_profile_changed(const platform::PlayerProfile& profile) override;
   void player_departed(
@@ -52,7 +55,7 @@ class Jak2Adapter final : public platform::GameAdapter {
   void publish_remote_frame(const platform::SessionState& session, uint64_t now_ms);
 
   platform::GameSessionEndpoint* endpoint_ = nullptr;
-  PlayerDataStore player_data_store_;
+  GameDataStore game_data_store_;
   std::mutex player_data_mutex_;
   bool player_data_load_pending_ = false;
   std::array<bool, core::kMaxPlayers> restore_player_data_ = {};
@@ -63,6 +66,8 @@ class Jak2Adapter final : public platform::GameAdapter {
   std::unique_ptr<LocalReplicationFrame> local_frame_;
   std::optional<core::TrafficAuthority> last_traffic_authority_;
   std::optional<core::PlayerRulesState> last_player_rules_;
+  std::optional<core::PlayerRulesState> local_rules_;
+  bool player_rules_pending_ = false;
   std::optional<uint64_t> last_remote_publish_ms_;
   uint32_t remote_generation_ = 0;
   std::array<uint32_t, core::kMaxPlayers> player_lifecycles_ = {};

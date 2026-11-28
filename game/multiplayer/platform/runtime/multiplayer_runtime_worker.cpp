@@ -96,12 +96,13 @@ void RuntimeWorker::update_host_advertisement(const SessionSnapshot& session) {
   if (session.state.role != SessionRole::HOST)
     return;
   const auto players = static_cast<uint8_t>(session.players.size());
-  const auto details =
-      session.state.status == SessionStatus::LOBBY ? std::string() : lobby_details_;
+  const auto& details = lobby_details_.details;
   steam_lobby_.update_players(players);
   steam_lobby_.update_details(details);
+  steam_lobby_.update_summary(lobby_details_.summary);
   if (!discovery_responder_.active())
     return;
+  discovery_responder_.update_summary(lobby_details_.summary);
   const auto& descriptor = adapter_.descriptor();
   discovery_responder_.update({.game_port = controller_.local_port(),
                                .current_players = players,

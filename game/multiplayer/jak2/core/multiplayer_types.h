@@ -30,6 +30,8 @@ inline constexpr size_t kGameTaskCount = 110;
 inline constexpr size_t kGameTaskCompletionBytes = (kGameTaskCount + 7) / 8;
 inline constexpr uint16_t kDefaultRespawnDelaySeconds = 20;
 inline constexpr uint8_t kDebugPermissionMask = 0x07;
+inline constexpr size_t kGameSummaryBytes = 32;
+inline constexpr size_t kGameRuleCapacity = 8;
 inline constexpr size_t kMaxPedestrians = 128;
 inline constexpr size_t kMaxVehicles = 64;
 inline constexpr PlayerSlot kInvalidPlayerSlot = platform::kInvalidPlayerSlot;
@@ -374,6 +376,9 @@ struct PlayerRulesState {
   bool player_collision = false;
   bool friendly_fire = false;
   uint8_t debug_permissions = 0;
+  uint32_t modifiers = 0;
+  uint8_t game_mode = 0;
+  std::string summary;
   bool operator==(const PlayerRulesState&) const = default;
 };
 
@@ -396,13 +401,19 @@ struct WorldState {
   std::array<uint8_t, 64> task_mask = {};
   std::array<uint8_t, 64> active_task_mask = {};
   std::array<uint8_t, kGameTaskCompletionBytes> completed_task_mask = {};
+  uint32_t modifiers = 0;
+  uint8_t game_mode = 0;
+  std::string summary;
 };
 
 inline PlayerRulesState player_rules(const WorldState& world) {
   return {.respawn_delay_seconds = world.respawn_delay_seconds,
           .player_collision = world.player_collision,
           .friendly_fire = world.friendly_fire,
-          .debug_permissions = world.debug_permissions};
+          .debug_permissions = world.debug_permissions,
+          .modifiers = world.modifiers,
+          .game_mode = world.game_mode,
+          .summary = world.summary};
 }
 
 inline void apply_player_rules(WorldState& world, const PlayerRulesState& rules) {
@@ -410,6 +421,9 @@ inline void apply_player_rules(WorldState& world, const PlayerRulesState& rules)
   world.player_collision = rules.player_collision;
   world.friendly_fire = rules.friendly_fire;
   world.debug_permissions = rules.debug_permissions;
+  world.modifiers = rules.modifiers;
+  world.game_mode = rules.game_mode;
+  world.summary = rules.summary;
 }
 
 enum class GungamePhase : uint8_t { INACTIVE, RED_INTRO, YELLOW_INTRO, COURSE, FINISHED };

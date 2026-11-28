@@ -514,6 +514,7 @@ class PlayerDataScenario : public testing::Test {
       .cosmetic_secrets = 1u << 16,
       .unlocked_cosmetic_secrets = jak2::core::kPlayerCosmeticSecretsMask};
   uint32_t generation = 1;
+  uint32_t modifiers = 0;
 
   void SetUp() override {
     endpoint.session_snapshot.state.status = platform::SessionStatus::IN_GAME;
@@ -579,23 +580,55 @@ TEST_F(PlayerDataScenario, ReconnectsAndRehostingPreserveLiveDataByUuid) {
 
 TEST_F(PlayerDataScenario, CaptureIsImmediateAndSavesDoNotRequestBootstrap) {
   receive(1, data, generation);
-  ASSERT_TRUE(host.player_data_save(jak2::PlayerDataSaveAction::CAPTURE, 0));
+  ASSERT_TRUE(host.game_data_save(jak2::GameDataSaveAction::CAPTURE, 0, modifiers));
   auto later = data;
   later.health = 0;
   receive(1, later, generation);
-  ASSERT_TRUE(host.player_data_save(jak2::PlayerDataSaveAction::COMMIT, 0));
+  ASSERT_TRUE(host.game_data_save(jak2::GameDataSaveAction::COMMIT, 0, modifiers));
   host.tick(110);
   EXPECT_FALSE(endpoint.bootstrap_requested);
-  host.player_data_save(jak2::PlayerDataSaveAction::LOAD, 0);
+  host.game_data_save(jak2::GameDataSaveAction::LOAD, 0, modifiers);
   publish();
   EXPECT_EQ(bootstrap(1)->player_data, data);
 }
 
+TEST_F(PlayerDataScenario, SavesKeepModifiersPerSlotAndLoadRestoresThem) {
+  ASSERT_TRUE(host.game_data_save(jak2::GameDataSaveAction::CAPTURE, 0, 0b01));
+  ASSERT_TRUE(host.game_data_save(jak2::GameDataSaveAction::COMMIT, 0, 0b10));
+  ASSERT_TRUE(host.game_data_save(jak2::GameDataSaveAction::CAPTURE, 2, 0b10));
+  ASSERT_TRUE(host.game_data_save(jak2::GameDataSaveAction::COMMIT, 2, 0b10));
+  EXPECT_EQ(host.saved_modifiers(0), 0b01u);
+  EXPECT_EQ(host.saved_modifiers(2), 0b10u);
+  EXPECT_FALSE(host.saved_modifiers(1));
+  ASSERT_TRUE(host.game_data_save(jak2::GameDataSaveAction::LOAD, 0, 0));
+  EXPECT_EQ(host.saved_modifiers(0), 0b01u);
+}
+
+TEST_F(PlayerDataScenario, HostDataIsSavedWithTheSlot) {
+  const auto host_id = platform::PlayerId::generate();
+  auto frame = std::make_unique<jak2::application::LocalReplicationFrame>();
+  frame->local_player_slot = 0;
+  frame->host_player_slot = 0;
+  frame->bootstrap.host_continue[0] = 'a';
+  frame->player_data = data;
+  frame->player_data->health = 0;
+  host.mailbox().publish_local_frame(std::move(frame));
+  host.tick(110);
+  host.store_local_player_data(host_id);
+  ASSERT_TRUE(host.game_data_save(jak2::GameDataSaveAction::CAPTURE, 0, modifiers));
+  ASSERT_TRUE(host.game_data_save(jak2::GameDataSaveAction::COMMIT, 0, modifiers));
+  ASSERT_TRUE(host.game_data_save(jak2::GameDataSaveAction::LOAD, 0xff, modifiers));
+  EXPECT_FALSE(host.saved_player_dead(host_id));
+  ASSERT_TRUE(host.game_data_save(jak2::GameDataSaveAction::LOAD, 0, modifiers));
+  EXPECT_TRUE(host.saved_player_dead(host_id));
+  EXPECT_FALSE(host.saved_player_dead(id));
+}
+
 TEST_F(PlayerDataScenario, LoadRejectsDelayedDataBeforeAndAfterReplacementBootstrap) {
   receive(1, data, generation);
-  ASSERT_TRUE(host.player_data_save(jak2::PlayerDataSaveAction::CAPTURE, 0));
-  ASSERT_TRUE(host.player_data_save(jak2::PlayerDataSaveAction::COMMIT, 0));
-  ASSERT_TRUE(host.player_data_save(jak2::PlayerDataSaveAction::LOAD, 0));
+  ASSERT_TRUE(host.game_data_save(jak2::GameDataSaveAction::CAPTURE, 0, modifiers));
+  ASSERT_TRUE(host.game_data_save(jak2::GameDataSaveAction::COMMIT, 0, modifiers));
+  ASSERT_TRUE(host.game_data_save(jak2::GameDataSaveAction::LOAD, 0, modifiers));
   auto stale = data;
   stale.health = 0;
   receive(1, stale, generation);
@@ -618,36 +651,36 @@ TEST_F(PlayerDataScenario, LoadRejectsDelayedDataBeforeAndAfterReplacementBootst
 
 TEST_F(PlayerDataScenario, SaveAsAndNewGameHaveExplicitWorldLifetimes) {
   receive(1, data, generation);
-  ASSERT_TRUE(host.player_data_save(jak2::PlayerDataSaveAction::CAPTURE, 0));
-  ASSERT_TRUE(host.player_data_save(jak2::PlayerDataSaveAction::COMMIT, 0));
+  ASSERT_TRUE(host.game_data_save(jak2::GameDataSaveAction::CAPTURE, 0, modifiers));
+  ASSERT_TRUE(host.game_data_save(jak2::GameDataSaveAction::COMMIT, 0, modifiers));
   auto later = data;
   later.ammo = {};
   receive(1, later, generation);
-  ASSERT_TRUE(host.player_data_save(jak2::PlayerDataSaveAction::CAPTURE, 2));
-  ASSERT_TRUE(host.player_data_save(jak2::PlayerDataSaveAction::COMMIT, 2));
+  ASSERT_TRUE(host.game_data_save(jak2::GameDataSaveAction::CAPTURE, 2, modifiers));
+  ASSERT_TRUE(host.game_data_save(jak2::GameDataSaveAction::COMMIT, 2, modifiers));
   host.tick(110);
   EXPECT_FALSE(endpoint.bootstrap_requested);
-  host.player_data_save(jak2::PlayerDataSaveAction::LOAD, 0);
+  host.game_data_save(jak2::GameDataSaveAction::LOAD, 0, modifiers);
   publish();
   EXPECT_EQ(bootstrap(1)->player_data, data);
-  host.player_data_save(jak2::PlayerDataSaveAction::LOAD, 2);
+  host.game_data_save(jak2::GameDataSaveAction::LOAD, 2, modifiers);
   publish();
   EXPECT_EQ(bootstrap(1)->player_data, later);
-  host.player_data_save(jak2::PlayerDataSaveAction::LOAD, 0xff);
+  host.game_data_save(jak2::GameDataSaveAction::LOAD, 0xff, modifiers);
   publish();
   EXPECT_FALSE(bootstrap(1)->player_data);
 }
 
 TEST_F(PlayerDataScenario, LoadWaitsForReadyHostFrameAndBypassesWorldPacketCadence) {
   receive(1, data, generation);
-  ASSERT_TRUE(host.player_data_save(jak2::PlayerDataSaveAction::CAPTURE, 0));
-  ASSERT_TRUE(host.player_data_save(jak2::PlayerDataSaveAction::COMMIT, 0));
+  ASSERT_TRUE(host.game_data_save(jak2::GameDataSaveAction::CAPTURE, 0, modifiers));
+  ASSERT_TRUE(host.game_data_save(jak2::GameDataSaveAction::COMMIT, 0, modifiers));
   auto queued = std::make_unique<jak2::application::LocalReplicationFrame>();
   queued->local_player_slot = 0;
   queued->host_player_slot = 0;
   queued->bootstrap.host_continue[0] = 'a';
   host.mailbox().publish_local_frame(std::move(queued));
-  ASSERT_TRUE(host.player_data_save(jak2::PlayerDataSaveAction::LOAD, 0));
+  ASSERT_TRUE(host.game_data_save(jak2::GameDataSaveAction::LOAD, 0, modifiers));
   for (uint64_t now = 110; now <= 130; now += 10) {
     host.tick(now);
     EXPECT_FALSE(endpoint.bootstrap_requested);
@@ -699,11 +732,11 @@ TEST_F(PlayerDataScenario, InGameLoadRestoresEachConnectedPlayersSavedData) {
   other.ammo = {10, 20, 30, 40};
   receive(1, data, generation);
   receive(3, other, generation);
-  ASSERT_TRUE(host.player_data_save(jak2::PlayerDataSaveAction::CAPTURE, 0));
-  ASSERT_TRUE(host.player_data_save(jak2::PlayerDataSaveAction::COMMIT, 0));
+  ASSERT_TRUE(host.game_data_save(jak2::GameDataSaveAction::CAPTURE, 0, modifiers));
+  ASSERT_TRUE(host.game_data_save(jak2::GameDataSaveAction::COMMIT, 0, modifiers));
   receive(1, other, generation);
   receive(3, data, generation);
-  ASSERT_TRUE(host.player_data_save(jak2::PlayerDataSaveAction::LOAD, 0));
+  ASSERT_TRUE(host.game_data_save(jak2::GameDataSaveAction::LOAD, 0, modifiers));
   publish();
   ++generation;
   for (const uint8_t slot : {1, 3}) {
@@ -1845,6 +1878,31 @@ TEST(Jak2AdapterIntegration, HostRulesAndTaskCompletionReachLateJoinAndReconnect
     client.session_reset();
     client.session_started(client_endpoint.session_snapshot.state);
   }
+}
+
+TEST(Jak2AdapterIntegration, LobbyRulesPublishWhileSaveLoadIsPending) {
+  jak2::application::Jak2Adapter host;
+  RecordingEndpoint endpoint;
+  host.installed(endpoint);
+  host.session_started(endpoint.session_snapshot.state);
+  ASSERT_TRUE(host.game_data_save(jak2::GameDataSaveAction::LOAD, 0xff, 0));
+  const auto publish = [&](uint64_t now) {
+    endpoint.sent.clear();
+    auto frame = std::make_unique<jak2::application::LocalReplicationFrame>();
+    frame->local_player_slot = 0;
+    frame->host_player_slot = 0;
+    frame->world.summary = "New Game";
+    frame->world.modifiers = 0b10;
+    host.mailbox().publish_local_frame(std::move(frame));
+    host.tick(now);
+    return std::ranges::count_if(endpoint.sent, [](const auto& packet) {
+      return packet.id == static_cast<uint8_t>(PacketType::PLAYER_RULES);
+    });
+  };
+  EXPECT_EQ(publish(100), 0);
+  host.player_profile_changed({.player_slot = 1, .player_id = platform::PlayerId::generate()});
+  EXPECT_EQ(publish(200), 1);
+  EXPECT_EQ(publish(300), 0);
 }
 
 TEST(Jak2AdapterIntegration, PlayerRulesSendOnlyChangesAndRetryFailedSends) {

@@ -163,7 +163,7 @@ void Jak2Adapter::add_player_handlers(Handlers& handlers) {
                   return platform::PacketApplyResult::REJECT;
                 std::lock_guard lock(player_data_mutex_);
                 if (data.bootstrap_generation == player_data_generations_[slot]) {
-                  player_data_store_.update(state_.players().identities()[slot].player_id,
+                  game_data_store_.update(state_.players().identities()[slot].player_id,
                                             data.data);
                   restore_player_data_[slot] = false;
                 }
@@ -264,19 +264,17 @@ void Jak2Adapter::add_world_handlers(Handlers& handlers) {
   add_packet_handler<wire::PlayerRulesPacket>(
       handlers, wire::to_packet, state_.world(), wire::canonicalize_player_rules,
       [this](auto& handler, auto& endpoint, uint64_t now_ms) {
-        const auto rules = core::player_rules(local_frame_->world);
-        if (handler.send(rules, endpoint, now_ms))
-          last_player_rules_ = rules;
+        if (handler.send(*local_rules_, endpoint, now_ms)) {
+          last_player_rules_ = local_rules_;
+          player_rules_pending_ = false;
+        }
       },
       [this]() -> std::optional<bool> {
-        if (!local_frame_ || local_frame_->local_player_slot >= core::kMaxPlayers)
+        if (!local_rules_)
           return std::nullopt;
-        const auto rules = core::player_rules(local_frame_->world);
-        if (!last_player_rules_) {
-          last_player_rules_ = rules;
-          return false;
-        }
-        return *last_player_rules_ != rules;
+        if (!last_player_rules_)
+          last_player_rules_ = local_rules_;
+        return player_rules_pending_ || *last_player_rules_ != *local_rules_;
       });
   add_packet_handler<wire::GungameStatePacket>(
       handlers, wire::to_packet, state_.world(), wire::canonicalize_host_state,

@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstdint>
+#include <string>
 
 #include "game/multiplayer/jak2/core/multiplayer_types.h"
 
@@ -16,6 +17,8 @@ bool source_allows_player(const platform::MessageOrigin& source, PlayerSlot play
 PlayerSlot snapshot_source(PlayerSlot snapshot_source_id, const platform::MessageOrigin& source);
 bool valid_gungame_state(const GungameState& state);
 bool valid_world_state(const WorldState& world);
+bool valid_game_summary(const std::string& summary);
+std::string printable_game_summary(std::string summary);
 bool valid_vehicle_state(const VehicleState& vehicle);
 bool valid_player_vehicle_state(const VehicleState& vehicle);
 bool valid_pedestrian_state(const PedestrianState& pedestrian);

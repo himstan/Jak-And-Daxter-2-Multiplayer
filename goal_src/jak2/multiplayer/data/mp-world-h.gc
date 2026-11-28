@@ -3,6 +3,8 @@
 
 (defconstant MP_MAX_BOOTSTRAP_AIDS 4096)
 (defconstant GAME_TASK_COMPLETION_MASK_SIZE 14)
+(defconstant GAME_SUMMARY_BYTES 32)
+(defconstant GAME_RULE_CAPACITY 8)
 
 (defenum debug-permission
   :bitfield #t
@@ -29,8 +31,11 @@
    (debug-permissions     debug-permission)
    (task-mask             uint8 64)
    (active-task-mask      uint8 64)
-   (completed-task-mask   uint8 GAME_TASK_COMPLETION_MASK_SIZE))
-  :size-assert 196)
+   (completed-task-mask   uint8 GAME_TASK_COMPLETION_MASK_SIZE)
+   (modifiers             uint32)
+   (game-mode             uint8)
+   (summary               uint8 GAME_SUMMARY_BYTES))
+  :size-assert 233)
 
 (deftype mp-bootstrap-sync-state (structure)
   ((phase                  uint32)

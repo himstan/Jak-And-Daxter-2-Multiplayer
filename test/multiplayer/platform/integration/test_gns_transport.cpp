@@ -1451,6 +1451,26 @@ TEST(GnsTransportIntegration, UnlistedHostsIgnoreDiscoveryUntilListedAgain) {
   EXPECT_EQ(scanner.results().front().advertisement.room_code, "ABC123");
 }
 
+TEST(GnsTransportIntegration, DiscoveryCarriesTheHostSummaryWithItsAdvertisement) {
+  const auto discovery_port = available_udp_port();
+  DiscoveryResponder responder;
+  ASSERT_TRUE(responder.start(discovery_port, {.game_port = 26210,
+                                               .current_players = 1,
+                                               .player_limit = 2,
+                                               .game_id = "test",
+                                               .compatibility_identity = "test-build",
+                                               .room_code = "ABC123",
+                                               .host_name = "Host"}));
+  responder.update_summary({4, 5, 6});
+  DiscoveryScanner scanner;
+  ASSERT_TRUE(scanner.start({.discovery_port = discovery_port,
+                             .expected_game_port = 26210,
+                             .game_id = "test",
+                             .directed_address = "127.0.0.1"}));
+  ASSERT_TRUE(pump_until([] {}, [&] { return !scanner.results().empty(); }));
+  EXPECT_EQ(scanner.results().front().summary, (std::vector<uint8_t>{4, 5, 6}));
+}
+
 TEST(GnsTransportIntegration, ChatRelaysAuthenticatedSendersInLobbyAndGameWithBoundedHistory) {
   RecordingAdapter host_adapter;
   RecordingAdapter client_adapter;

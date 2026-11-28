@@ -4,6 +4,9 @@ includes:
   build:
     taskfile: ./scripts/tasks/Taskfile_{{OS}}.yml
     flatten: true
+  local:
+    taskfile: ./Taskfile.local.yml
+    optional: true
 
 dotenv:
   - ./scripts/tasks/.env

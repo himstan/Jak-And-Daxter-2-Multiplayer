@@ -106,3 +106,8 @@
   (set! *mp-gem-aid-cache-full-logged?* #f)
   (set! *mp-enemy-gem-cache-full-logged?* #f)
   (none))
+
+(defun reset-collected-pickups! ()
+  (mp-reset-orb-permanence-state!)
+  (mp-reset-gem-permanence-state!)
+  (none))

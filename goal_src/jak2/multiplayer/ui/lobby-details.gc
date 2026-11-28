@@ -1,0 +1,179 @@
+;;-*-Lisp-*-
+(in-package goal)
+
+(define *lobby-details* (new 'global 'lobby-summary))
+(define *lobby-publish* (new 'global 'lobby-summary))
+(define *lobby-view-text* (new 'global 'string 96 (the-as string #f)))
+(define *lobby-view-name* (new 'global 'string MP_PLAYER_NAME_SIZE (the-as string #f)))
+(define *lobby-view-summary* (new 'global 'string GAME_SUMMARY_BYTES (the-as string #f)))
+
+(defun lobby-summary-ready? ((row int))
+  (nonzero? (pc-multi-get-lobby-summary (the uint row) *lobby-details*)))
+
+(defun lobby-summary-mode ()
+  (game-mode-by-id (the int (-> *lobby-details* game-mode))))
+
+(defun fill-lobby-rules! ((summary lobby-summary) (mode game-mode))
+  (set! (-> summary rule-count) (min (game-rule-count mode) GAME_RULE_CAPACITY))
+  (dotimes (index (-> summary rule-count))
+    (set! (-> summary rule-values index) (the-as uint ((-> (game-rule-at mode index) value)))))
+  (none))
+
+(defun fill-lobby-players! ((summary lobby-summary))
+  (set! (-> summary player-count) 0)
+  (mp-for-each-player-record (player-slot record)
+    (when (and (nonzero? (-> record identity identity-ready?)) (< (-> summary player-count) MP_MAX_PLAYERS))
+      (let ((index (-> summary player-count)))
+        (mem-copy! (&-> summary player-names (* index MP_PLAYER_NAME_SIZE))
+                   (the-as pointer (-> record identity name))
+                   MP_PLAYER_NAME_SIZE)
+        (set! (-> summary player-characters index) (the-as uint (-> record identity character)))
+        (+! (-> summary player-count) 1))))
+  (none))
+
+(defun publish-lobby-summary! ()
+  (when (nonnull? *game-mode*)
+    (let ((summary *lobby-publish*))
+      (publish-game-summary!)
+      (set! (-> summary game-mode) (-> *game-mode* id))
+      (set! (-> summary modifiers) *game-modifiers*)
+      (mem-copy! (the-as pointer (-> summary summary)) (the-as pointer (-> *mp-world-state* summary)) GAME_SUMMARY_BYTES)
+      (fill-lobby-rules! summary *game-mode*)
+      (fill-lobby-players! summary)
+      (pc-multi-set-lobby-details summary)))
+  (none))
+
+(defun lobby-summary-headline ()
+  (let ((mode (lobby-summary-mode))
+        (summary (copyn-string<-charp *lobby-view-summary* (-> *lobby-details* summary) (+ GAME_SUMMARY_BYTES -1))))
+    (if (nonnull? mode)
+      (format (clear *lobby-view-text*) "~S - ~S" (lookup-text! *common-text* (-> mode category name) #f) summary)
+      (format (clear *lobby-view-text*) "~S" summary)))
+  *lobby-view-text*)
+
+(defun open-lobby-details! ((browser menu-lobby-browser-option))
+  (if (zero? (pc-multi-get-lobby-count))
+    (sound-play "menu-error")
+    (begin
+      (sound-play "generic-beep")
+      (set! (-> browser details-open) 1)))
+  (none))
+
+(defun respond-lobby-details! ((browser menu-lobby-browser-option) (p progress))
+  (cond
+    ((cpad-pressed? 0 triangle)
+     (cpad-clear! 0 triangle)
+     (sound-play "menu-back")
+     (set! (-> browser details-open) 0))
+    ((cpad-pressed? 0 confirm) (cpad-clear! 0 confirm) (join-selected-lobby! browser p)))
+  (none))
+
+(defun print-lobby-details-heading ((font-ctx font-context) (label text-id) (x float) (y float))
+  (set-scale! font-ctx 0.3)
+  (set-color! font-ctx (font-color progress-option-off))
+  (print-lobby-browser-text font-ctx (lookup-text! *common-text* label #f) x y)
+  (set-color! font-ctx (font-color progress))
+  (none))
+
+(defun lobby-text-width ((font-ctx font-context) (text string))
+  (-> (get-string-length text font-ctx) length))
+
+(defun draw-lobby-details-player ((font-ctx font-context) (index int) (left float) (center float))
+  (let* ((y (+ 151.0 (* 13.0 (the float index))))
+         (character (mp-lobby-character-name (the-as mp-player-character (-> *lobby-details* player-characters index))))
+         (character-x (- center (* 0.5 (lobby-text-width font-ctx character))))
+         (name (copyn-string<-charp *lobby-view-name*
+                                    (&-> *lobby-details* player-names (* index MP_PLAYER_NAME_SIZE))
+                                    (+ MP_PLAYER_NAME_SIZE -1))))
+    (print-lobby-browser-text font-ctx character character-x y)
+    (print-lobby-browser-text font-ctx
+                              (fit-overlay-text name font-ctx (- character-x left LOBBY_DETAILS_NAME_GAP))
+                              left
+                              y))
+  (none))
+
+(defun draw-lobby-details-players ((font-ctx font-context) (left float) (right float))
+  (print-lobby-details-heading font-ctx (text-id progress-lobby-details-players) left 136.0)
+  (let* ((heading (lookup-text! *common-text* (text-id progress-multiplayer-preferred-character) #f))
+         (heading-x (- right (lobby-text-width font-ctx heading))))
+    (set-color! font-ctx (font-color progress-option-off))
+    (print-lobby-browser-text font-ctx heading heading-x 136.0)
+    (set-color! font-ctx (font-color progress))
+    (set-scale! font-ctx 0.28)
+    (dotimes (index (-> *lobby-details* player-count))
+      (draw-lobby-details-player font-ctx index left (* 0.5 (+ heading-x right)))))
+  (none))
+
+(defun print-lobby-details-row ((font-ctx font-context) (text string) (x float) (y float) (row int))
+  (print-lobby-browser-text font-ctx text x (+ y 16.0 (* 16.0 (the float row))))
+  (none))
+
+(defun draw-lobby-details-modifiers ((font-ctx font-context) (x float) (y float) (column-step float))
+  (print-lobby-details-heading font-ctx (text-id progress-game-modifiers) x y)
+  (set-scale! font-ctx 0.28)
+  (set! (-> font-ctx origin x) x)
+  (set! (-> font-ctx origin y) (+ y 16.0))
+  (when (zero? (draw-modifier-grid font-ctx (lobby-summary-mode) (-> *lobby-details* modifiers) column-step 14.0))
+    (set-color! font-ctx (font-color progress-option-off))
+    (print-lobby-details-row font-ctx (lookup-text! *common-text* (text-id progress-lobby-details-none) #f) x y 0)
+    (set-color! font-ctx (font-color progress)))
+  (none))
+
+(defun draw-lobby-details-rules ((font-ctx font-context) (x float) (y float))
+  (print-lobby-details-heading font-ctx (text-id progress-host-game-rules) x y)
+  (set-scale! font-ctx 0.3)
+  (let ((mode (lobby-summary-mode)))
+    (dotimes (index (min (game-rule-count mode) (-> *lobby-details* rule-count)))
+      (let ((rule (game-rule-at mode index)))
+        (print-lobby-details-row font-ctx
+                                 (labeled-chip-text (-> rule name) ((-> rule text) (the int (-> *lobby-details* rule-values index))))
+                                 x
+                                 y
+                                 index))))
+  (none))
+
+(defun draw-lobby-details-body ((browser menu-lobby-browser-option) (font-ctx font-context) (left float) (width float))
+  (let ((players-x (+ left (* width 0.05)))
+        (info-x (+ left (* width 0.5))))
+    (set-flags! font-ctx (font-flags kerning large))
+    (set-width! font-ctx (the int (* width 0.45)))
+    (set-height! font-ctx 40)
+    (draw-lobby-details-players font-ctx players-x (+ left (* width 0.45)))
+    (if (selected-lobby-incompatible? browser)
+      (begin
+        (set-scale! font-ctx 0.3)
+        (set-color! font-ctx (font-color progress-option-off))
+        (print-lobby-browser-text font-ctx (lookup-text! *common-text* (text-id progress-lobby-details-update) #f) info-x 136.0))
+      (begin
+        (draw-lobby-details-modifiers font-ctx info-x 136.0 (* width 0.24))
+        (draw-lobby-details-rules font-ctx info-x 196.0))))
+  (none))
+
+(defun draw-lobby-details ((browser menu-lobby-browser-option) (font-ctx font-context) (left float) (width float) (alpha float))
+  (let ((row (-> browser selected-row)))
+    (pc-multi-get-lobby-field row 0 *lobby-browser-text*)
+    (pc-encode-utf8-literal *lobby-browser-text* *pc-encoded-temp-string*)
+    (format (clear *lobby-view-text*) (lookup-text! *common-text* (text-id progress-lobby-details-title) #f) *pc-encoded-temp-string*)
+    (print-lobby-browser-centered font-ctx *lobby-view-text* left width 80.0 0.6)
+    (if (lobby-summary-ready? row)
+      (begin
+        (print-lobby-browser-centered font-ctx (lobby-summary-headline) left width 116.0 0.4)
+        (draw-lobby-details-body browser font-ctx left width))
+      (print-lobby-browser-centered font-ctx
+                                    (lookup-text! *common-text* (text-id progress-lobby-details-unavailable) #f)
+                                    left
+                                    width
+                                    200.0
+                                    0.45))
+    (set-flags! font-ctx (font-flags kerning large))
+    (print-lobby-browser-centered font-ctx
+                                  (lookup-text! *common-text*
+                                                (if (selected-lobby-incompatible? browser)
+                                                  (text-id progress-lobby-details-back-prompt)
+                                                  (text-id progress-lobby-details-prompts))
+                                                #f)
+                                  left
+                                  width
+                                  LOBBY_BROWSER_PROMPT_Y
+                                  0.35))
+  (none))

@@ -185,6 +185,9 @@ void Shadow2::render(DmaFollower& dma, SharedRenderState* render_state, ScopedPr
           ASSERT_NOT_REACHED_MSG(fmt::format("Unknown address for transfer: {}\n", addr));
       }
 
+      if (!batch_fits()) {
+        continue;
+      }
       switch (mscal.immediate) {
         case 2:
           buffer_from_mscal2(current_input);
@@ -244,6 +247,13 @@ void Shadow2::buffer_from_mscal6(const InputData& in) {
   // draw top caps.
   add_flippable_tris(in.cap_index_data, in.top_vertex_data, false);
   add_flippable_tris(in.cap_index_data, in.bottom_vertex_data, true);
+}
+
+bool Shadow2::batch_fits() const {
+  constexpr size_t kReserve = 2 * 255 * 5 + 6;
+  return m_vertex_buffer_used + kReserve <= m_vertex_buffer.size() &&
+         m_front_index_buffer_used + kReserve <= m_front_index_buffer.size() &&
+         m_back_index_buffer_used + kReserve <= m_back_index_buffer.size();
 }
 
 Shadow2::ShadowVertex* Shadow2::alloc_verts(int n) {

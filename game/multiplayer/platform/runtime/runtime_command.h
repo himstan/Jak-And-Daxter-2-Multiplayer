@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "game/multiplayer/platform/session/session_controller.h"
 #ifdef ENABLE_NETWORK_SIMULATION
@@ -85,6 +86,11 @@ struct JoinLobbyRequest {
   PlayerProfile profile;
 };
 
+struct LobbyDetails {
+  std::string details;
+  std::vector<uint8_t> summary;
+};
+
 class ConnectionExecutionPort {
  public:
   virtual ~ConnectionExecutionPort() = default;
@@ -96,7 +102,7 @@ class ConnectionExecutionPort {
   virtual CommandError search_lobbies() = 0;
   virtual CommandError join_lobby(JoinLobbyRequest) = 0;
   virtual CommandError invite_friends() = 0;
-  virtual CommandError set_lobby_details(std::string details) = 0;
+  virtual CommandError set_lobby_details(LobbyDetails details) = 0;
   virtual CommandError set_lobby_privacy(LobbyPrivacy) = 0;
   virtual CommandError reconnect() = 0;
   virtual CommandError disconnect(int reason) = 0;
@@ -243,7 +249,7 @@ MP_SIMPLE_COMMAND(InviteFriendsCommand,
 MP_VALUE_COMMAND(SetLobbyDetailsCommand,
                  ConnectionCommand,
                  ConnectionAction::SET_LOBBY_DETAILS,
-                 std::string,
+                 LobbyDetails,
                  ConnectionExecutionPort,
                  set_lobby_details);
 MP_VALUE_COMMAND(SetLobbyPrivacyCommand,

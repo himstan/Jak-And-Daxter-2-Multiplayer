@@ -45,6 +45,7 @@
 (deftype menu-generic-option (menu-option)
   ((mounted? symbol)
    (row-height float)
+   (label-color font-color)
    (should-disable? (function symbol)))
   (:methods
     (on-mount! "Called when the menu item is first drawn as a means to initialize defaults, etc" (_type_) none)
@@ -93,7 +94,13 @@
    ;; state
    (category-index int32)
    (details-focused? symbol)
+   (compact? symbol)
+   (browse-disabled? symbol)
    (on-start (function progress none))))
+
+(deftype menu-generic-heading-option (menu-generic-option)
+  "A non-interactive section heading inside a scrolling page"
+  ())
 
 (deftype menu-generic-link-option (menu-generic-option)
   "A very simple link option that allows you to link to any other [[menu-option-list]]"
@@ -251,6 +258,7 @@
      :name ,title
      ,@(if start-hint `(:start-hint ,start-hint) '())
      :details-focused? #f
+     :browse-disabled? #f
      :categories (new 'static 'boxed-array :type menu-generic-category
      ,@categories)))))
 

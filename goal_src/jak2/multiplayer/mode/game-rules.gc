@@ -1,0 +1,42 @@
+;;-*-Lisp-*-
+(in-package goal)
+
+(define *game-rule-value-text* (new 'global 'string 8 (the-as string #f)))
+
+(defun switch-text ((value int))
+  (lookup-text! *common-text* (if (nonzero? value) (text-id progress-on) (text-id progress-off)) #f))
+
+(defun respawn-text ((seconds int))
+  (if (zero? seconds)
+    (lookup-text! *common-text* (text-id progress-field-disabled-label) #f)
+    (begin
+      (format (clear *game-rule-value-text*) "~D" seconds)
+      *game-rule-value-text*)))
+
+(define *session-rules*
+  (new 'static
+       'boxed-array
+       :type game-rule
+       (new 'static
+            'game-rule
+            :name (text-id progress-multiplayer-friendly-fire)
+            :value (lambda () (the int (-> *mp-world-state* friendly-fire)))
+            :text (lambda ((value int)) (switch-text value)))
+       (new 'static
+            'game-rule
+            :name (text-id progress-multiplayer-player-collision)
+            :value (lambda () (the int (-> *mp-world-state* player-collision)))
+            :text (lambda ((value int)) (switch-text value)))
+       (new 'static
+            'game-rule
+            :name (text-id progress-multiplayer-respawn-delay)
+            :value (lambda () (the int (-> *mp-world-state* respawn-delay-seconds)))
+            :text (lambda ((value int)) (respawn-text value)))))
+
+(defun game-rule-count ((mode game-mode))
+  (+ (-> *session-rules* length) (if (nonnull? mode (-> mode rules)) (-> mode rules length) 0)))
+
+(defun game-rule-at ((mode game-mode) (index int))
+  (if (< index (-> *session-rules* length))
+    (-> *session-rules* index)
+    (-> mode rules (- index (-> *session-rules* length)))))

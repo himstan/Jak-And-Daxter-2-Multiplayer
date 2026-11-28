@@ -201,6 +201,7 @@
   "progress-generic-h-pc.o" ;; added
   "patch-notes-h.o" ;; added
   "mp-player-list-h.o" ;; added
+  "game-mode-h.o" ;; added
   "rpc-h.o"
   "path-h.o"
   "static-actor-h.o" ;; added
@@ -413,10 +414,17 @@
   "progress-multiplayer-options-h-pc.o" ;; added
   "progress-multiplayer-options-pc.o" ;; added
   "progress-static-pc.o" ;; added
+  "game-mode.o" ;; added
+  "game-modifiers.o" ;; added
+  "game-rules.o" ;; added
+  "story-restart.o" ;; added
+  "story-mode.o" ;; added
+  "host-game.o" ;; added
   "mp-lobby-skin-editor.o" ;; added
   "mp-lobby-progress.o" ;; added
   "lobby-browser-h.o" ;; added
   "lobby-browser.o" ;; added
+  "lobby-details.o" ;; added
   "progress.o"
   "progress-pc.o" ;; added
   "progress-generic-pc.o" ;; added

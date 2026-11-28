@@ -6150,7 +6150,7 @@
     (let ((s4-0 (&-> *progress-state* yes-no-choice)))
       (set! a0-11
             (cond
-              ((mp-local-player-dead-or-spectating?)
+              ((restart-mission-blocked?)
                (set-color! arg1 (font-color progress-option-off))
                (format (clear *temp-string*) "~S" (lookup-text! *common-text* name #f))
                *temp-string*

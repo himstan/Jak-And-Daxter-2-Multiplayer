@@ -5,6 +5,7 @@
 
 #include "game/multiplayer/jak2/core/multiplayer_types.h"
 #include "game/multiplayer/jak2/wire/multiplayer_protocol.h"
+#include "game/multiplayer/jak2/wire/packets/summary_codec.h"
 #include "game/multiplayer/jak2/wire/player_data.h"
 #include "game/multiplayer/platform/wire/packet_codec.h"
 #include "game/multiplayer/platform/wire/quantization.h"
@@ -34,6 +35,9 @@ struct BootstrapStatePacket : platform::wire::Packet<BootstrapStatePacket, Packe
   uint8_t friendly_fire = 0;
   uint8_t hero_mode = 0;
   uint8_t debug_permissions = 0;
+  uint32_t modifiers = 0;
+  uint8_t game_mode = 0;
+  std::string summary;
   float host_camera_angle_y = 0.0f;
   std::optional<core::PlayerData> player_data;
 };
@@ -89,6 +93,9 @@ bool serialize_fields(Stream& stream, PacketT&& packet) {
          platform::wire::serialize_u8(stream, packet.friendly_fire) &&
          platform::wire::serialize_u8(stream, packet.hero_mode) &&
          platform::wire::serialize_u8(stream, packet.debug_permissions) &&
+         platform::wire::serialize_u32(stream, packet.modifiers) &&
+         platform::wire::serialize_u8(stream, packet.game_mode) &&
+         serialize_game_summary(stream, packet.summary) &&
          platform::wire::serialize_angle(stream, packet.host_camera_angle_y) &&
          serialize_optional_player_data(stream, packet.player_data) &&
          platform::wire::serialize_byte_align(stream);

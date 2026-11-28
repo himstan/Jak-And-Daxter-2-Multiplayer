@@ -24,6 +24,31 @@ constexpr const char* kHostKey = "host";
 constexpr const char* kPlayersKey = "players";
 constexpr const char* kLimitKey = "limit";
 constexpr const char* kDetailsKey = "details";
+constexpr const char* kSummaryKey = "summary";
+constexpr std::string_view kHexDigits = "0123456789abcdef";
+
+std::string encode_hex(const std::vector<uint8_t>& bytes) {
+  std::string text;
+  for (const auto byte : bytes) {
+    text.push_back(kHexDigits[byte >> 4]);
+    text.push_back(kHexDigits[byte & 0xf]);
+  }
+  return text;
+}
+
+std::vector<uint8_t> decode_hex(const std::string& text) {
+  std::vector<uint8_t> bytes;
+  if (text.size() % 2 != 0 || text.size() > 2 * kMaximumGameSummaryBytes)
+    return bytes;
+  for (size_t index = 0; index < text.size(); index += 2) {
+    const auto high = kHexDigits.find(text[index]);
+    const auto low = kHexDigits.find(text[index + 1]);
+    if (high == std::string_view::npos || low == std::string_view::npos)
+      return {};
+    bytes.push_back(static_cast<uint8_t>(high << 4 | low));
+  }
+  return bytes;
+}
 
 template <typename Value>
 bool parse_number(const std::string& text, Value& value) {
@@ -70,7 +95,8 @@ std::vector<SteamLobbyField> encode_steam_lobby(const SteamLobbyMetadata& metada
           {kHostKey, std::to_string(metadata.host_id)},
           {kPlayersKey, std::to_string(metadata.players)},
           {kLimitKey, std::to_string(metadata.player_limit)},
-          {kDetailsKey, metadata.details}};
+          {kDetailsKey, metadata.details},
+          {kSummaryKey, encode_hex(metadata.summary)}};
 }
 
 std::optional<SteamLobbyMetadata> decode_steam_lobby(const SteamLobbyReader& read,
@@ -79,7 +105,8 @@ std::optional<SteamLobbyMetadata> decode_steam_lobby(const SteamLobbyReader& rea
                                  .compatibility_identity = read(kIdentityKey),
                                  .room_code = read(kRoomKey),
                                  .host_name = read(kNameKey),
-                                 .details = read(kDetailsKey)};
+                                 .details = read(kDetailsKey),
+                                 .summary = decode_hex(read(kSummaryKey))};
   if (metadata.game_id != game_id || metadata.room_code.size() != kMultiplayerRoomCodeLength ||
       !valid_display_name(metadata.host_name) || !valid_game_details(metadata.details) ||
       !parse_number(read(kHostKey), metadata.host_id) || metadata.host_id == 0 ||
@@ -126,6 +153,13 @@ void SteamLobby::update_details(std::string details) {
   if (hosted_.details == details)
     return;
   hosted_.details = std::move(details);
+  publish();
+}
+
+void SteamLobby::update_summary(std::vector<uint8_t> summary) {
+  if (hosted_.summary == summary)
+    return;
+  hosted_.summary = std::move(summary);
   publish();
 }
 

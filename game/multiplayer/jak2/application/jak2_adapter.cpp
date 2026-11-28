@@ -19,7 +19,7 @@ constexpr uint32_t kRemoteFrameIntervalMs = 8;
 }  // namespace
 
 Jak2Adapter::Jak2Adapter(fs::path profile_directory)
-    : player_data_store_(std::move(profile_directory)),
+    : game_data_store_(std::move(profile_directory)),
       descriptor_{.game_id = "jak2",
                   .maximum_payload_bytes = 32768,
                   .maximum_players = core::kMaxPlayers,
@@ -50,6 +50,8 @@ void Jak2Adapter::session_started(const platform::SessionState&) {
   local_frame_.reset();
   last_traffic_authority_.reset();
   last_player_rules_.reset();
+  local_rules_.reset();
+  player_rules_pending_ = false;
   last_remote_publish_ms_.reset();
   remote_generation_ = 0;
   presentation_.reset();
@@ -62,6 +64,8 @@ void Jak2Adapter::session_reset() {
   local_frame_.reset();
   last_traffic_authority_.reset();
   last_player_rules_.reset();
+  local_rules_.reset();
+  player_rules_pending_ = false;
   last_remote_publish_ms_.reset();
   remote_generation_ = 0;
   presentation_.reset();
@@ -91,7 +95,7 @@ std::vector<uint8_t> Jak2Adapter::create_bootstrap(platform::PlayerSlot player_s
   player_data_generations_[player_slot] = generation;
   if (restore_player_data_[player_slot])
     bootstrap.player_data =
-        player_data_store_.get(state_.players().identities()[player_slot].player_id);
+        game_data_store_.get(state_.players().identities()[player_slot].player_id);
   return platform::wire::encode_packet(wire::to_packet(bootstrap)).value_or(std::vector<uint8_t>{});
 }
 
@@ -111,6 +115,11 @@ void Jak2Adapter::player_profile_changed(const platform::PlayerProfile& profile)
     std::lock_guard lock(player_data_mutex_);
     restore_player_data_[profile.player_slot] = true;
     player_data_generations_[profile.player_slot] = 0;
+    if (endpoint_) {
+      const auto& session = endpoint_->snapshot().state;
+      player_rules_pending_ |= session.role == platform::SessionRole::HOST &&
+                               profile.player_slot != session.local_player_slot;
+    }
   }
   core::PlayerIdentity identity = {};
   identity.player_slot = profile.player_slot;
@@ -152,8 +161,11 @@ void Jak2Adapter::tick(const uint64_t now_ms) {
     if (player_data_load_pending_)
       local_frame_.reset();
     if (auto frame = mailbox_.take_local_frame()) {
-      if (frame->local_player_slot == session.local_player_slot &&
-          frame->host_player_slot == session.host_player_slot &&
+      const bool session_frame = frame->local_player_slot == session.local_player_slot &&
+                                 frame->host_player_slot == session.host_player_slot;
+      if (session_frame)
+        local_rules_ = core::player_rules(frame->world);
+      if (session_frame &&
           (!player_data_load_pending_ || frame->bootstrap.host_continue[0] != 0)) {
         local_frame_ = std::move(frame);
         loaded = std::exchange(player_data_load_pending_, false);
@@ -182,15 +194,17 @@ void Jak2Adapter::stop() {
   endpoint_ = nullptr;
 }
 
-bool Jak2Adapter::player_data_save(PlayerDataSaveAction action, uint8_t save_slot) {
+bool Jak2Adapter::game_data_save(GameDataSaveAction action,
+                                   uint8_t save_slot,
+                                   uint32_t modifiers) {
   std::lock_guard lock(player_data_mutex_);
   switch (action) {
-    case PlayerDataSaveAction::CAPTURE:
-      return player_data_store_.stage_save(save_slot);
-    case PlayerDataSaveAction::COMMIT:
-      return player_data_store_.commit_save(save_slot);
-    case PlayerDataSaveAction::LOAD:
-      player_data_store_.load(save_slot);
+    case GameDataSaveAction::CAPTURE:
+      return game_data_store_.stage_save(save_slot, modifiers);
+    case GameDataSaveAction::COMMIT:
+      return game_data_store_.commit_save(save_slot);
+    case GameDataSaveAction::LOAD:
+      game_data_store_.load(save_slot);
       mailbox_.take_local_frame();
       restore_player_data_.fill(true);
       player_data_generations_ = {};
@@ -198,6 +212,23 @@ bool Jak2Adapter::player_data_save(PlayerDataSaveAction action, uint8_t save_slo
       return true;
   }
   return false;
+}
+
+std::optional<uint32_t> Jak2Adapter::saved_modifiers(uint8_t save_slot) {
+  std::lock_guard lock(player_data_mutex_);
+  return game_data_store_.saved_modifiers(save_slot);
+}
+
+void Jak2Adapter::store_local_player_data(const platform::PlayerId& player_id) {
+  std::lock_guard lock(player_data_mutex_);
+  if (local_frame_ && local_frame_->player_data)
+    game_data_store_.update(player_id, *local_frame_->player_data);
+}
+
+bool Jak2Adapter::saved_player_dead(const platform::PlayerId& player_id) {
+  std::lock_guard lock(player_data_mutex_);
+  const auto data = game_data_store_.get(player_id);
+  return data && data->health <= 0.0f;
 }
 
 void Jak2Adapter::publish_remote_frame(const platform::SessionState& session,
@@ -211,6 +242,7 @@ void Jak2Adapter::publish_remote_frame(const platform::SessionState& session,
   frame->player_vehicles = state_.players().player_vehicles();
   frame->turrets = state_.players().turrets();
   frame->world = state_.world().world();
+  frame->player_rules_valid = state_.world().player_rules_received();
   frame->gungame = state_.world().gungame();
   frame->bootstrap = state_.world().bootstrap();
   const auto& enemy_snapshot = state_.entities().enemies();

@@ -1,0 +1,64 @@
+;;-*-Lisp-*-
+(in-package goal)
+
+(defconstant GAME_MODE_CAPACITY 8)
+
+(deftype game-modifier (menu-generic-choice-option)
+  ((bit           uint8)
+   (no-respawn?   symbol)
+   (visible?      (function symbol))
+   (from-save     (function symbol))
+   (on-death      (function none))
+   (on-party-wipe (function none))))
+
+(deftype game-rule (basic)
+  ((name  text-id)
+   (value (function int))
+   (text  (function int string))))
+
+(deftype game-mode (basic)
+  ((id           uint8)
+   (category     menu-generic-category)
+   (options      (array menu-option))
+   (modifiers    (array game-modifier))
+   (rules        (array game-rule))
+   (prepare-host (function progress symbol))
+   (host-hint    (function text-id))
+   (launch       (function progress none))
+   (summary      (function string))))
+
+(define-extern *game-mode* game-mode)
+(define-extern *game-modifiers* uint)
+(define-extern *game-modifiers-locked?* symbol)
+(define-extern active-modifiers (function uint))
+(define-extern modifiers-disable-respawn? (function symbol))
+(define-extern restore-saved-modifiers! (function int none))
+
+(defmacro defmodifier (bit name
+                       &key (label-color (font-color default))
+                       &key (no-respawn? #f)
+                       &key (visible? #f)
+                       &key (from-save #f)
+                       &key (on-death #f)
+                       &key (on-party-wipe #f))
+  `(new 'static
+        'game-modifier
+        :bit ,bit
+        :name ,name
+        :label-color ,label-color
+        :no-respawn? ,no-respawn?
+        :visible? ,visible?
+        :from-save ,from-save
+        :should-disable? (lambda () (or *game-modifiers-locked?* (mp-session-in-game?) (not (can-edit-host-options?))))
+        :items (new 'static 'boxed-array :type text-id (text-id progress-on) (text-id progress-off))
+        :on-death ,on-death
+        :on-party-wipe ,on-party-wipe))
+
+(defmacro modifier-on? (modifier &key (mask (active-modifiers)))
+  `(logtest? ,mask (ash 1 (-> ,modifier bit))))
+
+(defmacro run-modifier-hooks (hook)
+  `(when (nonnull? *game-mode* (-> *game-mode* modifiers))
+     (doarray (modifier (-> *game-mode* modifiers))
+       (when (and (modifier-on? modifier) (nonnull? (-> modifier ,hook)))
+         ((-> modifier ,hook))))))

@@ -387,7 +387,11 @@
 
 (defun mp-spectate-focus-local-target-if-needed! ((manager mp-spectate-manager))
   (when (and manager (nonzero? manager) (!= (-> manager camera-player-slot) MP_INVALID_PLAYER_SLOT))
-    (when (and *camera* (nonzero? *camera*) *target* (nonzero? *target*))
+    (when (and *camera*
+               (nonzero? *camera*)
+               *target*
+               (nonzero? *target*)
+               (not (logtest? (-> manager options flags) (mp-spectate-flags inert-local-anchor))))
       (send-event *camera* 'change-target *target*)
       (send-event *camera* 'teleport))
     (set! (-> manager camera-player-slot) MP_INVALID_PLAYER_SLOT))
@@ -404,7 +408,8 @@
              (nonzero? manager)
              remote
              (nonzero? remote)
-             (!= (-> manager camera-player-slot) (-> manager selected-player-slot)))
+             (or (!= (-> manager camera-player-slot) (-> manager selected-player-slot))
+                 (and (nonnull? *camera*) (!= (handle->process (-> *camera* focus handle)) remote))))
     (when (and *camera* (nonzero? *camera*))
       (send-event *camera* 'change-target remote))
     (set! (-> manager camera-player-slot) (-> manager selected-player-slot))

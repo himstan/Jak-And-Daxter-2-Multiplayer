@@ -989,27 +989,6 @@ This gives us more freedom to write code how we want.
     )
   )
 
-(define *host-game-options-pc*
-  (new 'static 'menu-option-list
-    :y-center #xc6
-    :y-space 30
-    :scale 0.82
-    :options (new 'static 'boxed-array :type menu-option
-      (new 'static 'menu-sub-menu-option
-        :name (text-id progress-title-new-game)
-        :scale #t
-        :next-state 'mp-select-save-title
-        )
-      (new 'static 'menu-sub-menu-option
-        :name (text-id progress-load-game)
-        :scale #t
-        :next-state 'mp-select-load
-        )
-      )
-    )
-  )
-
-
 (deftype menu-join-search-option (menu-option) ())
 
 (defun mp-join-status-text-id ()

@@ -1964,7 +1964,7 @@
 (define *moving-edge-grab-info* (new 'static 'pilot-edge-grab-info))
 
 (defbehavior target-follow-moving-edge! target ((info edge-grab-info))
-  (let ((actor (as-type (handle->process (-> info actor-handle)) process-drawable))
+  (let ((actor (as-type (handle->process-safe (-> info actor-handle)) process-drawable))
         (grab *moving-edge-grab-info*))
     (when (and (not-player-replica? self) (nonnull? actor (-> actor node-list)) (send-event actor 'edge-grab-follow?))
       (let ((inverse (matrix-4x4-inverse! (new 'stack-no-clear 'matrix) (-> actor node-list data 0 bone transform))))

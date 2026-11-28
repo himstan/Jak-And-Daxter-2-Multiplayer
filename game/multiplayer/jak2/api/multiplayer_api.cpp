@@ -378,16 +378,30 @@ static void pc_multi_session_enter_lobby() {
   runtime().enqueue<multiplayer::platform::EnterLobbyCommand>();
 }
 
-static int pc_multi_player_data_save(u32 action, u32 save_slot) {
+static int pc_multi_game_data_save(u32 action, u32 save_slot, u32 modifiers) {
   using namespace multiplayer::jak2;
   if (runtime().snapshot().session.state.role == multiplayer::platform::SessionRole::CLIENT)
     return 1;
-  if (action > static_cast<u32>(PlayerDataSaveAction::LOAD) ||
+  if (action > static_cast<u32>(GameDataSaveAction::LOAD) ||
       (save_slot >= 4 &&
-       !(action == static_cast<u32>(PlayerDataSaveAction::LOAD) && save_slot == 0xff)))
+       !(action == static_cast<u32>(GameDataSaveAction::LOAD) && save_slot == 0xff)))
     return 0;
-  return application::jak2_adapter().player_data_save(static_cast<PlayerDataSaveAction>(action),
-                                                      static_cast<uint8_t>(save_slot));
+  if (action == static_cast<u32>(GameDataSaveAction::CAPTURE))
+    application::jak2_adapter().store_local_player_data(local_profile().player_id);
+  return application::jak2_adapter().game_data_save(static_cast<GameDataSaveAction>(action),
+                                                    static_cast<uint8_t>(save_slot), modifiers);
+}
+
+static u64 pc_multi_saved_modifiers(u32 save_slot) {
+  const auto modifiers =
+      save_slot < 4 ? multiplayer::jak2::application::jak2_adapter().saved_modifiers(
+                          static_cast<uint8_t>(save_slot))
+                    : std::nullopt;
+  return modifiers.value_or(0);
+}
+
+static u64 pc_multi_saved_local_dead() {
+  return multiplayer::jak2::application::jak2_adapter().saved_player_dead(local_profile().player_id) ? 1 : 0;
 }
 
 static void pc_multi_request_bootstrap() {
@@ -478,6 +492,14 @@ static int pc_multi_get_lobby_field(const u32 index, const u32 column, const u32
              : 0;
 }
 
+static int pc_multi_get_lobby_summary(const u32 index, const u32 destination) {
+  const auto games = browser_games();
+  if (index >= games.size())
+    return 0;
+  const auto summary = multiplayer::jak2::wire::decode_lobby_summary(games[index].summary);
+  return summary && multiplayer::jak2::bridge::write_lobby_summary(destination, *summary) ? 1 : 0;
+}
+
 static int pc_multi_get_lobby_connection_type(const u32 index) {
   const auto games = browser_games();
   if (index >= games.size())
@@ -511,11 +533,12 @@ static int pc_multi_join_steam_invite() {
   return enqueue_lobby_join(runtime().snapshot().steam.invite_lobby) ? 1 : 0;
 }
 
-static void pc_multi_set_lobby_details(const u32 details_ptr) {
-  std::string details;
-  multiplayer::jak2::bridge::read_string(details_ptr, details);
-  details.resize((std::min)(details.size(), multiplayer::platform::kMaximumGameDetailsBytes));
-  runtime().enqueue<multiplayer::platform::SetLobbyDetailsCommand>(std::move(details));
+static void pc_multi_set_lobby_details(const u32 summary_ptr) {
+  const auto summary = multiplayer::jak2::bridge::read_lobby_summary(summary_ptr);
+  if (!summary)
+    return;
+  runtime().enqueue<multiplayer::platform::SetLobbyDetailsCommand>(multiplayer::platform::LobbyDetails{
+      summary->summary, multiplayer::jak2::wire::encode_lobby_summary(*summary)});
 }
 
 static int pc_multi_invite_friends() {
@@ -746,9 +769,8 @@ void init_jak2_multiplayer(const bool disable_steam) {
       lg::warn("[Multiplayer] Could not read Steam integration preference: {}", error.what());
     }
   }
-  if (!runtime().install(
-          std::make_unique<multiplayer::jak2::application::Jak2Adapter>(profile->directory()),
-          std::move(*profile)))
+  auto adapter = std::make_unique<multiplayer::jak2::application::Jak2Adapter>(profile->directory());
+  if (!runtime().install(std::move(adapter), std::move(*profile)))
     throw std::runtime_error("failed to install Jak 2 adapter");
 }
 
@@ -774,7 +796,9 @@ void init_jak2_bridge() {
   register_symbol("pc-multi-session-start-game", &pc_multi_session_start_game);
   register_symbol("pc-multi-session-enter-lobby", &pc_multi_session_enter_lobby);
   register_symbol("pc-multi-request-bootstrap", &pc_multi_request_bootstrap);
-  register_symbol("pc-multi-player-data-save", &pc_multi_player_data_save);
+  register_symbol("pc-multi-game-data-save", &pc_multi_game_data_save);
+  register_symbol("pc-multi-saved-modifiers", &pc_multi_saved_modifiers);
+  register_symbol("pc-multi-saved-local-dead", &pc_multi_saved_local_dead);
   register_symbol("pc-multi-stop-search", &pc_multi_stop_search);
   register_symbol("pc-multi-connect-found-host", &pc_multi_connect_found_host);
   register_symbol("pc-multi-get-host-access-kind", &pc_multi_get_host_access_kind);
@@ -794,6 +818,7 @@ void init_jak2_bridge() {
   register_symbol("pc-multi-get-lobby-search-status", &pc_multi_get_lobby_search_status);
   register_symbol("pc-multi-get-lobby-count", &pc_multi_get_lobby_count);
   register_symbol("pc-multi-get-lobby-field", &pc_multi_get_lobby_field);
+  register_symbol("pc-multi-get-lobby-summary", &pc_multi_get_lobby_summary);
   register_symbol("pc-multi-join-lobby", &pc_multi_join_lobby);
   register_symbol("pc-multi-get-lobby-connection-type", &pc_multi_get_lobby_connection_type);
   register_symbol("pc-multi-lobby-compatible?", &pc_multi_lobby_compatible);

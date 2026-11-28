@@ -4,8 +4,6 @@
 (define *mp-lobby-player-options* (the-as (array menu-option) #f))
 (define *mp-lobby-name-tag* (new 'global 'string 128 (the-as string #f)))
 
-(define-extern mp-progress-intro-start! (function symbol int))
-
 (defconstant MP_LOBBY_LONG_NAME_LENGTH 10)
 (defconstant MP_LOBBY_LONG_NAME_SCALE 0.5)
 
@@ -186,9 +184,15 @@
     (else (sound-play "menu-error")))
   (none))
 
+(defun draw-lobby-game-info-prompt ((font-ctx font-context) (y float))
+  (set! (-> font-ctx origin y) y)
+  (set-color! font-ctx (font-color progress))
+  (print-game-text (lookup-text! *common-text* (text-id progress-lobby-game-info) #f) font-ctx #f 44 (bucket-id progress))
+  (none))
+
 (defun draw-lobby-host-prompts ((font-ctx font-context) (setup-status int) (copied? symbol))
-  (set-scale! font-ctx 0.35)
-  (set! (-> font-ctx origin y) 260.0)
+  (set-scale! font-ctx 0.3)
+  (set! (-> font-ctx origin y) 252.0)
   (if (or (mp-lobby-local-player-ready?)
           (mp-lobby-countdown-active?)
           (= (pc-multi-get-session-status) (mp-connection-status game-starting)))
@@ -199,7 +203,7 @@
                    #f
                    44
                    (bucket-id progress))
-  (set! (-> font-ctx origin y) 280.0)
+  (set! (-> font-ctx origin y) 268.0)
   (if (or copied? (= setup-status 1) (= setup-status 2) (mp-lobby-countdown-active?))
     (set-color! font-ctx (font-color progress-option-off))
     (set-color! font-ctx (font-color progress)))
@@ -216,6 +220,7 @@
                        #f
                        44
                        (bucket-id progress))))
+  (draw-lobby-game-info-prompt font-ctx 284.0)
   (set! (-> font-ctx origin y) 300.0)
   (if (mp-lobby-countdown-active?)
     (begin
@@ -284,17 +289,8 @@
       (set! (-> *mp-bootstrap-state* phase) (the-as uint 0)))
     (when (and *bigmap* (nonzero? *bigmap*))
       (set! (-> *bigmap* drawing-flag) #t))
-    (cond
-      ((and *pc-settings*
-            (nonzero? (the-as uint *pc-settings*))
-            (-> *pc-settings* mp-is-new-game?)
-            (< (-> *pc-settings* mp-selected-save-slot) 4))
-       (set-next-state p 'saving 0))
-      ((and *pc-settings* (nonzero? (the-as uint *pc-settings*)) (-> *pc-settings* mp-is-new-game?))
-       (if (and *game-info* (nonzero? (the-as uint *game-info*)))
-         (mp-progress-intro-start! (logtest? (-> *game-info* purchase-secrets) (game-secrets hero-mode)))
-         (mp-progress-intro-start! #f)))
-      (else (set-next-state p 'loading 0))))
+    (when (nonnull? *game-mode*)
+      ((-> *game-mode* launch) p)))
   (none))
 
 (defun mp-lobby-leave! ((p progress))
@@ -485,11 +481,39 @@
            (print-game-text *temp-string* font-ctx #f 44 (bucket-id progress)))))))
   (none))
 
+(defun print-lobby-stacked-line ((font-ctx font-context) (text string) (scale float) (color font-color))
+  (set-scale! font-ctx scale)
+  (set-color! font-ctx color)
+  (+! (-> font-ctx origin y) (+ 2.0 (print-game-text text font-ctx #f 44 (bucket-id progress))))
+  (none))
+
+(defun draw-lobby-game-summary ((font-ctx font-context))
+  (set! (-> font-ctx origin y) 124.0)
+  (set-height! font-ctx 40)
+  (when (nonnull? *game-mode*)
+    (format (clear *temp-string*)
+            "~S - ~S"
+            (lookup-text! *common-text* (-> *game-mode* category name) #f)
+            (game-summary-text))
+    (print-lobby-stacked-line font-ctx *temp-string* 0.3 (font-color progress))
+    (+! (-> font-ctx origin y) 8.0)
+    (let ((left (-> font-ctx origin x))
+          (width (-> font-ctx width)))
+      (set-scale! font-ctx 0.24)
+      (set-flags! font-ctx (font-flags kerning large))
+      (set! (-> font-ctx width) (* 0.7 width))
+      (draw-modifier-grid font-ctx *game-mode* (active-modifiers) (* 0.52 width) 11.0)
+      (set-flags! font-ctx (font-flags kerning large middle))
+      (set! (-> font-ctx origin x) left)
+      (set! (-> font-ctx width) width)))
+  (set! (-> font-ctx origin y) 190.0)
+  (set-height! font-ctx 30)
+  (none))
+
 (defun draw-lobby-player-details ((font-ctx font-context) (player-index int) (alpha float))
   (let ((limit (the int (pc-multi-get-session-player-limit)))
         (setup-status (mp-host-setup-ui-state))
         (copied? (lobby-copy-feedback-active?))
-        (player-name (get-player-name player-index))
         (record (mp-player-record-by-slot (the-as uint player-index)))
         (details-x 265)
         (details-width 160))
@@ -499,10 +523,10 @@
         (set! details-width (the int (* (-> *pc-settings* aspect-ratio-reciprocal) details-width)))))
     (set! (-> font-ctx alpha) alpha)
     (set! (-> font-ctx origin x) (the float details-x))
-    (set! (-> font-ctx origin y) 130.0)
     (set-width! font-ctx details-width)
     (set-height! font-ctx 30)
     (set-flags! font-ctx (font-flags kerning large middle))
+    (draw-lobby-game-summary font-ctx)
     (set-color! font-ctx (font-color progress))
     (cond
       ((>= player-index limit)
@@ -513,21 +537,15 @@
                (+ player-index 1))
        (print-game-text *temp-string* font-ctx #f 44 (bucket-id progress)))
       ((and record (nonzero? record))
-       (set-scale! font-ctx (mp-lobby-player-name-scale (the-as string player-name) 0.7))
-       (set-color! font-ctx (mp-player-font-color-by-slot player-index))
-       (format (clear *temp-string*) "~S" player-name)
-       (pc-encode-utf8-string *temp-string* *pc-encoded-temp-string*)
-       (print-game-text *pc-encoded-temp-string* font-ctx #f 44 (bucket-id progress))
-       (+! (-> font-ctx origin y) 40.0)
-       (set-scale! font-ctx 0.4)
+       (set-scale! font-ctx 0.3)
        (set-color! font-ctx (font-color progress))
        (print-game-text (lookup-text! *common-text* (text-id progress-lobby-playing-as) #f)
                         font-ctx
                         #f
                         44
                         (bucket-id progress))
-       (+! (-> font-ctx origin y) 18.0)
-       (set-scale! font-ctx 0.5)
+       (+! (-> font-ctx origin y) 12.0)
+       (set-scale! font-ctx 0.38)
        (set-color! font-ctx (font-color progress))
        (if (and (not (mp-lobby-local-player-ready?)) (= player-index (the int (pc-multi-get-local-player-slot))))
          (format (clear *temp-string*)
@@ -536,8 +554,8 @@
          (format (clear *temp-string*) "~S" (mp-lobby-character-name (-> record identity character))))
        (print-game-text *temp-string* font-ctx #f 44 (bucket-id progress))
        (when (and (lobby-player-kickable? player-index) (not (lobby-player-actions-open?)))
-         (+! (-> font-ctx origin y) 24.0)
-         (set-scale! font-ctx 0.35)
+         (+! (-> font-ctx origin y) 16.0)
+         (set-scale! font-ctx 0.28)
          (print-game-text (lookup-text! *common-text* (text-id progress-lobby-player-actions) #f)
                           font-ctx
                           #f
@@ -552,8 +570,8 @@
     (set-flags! font-ctx (font-flags kerning large))
     (if (= (pc-multi-is-lobby-host) 1)
       (begin
-        (set! (-> font-ctx origin y) 240.0)
-        (set-scale! font-ctx 0.42)
+        (set! (-> font-ctx origin y) 234.0)
+        (set-scale! font-ctx 0.34)
         (format (clear *temp-string*)
                 (lookup-text! *common-text* (text-id progress-lobby-nat-status) #f)
                 (mp-lobby-host-status-text font-ctx))
@@ -563,8 +581,8 @@
           (*lobby-share-prompts?* (draw-lobby-share-prompts font-ctx))
           (else (draw-lobby-host-prompts font-ctx setup-status copied?))))
       (begin
-        (set! (-> font-ctx origin y) 280.0)
-        (set-scale! font-ctx 0.35)
+        (set! (-> font-ctx origin y) 268.0)
+        (set-scale! font-ctx 0.3)
         (if (or (mp-lobby-local-player-ready?)
                 (mp-lobby-countdown-active?)
                 (= (pc-multi-get-session-status) (mp-connection-status game-starting)))
@@ -575,8 +593,9 @@
                          #f
                          44
                          (bucket-id progress))
+        (draw-lobby-game-info-prompt font-ctx 284.0)
         (set! (-> font-ctx origin y) 300.0)
-        (set-scale! font-ctx 0.35)
+        (set-scale! font-ctx 0.3)
         (if (or (mp-lobby-countdown-active?) (= (pc-multi-get-session-status) (mp-connection-status game-starting)))
           (set-color! font-ctx (font-color progress-option-off))
           (set-color! font-ctx (font-color progress)))
@@ -637,6 +656,11 @@
          (when (and host? (not countdown?) (!= setup-status 1) (!= setup-status 2))
            (mp-lobby-copy-host-access!)))
         ((cpad-pressed? 0 start) (cpad-clear! 0 start) (respond-lobby-start! host? countdown?))
+        ((cpad-pressed? 0 select)
+         (cpad-clear! 0 select)
+         (sound-play "generic-beep")
+         (push-state p)
+         (set-next-state p 'host-game-info 0))
         ((cpad-pressed? 0 confirm) (cpad-clear! 0 confirm) (open-lobby-player-actions! (-> p option-index))))))
   0)
 

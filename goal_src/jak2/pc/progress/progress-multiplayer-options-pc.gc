@@ -21,7 +21,7 @@
         (return (the-as none 0)))
       (set! (-> context alpha) (fmax 0.0 (* 2.0 (- 0.5 (-> progress menu-transition)))))
       (set-flags! context (font-flags kerning middle large))
-      (set-scale! context 0.30)
+      (set-scale! context (if (> (-> option text-scale) 0.0) (-> option text-scale) 0.30))
       (set-color! context (font-color progress-option-off))
       (print-game-text (lookup-text! *common-text* label #f) context #f 44 (bucket-id progress))))
   (none))
@@ -99,27 +99,6 @@
       ((1) (return (the int (-> *multiplayer-preferences* player-collision))))
       ((2) (return (the int (-> *multiplayer-preferences* respawn-delay-seconds))))))
   0)
-
-(defun reset-multiplayer-option-defaults! ((scope int))
-  (when (nonnull? *multiplayer-preferences*)
-    (case scope
-      ((1)
-       (set! (-> *multiplayer-preferences* nametag-visibility) (the-as uint8 (player-nametag-visibility hold)))
-       (set! (-> *multiplayer-preferences* player-map-marker) 1))
-      ((2)
-       (unless (can-edit-host-options?) (return (the-as none 0)))
-       (set! (-> *multiplayer-preferences* friendly-fire) 0)
-       (set! (-> *multiplayer-preferences* player-collision) 0)
-       (set! (-> *multiplayer-preferences* respawn-delay-seconds) 20))
-      ((3)
-       (when (mp-session-active?) (return (the-as none 0)))
-       (set-steam-integration! #f)
-       (set! (-> *multiplayer-preferences* network-port) 26210)
-       (set! (-> *multiplayer-preferences* automatic-port-mapping) 1)))
-    (save-multiplayer-preferences!)
-    (mp-sync-preferences-to-session-host-config!)
-    (refresh-generic-text-fields! *multiplayer-options-pc*))
-  (none))
 
 (define *host-visibility-labels*
   (new 'static 'boxed-array :type text-id
@@ -201,18 +180,13 @@
       (set! (-> page selected-option-index) -1)))
   (none))
 
-(defun select-host-setup-category! ()
-  (let ((page (multiplayer-options-page)))
-    (when (nonnull? page (-> page categories))
-      (dotimes (index (-> page categories length))
-        (let ((category (-> page categories index)))
-          (when (and (nonnull? category) (= (-> category name) (text-id progress-lobby-title)))
-            (select-generic-category! page index))))
-      (set! (-> page details-focused?) #f)))
-  (none))
-
-(defun host-visibility-editable? ()
-  (and (mp-session-active?) (= (pc-multi-get-host-access-kind) 3)))
+(defun multiplayer-options-category-index ((page menu-generic-category-page) (name text-id))
+  (when (nonnull? page (-> page categories))
+    (dotimes (index (-> page categories length))
+      (let ((category (-> page categories index)))
+        (when (and (nonnull? category) (= (-> category name) name))
+          (return index)))))
+  -1)
 
 (defun mp-load-multiplayer-options! ()
   (mp-sync-preferences-to-session-host-config!)
@@ -227,7 +201,6 @@
 
 (define *multiplayer-options-pc*
   (progress-new-generic-category-page (text-id progress-multiplayer-options)
-    :start-hint (text-id progress-multiplayer-start-hosting)
     (progress-new-generic-category (text-id progress-multiplayer-category-player)
       :heading (text-id progress-multiplayer-group-you)
       (new 'static 'menu-generic-text-field-option
@@ -284,42 +257,10 @@
           (when (nonnull? *multiplayer-preferences*)
             (set! (-> *multiplayer-preferences* player-map-marker) (the-as uint8 (if value 1 0)))
             (save-multiplayer-preferences!))
-          (none)))
-      (new 'static 'menu-generic-button-option
-        :name (text-id progress-multiplayer-reset-defaults)
-        :on-confirm (lambda ((the-progress progress)) (reset-multiplayer-option-defaults! 1))))
-    (progress-new-generic-category (text-id progress-host-game-rules)
-      :heading (text-id progress-lobby-browser-host)
-      (new 'static 'menu-generic-boolean-option
-        :should-disable? (lambda () (not (can-edit-host-options?)))
-        :name (text-id progress-multiplayer-friendly-fire)
-        :truthy-text (text-id progress-on)
-        :falsey-text (text-id progress-off)
-        :get-value-fn (lambda () (= (get-host-rule-value 0) 1))
-        :on-confirm (lambda ((value symbol)) (set-host-rule-flag! 0 value)))
-      (new 'static 'menu-generic-boolean-option
-        :should-disable? (lambda () (not (can-edit-host-options?)))
-        :name (text-id progress-multiplayer-player-collision)
-        :truthy-text (text-id progress-on)
-        :falsey-text (text-id progress-off)
-        :get-value-fn (lambda () (= (get-host-rule-value 1) 1))
-        :on-confirm (lambda ((value symbol)) (set-host-rule-flag! 1 value)))
-      (new 'static 'menu-generic-text-field-option
-        :should-disable? (lambda () (not (can-edit-host-options?)))
-        :name (text-id progress-multiplayer-respawn-delay)
-        :zero-value-label (text-id progress-field-disabled-label)
-        :field 3
-        :get-value-fn (lambda ((field int)) (get-multiplayer-preference-text field))
-        :set-value-fn (lambda ((field int) (value string)) (set-multiplayer-preference-text! field value))
-        :max-bytes 5
-        :allowed-characters "0123456789"
-        :session (new 'static 'pc-text-input-session))
-      (new 'static 'menu-generic-button-option
-        :name (text-id progress-multiplayer-reset-defaults)
-        :should-disable? (lambda () (not (can-edit-host-options?)))
-        :on-confirm (lambda ((the-progress progress)) (reset-multiplayer-option-defaults! 2))))
+          (none))))
     (progress-new-generic-category (text-id progress-lobby-title)
-      :visible-fn (lambda () (or (not (mp-session-active?)) (host-visibility-editable?)))
+      :heading (text-id progress-lobby-browser-host)
+      :visible-fn (lambda () (not (mp-session-client?)))
       (new 'static 'menu-generic-carousel-option
         :name (text-id progress-multiplayer-lobby-privacy)
         :should-disable? (lambda () (not (steam-available?)))
@@ -349,6 +290,32 @@
         :allowed-characters "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
         :uppercase? #t
         :masked? #t
+        :session (new 'static 'pc-text-input-session)))
+    (progress-new-generic-category (text-id progress-host-game-rules)
+      :visible-fn (lambda () (mp-session-active?))
+      (new 'static 'menu-generic-boolean-option
+        :should-disable? (lambda () (not (can-edit-host-options?)))
+        :name (text-id progress-multiplayer-friendly-fire)
+        :truthy-text (text-id progress-on)
+        :falsey-text (text-id progress-off)
+        :get-value-fn (lambda () (= (get-host-rule-value 0) 1))
+        :on-confirm (lambda ((value symbol)) (set-host-rule-flag! 0 value)))
+      (new 'static 'menu-generic-boolean-option
+        :should-disable? (lambda () (not (can-edit-host-options?)))
+        :name (text-id progress-multiplayer-player-collision)
+        :truthy-text (text-id progress-on)
+        :falsey-text (text-id progress-off)
+        :get-value-fn (lambda () (= (get-host-rule-value 1) 1))
+        :on-confirm (lambda ((value symbol)) (set-host-rule-flag! 1 value)))
+      (new 'static 'menu-generic-text-field-option
+        :should-disable? (lambda () (or (not (can-edit-host-options?)) (modifiers-disable-respawn?)))
+        :name (text-id progress-multiplayer-respawn-delay)
+        :zero-value-label (text-id progress-field-disabled-label)
+        :field 3
+        :get-value-fn (lambda ((field int)) (if (modifiers-disable-respawn?) "0" (get-multiplayer-preference-text field)))
+        :set-value-fn (lambda ((field int) (value string)) (set-multiplayer-preference-text! field value))
+        :max-bytes 5
+        :allowed-characters "0123456789"
         :session (new 'static 'pc-text-input-session)))
     (progress-new-generic-category (text-id progress-multiplayer-category-network)
       :visible-fn (lambda () (not (mp-session-active?)))
@@ -386,23 +353,5 @@
           (when (nonnull? *multiplayer-preferences*)
             (set! (-> *multiplayer-preferences* automatic-port-mapping) (the-as uint8 (if value 1 0)))
             (save-multiplayer-preferences!))
-          (none)))
-      (new 'static 'menu-generic-button-option
-        :name (text-id progress-multiplayer-reset-defaults)
-        :on-confirm (lambda ((the-progress progress)) (reset-multiplayer-option-defaults! 3))))))
+          (none))))))
 
-(defun start-hosting! ((p progress))
-  (when (nonnull? p *pc-settings* *multiplayer-preferences*)
-    (set! (-> *pc-settings* is-host-online?)
-          (!= (-> *multiplayer-preferences* host-visibility) (host-visibility lan-only)))
-    (set-next-state p 'host-to-lobby 0))
-  (none))
-
-(defun open-host-settings! ((p progress))
-  (mp-load-multiplayer-options!)
-  (let ((page (multiplayer-options-page)))
-    (when (nonnull? page)
-      (set! (-> page on-start) start-hosting!)))
-  (when (nonnull? p)
-    (set! (-> p current-options) *multiplayer-options-pc*))
-  (none))

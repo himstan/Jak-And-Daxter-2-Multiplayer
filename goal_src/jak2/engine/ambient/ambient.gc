@@ -10,6 +10,8 @@
 ;; DECOMP BEGINS
 
 (defun can-display-query? ((arg0 process) (arg1 string) (arg2 float))
+  (when (and *target* (not (player-target-alive? *target*)))
+    (return #f))
   (let ((a1-3 (gui-control-method-12
                 *gui-control*
                 arg0

@@ -3,10 +3,11 @@
 #include "common/math/Vector.h"
 
 #include "game/graphics/opengl_renderer/BucketRenderer.h"
+#include "game/multiplayer/jak2/wire/multiplayer_protocol.h"
 
 class Shadow2 : public BucketRenderer {
  public:
-  static constexpr int kMaxVerts = 8192 * 3 * 2;
+  static constexpr int kMaxVerts = 8192 * 3 * 2 * kMPMaxPlayers;
   static constexpr int kMaxInds = kMaxVerts;
   Shadow2(const std::string& name, int my_id);
   ~Shadow2();
@@ -88,6 +89,7 @@ class Shadow2 : public BucketRenderer {
   const u8* add_cap_tris(const u8* byte_data, const u8* vertex_data, bool flip);
   const u8* add_wall_quads(const u8* byte_data, const u8* vertex_data_0, const u8* vertex_data_1);
   const u8* add_flippable_tris(const u8* byte_data, const u8* vertex_data, bool flip);
+  bool batch_fits() const;
   ShadowVertex* alloc_verts(int n);
   u32* alloc_inds(int n, bool front);
   void draw_buffers(SharedRenderState* render_state,

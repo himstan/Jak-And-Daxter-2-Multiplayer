@@ -1671,14 +1671,6 @@
             (case (if (= (-> self next) 'none) (-> self current) (-> self next))
               (('saving)
                (cond
-                 ((and (nonnull? self *game-info* *progress-state*)
-                       (= (-> self state-stack 0) 'title)
-                       (logtest? (-> *game-info* secrets) (game-secrets hero-mode)))
-                  (logclear! (-> *game-info* secrets) (game-secrets hero-mode))
-                  (logclear! (-> *game-info* purchase-secrets) (game-secrets hero-mode))
-                  (set! (-> self state-pos) 0)
-                  (set-next-state self 'title 0)
-                  )
                  ((= (-> self state-stack 0) 'title)
                   (let ((gp-1 (-> *setting-control* user-default auto-save)))
                     (sound-volume-off)
@@ -1955,7 +1947,7 @@
         ((cpad-pressed? 0 confirm)
          (cond
            ((and (-> v1-1 0) (= (-> this name) (text-id progress-root-restart-mission))
-                 (not (mp-local-player-dead-or-spectating?)))
+                 (not (restart-mission-blocked?)))
             (logclear! (-> *cpad-list* cpads 0 button0-abs 0) (pad-buttons confirm))
             (logclear! (-> *cpad-list* cpads 0 button0-rel 0) (pad-buttons confirm))
             (restart-mission)
@@ -2349,11 +2341,6 @@
           (sound-play "generic-beep")
           (push-state arg0)
           (set-next-state arg0 'select-scene 0)
-          )
-         ((and (= (-> this name) (text-id progress-main-secrets-hero-mode)) (logtest? s4-0 (game-secrets hero-mode)))
-          (sound-play "generic-beep")
-          (push-state arg0)
-          (set-next-state arg0 'select-save-title-hero 0)
           )
          ((and (= (-> this name) (text-id progress-main-secrets-levelselect))
                (logtest? s4-0 (game-secrets level-select))
@@ -2927,6 +2914,23 @@
     )
   0
   )
+
+(defun quit-session-to-title! ((owner process))
+  (log 'debug "[Progress] Leaving game to title screen, disconnecting...")
+  (pc-multi-disconnect)
+  (run-async-task
+   :owner owner
+   :tag 'mp-disconnect-wait
+   :timeout 600
+   :poll (lambda ((task async-task) (owner process))
+           (if (= (pc-multi-get-session-status) (mp-connection-status idle)) 'success 'continue))
+   :on-success (lambda ((task async-task) (owner process))
+                 (when (nonnull? owner)
+                   (log 'debug "[Progress] Disconnected successfully!")
+                   (quit-to-title!)))
+   :on-fail (lambda ((task async-task) (owner process) (reason symbol))
+              (log 'warn "[Progress] Disconnect failed (reason ~A).~%" reason)))
+  (none))
 
 (defmethod respond-progress ((this menu-quit-option) (arg0 progress) (arg1 symbol))
   "Handle progress menu navigation logic."
@@ -3874,7 +3878,7 @@
         ((cpad-pressed? 0 confirm)
          (cond
            ((and (-> v1-1 0) (= (-> arg0 name) (text-id progress-root-restart-mission))
-                 (not (mp-local-player-dead-or-spectating?)))
+                 (not (restart-mission-blocked?)))
             (logclear! (-> *cpad-list* cpads 0 button0-abs 0) (pad-buttons confirm))
             (logclear! (-> *cpad-list* cpads 0 button0-rel 0) (pad-buttons confirm))
             (if (mp-session-client?)
@@ -3921,30 +3925,7 @@
            ((and (-> v1-1 0) (= (-> arg0 name) (text-id progress-quit)))
             (logclear! (-> *cpad-list* cpads 0 button0-abs 0) (pad-buttons confirm))
             (logclear! (-> *cpad-list* cpads 0 button0-rel 0) (pad-buttons confirm))
-            (log 'debug "[Progress] Leaving game to title screen, disconnecting...")
-            (pc-multi-disconnect)
-            (run-async-task
-             :owner arg1
-             :tag 'mp-disconnect-wait
-             :timeout 600
-             :poll (lambda ((task async-task) (owner process))
-                     (let ((status (pc-multi-get-session-status)))
-                       (cond
-                         ((= status (mp-connection-status idle)) 'success)
-                         (else 'continue)
-                         )
-                       )
-                     )
-             :on-success (lambda ((task async-task) (owner process))
-                           (when (nonnull? owner)
-                             (log 'debug "[Progress] Disconnected successfully!")
-                             (quit-to-title!)
-                             )
-                           )
-             :on-fail (lambda ((task async-task) (owner process) (reason symbol))
-                        (log 'warn "[Progress] Disconnect failed (reason ~A).~%" reason)
-                        )
-             )
+            (quit-session-to-title! arg1)
             )
            )
          )
@@ -3961,7 +3942,7 @@
   (when (not (nonnull? arg0 *progress-state*))
     (return 0))
   (when (and (zero? (-> *progress-state* qr-options-item-selected))
-             (mp-local-player-dead-or-spectating?))
+             (restart-mission-blocked?))
     (set! (-> *progress-state* qr-options-item-selected) 1)
     (set! (-> *progress-state* qr-options-item-picked) #f)
     (set! (-> *progress-state* yes-no-choice) #f)
@@ -3974,7 +3955,7 @@
      (set! (-> arg0 selected-option) #f)
      (set! (-> arg0 option-index) (-> *progress-state* qr-options-item-selected))
      (cond
-       ((and (not (mp-local-player-dead-or-spectating?))
+       ((and (not (restart-mission-blocked?))
              (or (cpad-pressed? 0 down l-analog-down)
                  (and (cpad-hold? 0 down l-analog-down)
                       (>= (- (current-time) (the-as int (-> *progress-state* qr-options-last-move))) (seconds 0.5))
@@ -3997,7 +3978,7 @@
             )
           )
         )
-       ((and (not (mp-local-player-dead-or-spectating?))
+       ((and (not (restart-mission-blocked?))
              (or (cpad-pressed? 0 up l-analog-up)
                  (and (cpad-hold? 0 up l-analog-up)
                       (>= (- (current-time) (the-as int (-> *progress-state* qr-options-last-move))) (seconds 0.5))
@@ -4020,7 +4001,7 @@
         )
        ((and (cpad-pressed? 0 confirm)
              (or (!= (-> *progress-state* qr-options-item-selected) 0)
-                 (not (mp-local-player-dead-or-spectating?))))
+                 (not (restart-mission-blocked?))))
         (logclear! (-> *cpad-list* cpads 0 button0-abs 0) (pad-buttons confirm))
         (logclear! (-> *cpad-list* cpads 0 button0-rel 0) (pad-buttons confirm))
         (set! (-> *progress-state* qr-options-last-move) (current-time))

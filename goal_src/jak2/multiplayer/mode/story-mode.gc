@@ -1,0 +1,130 @@
+;;-*-Lisp-*-
+(in-package goal)
+
+(define-extern *progress-save-info* mc-slot-info)
+
+(define *lobby-area-text* (new 'global 'string 32 (the-as string #f)))
+(define *lobby-details-text* (new 'global 'string 48 (the-as string #f)))
+(define *story-save-text* (new 'global 'string 48 (the-as string #f)))
+(define *host-save-chosen?* #f)
+
+(defun reset-host-save-choice! ()
+  (set! *host-save-chosen?* #f)
+  (set! *game-modifiers-locked?* #t)
+  (set! *game-modifiers* (the-as uint 0))
+  (none))
+
+(defun select-host-save! ((save-slot int) (new-game? symbol))
+  (set! *host-save-chosen?* #t)
+  (set! *game-modifiers-locked?* (not new-game?))
+  (unless new-game?
+    (set! *game-modifiers* (pc-multi-saved-modifiers (the uint save-slot))))
+  (none))
+
+(defun story-new-game? ()
+  (and (nonnull? *pc-settings*) (-> *pc-settings* mp-is-new-game?)))
+
+(defconstant STORY_SAVE_NEW_GAME 1)
+
+(defun story-save-index ()
+  (if (and *host-save-chosen?* (story-new-game?)) STORY_SAVE_NEW_GAME 0))
+
+(defun story-progress-summary ()
+  (clear *lobby-details-text*)
+  (when (nonnull? *game-info*)
+    (format *lobby-details-text* "~D%" (min 100 (the int (calculate-percentage *game-info*)))))
+  (let ((level (and (nonnull? *load-state*) (-> *load-state* vis-nick))))
+    (when (and level (pc-get-level-display-name (symbol->string level) (clear *lobby-area-text*)))
+      (format *lobby-details-text* " - ~S" *lobby-area-text*)))
+  *lobby-details-text*)
+
+(defun story-lobby-summary ()
+  (if (story-new-game?)
+    (lookup-text! *common-text* (text-id progress-title-new-game) #f)
+    (begin
+      (format (clear *story-save-text*)
+              "~D%"
+              (the int (-> *progress-save-info* file (-> *pc-settings* mp-selected-save-slot) completion-percentage)))
+      *story-save-text*)))
+
+(defun open-story-save-select! ((p progress) (new-game? symbol))
+  (push-state p)
+  (set-next-state p (if new-game? 'mp-select-save-title 'mp-select-load) 0)
+  (none))
+
+(defun kill-local-target! ()
+  (when (and (nonnull? *target* (-> *target* control)) (not (focus-test? *target* dead)))
+    (send-event *target* 'attack-invinc #f (static-attack-info ((id (new-attack-id)) (mode 'big-explosion)))))
+  (none))
+
+(defun hero-mode-unlocked? ()
+  (logtest? (memcard-unlocked-secrets? #t) (game-secrets hero-mode)))
+
+(defun hero-game? ()
+  (and (nonnull? *game-info*) (logtest? (-> *game-info* secrets) (game-secrets hero-mode))))
+
+(defconstant STORY_HERO_MODIFIER_BIT 2)
+
+(defun apply-hero-choice! ()
+  (if (logtest? *game-modifiers* (ash 1 STORY_HERO_MODIFIER_BIT))
+    (begin
+      (logior! (-> *game-info* secrets) (game-secrets hero-mode))
+      (logior! (-> *game-info* purchase-secrets) (game-secrets hero-mode)))
+    (begin
+      (logclear! (-> *game-info* secrets) (game-secrets hero-mode))
+      (logclear! (-> *game-info* purchase-secrets) (game-secrets hero-mode))))
+  (none))
+
+(define *story-mode*
+  (new 'static
+       'game-mode
+       :id 0
+       :category
+       (new 'static 'menu-generic-category :name (text-id progress-mode-story))
+       :options
+       (new 'static
+            'boxed-array
+            :type menu-option
+            (new 'static
+                 'menu-generic-choice-option
+                 :name (text-id progress-game-save)
+                 :should-disable? (lambda () (mp-session-active?))
+                 :items (new 'static 'boxed-array :type text-id (text-id progress-load-game) (text-id progress-title-new-game))
+                 :get-item-index-fn (lambda () (story-save-index))
+                 :on-confirm (lambda ((index int) (p progress)) (open-story-save-select! p (= index STORY_SAVE_NEW_GAME)))))
+       :prepare-host
+       (lambda ((p progress))
+         (or *host-save-chosen?* (begin (open-story-save-select! p (= (story-save-index) STORY_SAVE_NEW_GAME)) #f)))
+       :host-hint
+       (lambda () (if *host-save-chosen?* (text-id progress-multiplayer-start-hosting) (text-id progress-choose-save-file)))
+       :launch
+       (lambda ((p progress))
+         (when (story-new-game?)
+           (apply-hero-choice!))
+         (cond
+           ((and (story-new-game?) (< (-> *pc-settings* mp-selected-save-slot) 4)) (set-next-state p 'saving 0))
+           ((story-new-game?) (mp-progress-intro-start! (story-hero-mode?)))
+           (else (set-next-state p 'loading 0)))
+         (none))
+       :summary
+       (lambda () (if (mp-session-in-game?) (story-progress-summary) (story-lobby-summary)))
+       :modifiers
+       (new 'static
+            'boxed-array
+            :type game-modifier
+            (defmodifier 0
+                         (text-id progress-modifier-hardkor)
+                         :label-color (font-color red)
+                         :no-respawn? #t
+                         :on-party-wipe (lambda () (start-run-restart!)))
+            (defmodifier 1
+                         (text-id progress-modifier-die-together)
+                         :on-death (lambda () (start-party-wipe!))
+                         :on-party-wipe (lambda () (set! *mp-death-party-wipe-pending?* #t) (kill-local-target!)))
+            (defmodifier STORY_HERO_MODIFIER_BIT
+                         (text-id progress-main-secrets-hero-mode)
+                         :visible? (lambda () (hero-mode-unlocked?))
+                         :from-save (lambda () (hero-game?))))))
+
+(define *game-mode* *story-mode*)
+(register-game-mode! *story-mode*)

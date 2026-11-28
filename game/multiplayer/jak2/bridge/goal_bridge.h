@@ -1,10 +1,13 @@
 #pragma once
 
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <string_view>
 
 #include "game/multiplayer/jak2/bridge/goal_player_types.h"
+#include "game/multiplayer/jak2/core/multiplayer_types.h"
+#include "game/multiplayer/jak2/wire/lobby_summary.h"
 
 struct MultiplayerPreferences;
 
@@ -20,5 +23,7 @@ bool write_string(uint32_t address, std::string_view value);
 bool read_preferences(uint32_t address, MultiplayerPreferences& preferences);
 bool write_preferences(uint32_t address, const MultiplayerPreferences& preferences);
 bool read_skin(uint32_t address, MPPlayerSkin& skin);
+std::optional<wire::LobbySummary> read_lobby_summary(uint32_t address);
+bool write_lobby_summary(uint32_t address, const wire::LobbySummary& summary);
 
 }  // namespace multiplayer::jak2::bridge

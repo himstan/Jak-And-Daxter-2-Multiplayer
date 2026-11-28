@@ -16,7 +16,8 @@
   (if (and (nonnull? player)
            (not (focus-test? player dead inactive))
            (let ((record (mp-player-process-record player)))
-             (or (not (nonnull? record)) (not (mp-player-record-dead-or-dying? record)))))
+             (or (not (nonnull? record))
+                 (not (or (mp-player-record-dead-or-dying? record) (nonzero? (-> record identity spectator-only?)))))))
     #t
     #f))
 
@@ -260,7 +261,7 @@
     (the-as symbol (and (nonnull? block (-> hanger edge-grab-state) (-> hanger edge-grab-state info))
                         (focus-test? carrier mech)
                         (focus-test? hanger edge-grab)
-                        (= (handle->process (-> hanger edge-grab-state info actor-handle)) block)))))
+                        (= (handle->process-safe (-> hanger edge-grab-state info actor-handle)) block)))))
 
 (defun player-pair-nonblocking? ((player target) (other target) (release? symbol))
   (unless (and (player-collision-enabled?) (nonnull? player other) (!= player other))

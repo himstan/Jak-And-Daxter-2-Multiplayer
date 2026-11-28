@@ -1,6 +1,7 @@
 #include "common/log/log.h"
 
 #include "game/external/steam/steam_client.h"
+#include "game/multiplayer/platform/discovery/discovery_protocol.h"
 #include "game/multiplayer/platform/discovery/invite.h"
 #include "game/multiplayer/platform/runtime/multiplayer_runtime_worker.h"
 #include "game/multiplayer/platform/session/connection_input.h"
@@ -199,7 +200,9 @@ CommandError RuntimeWorker::set_lobby_privacy(const LobbyPrivacy privacy) {
   return CommandError::NONE;
 }
 
-CommandError RuntimeWorker::set_lobby_details(std::string details) {
+CommandError RuntimeWorker::set_lobby_details(LobbyDetails details) {
+  if (!valid_game_details(details.details))
+    details.details.clear();
   lobby_details_ = std::move(details);
   return CommandError::NONE;
 }

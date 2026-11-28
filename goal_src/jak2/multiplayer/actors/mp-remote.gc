@@ -152,7 +152,9 @@
                 (set! (-> record runtime replica-lifecycle) (player-replica-lifecycle active))
                 (play-pending-warp-arrival! record replica)
                 (player-replica-apply-record-correction! replica))))
-          (mp-remote-player-marker-update! record))
+          (if (mp-player-record-dead-or-dying? record)
+            (mp-remote-player-marker-kill! record)
+            (mp-remote-player-marker-update! record)))
         (begin
           (mp-remote-player-marker-kill! record)
           (when (mp-player-record-target record)

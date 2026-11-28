@@ -21,7 +21,16 @@
 (define-extern mp-spectate-active? (function symbol))
 
 (define *mp-death-respawn-event-pending?* #f)
+(define *local-death-announced?* #f)
 (define *mp-death-party-wipe-pending?* #f)
+(define *local-eliminated?* #f)
+(define *party-reset-pending?* #f)
+
+(defun announce-local-death! ()
+  (mp-event-enqueue-aid! MP_EVENT_PLAYER_DIED (the-as uint 0))
+  (set! *local-death-announced?* #t)
+  (none))
+
 (define-extern reset-under-mech-actors! (function none))
 
 ;; DECOMP BEGINS
@@ -1382,7 +1391,11 @@
 
 (defbehavior target-death-reset target ((arg0 symbol) (arg1 symbol))
   (when (and (mp-session-in-game?) (not-player-replica? self))
-    (mp-event-enqueue-aid! MP_EVENT_PLAYER_DIED (the-as uint 0))
+    (announce-local-death!)
+    (unless (= arg0 'restored)
+      (if (modifiers-disable-respawn?)
+        (set! *local-eliminated?* #t))
+      (run-modifier-hooks on-death))
     )
   (let ((v1-1 (-> *task-manager-engine* alive-list next0)))
     *task-manager-engine*
@@ -1428,7 +1441,7 @@
     )
   (set! (-> self control transv quad) (the-as uint128 0))
 
-  (let ((use-local-respawn? (mp-begin-local-death-respawn-policy! self)))
+  (let ((use-local-respawn? (and (not *local-eliminated?*) (mp-begin-local-death-respawn-policy! self))))
     (when (mp-session-in-game?)
     (when (player-replica? self)
       (log 'debug "[Target-Death] Waiting for remote respawn...~%")

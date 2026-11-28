@@ -197,7 +197,8 @@ void set_file(const std::string& filename,
       lg::debug("removing {} log files", existing_log_files.size() - (LOG_ROTATE_MAX - 1));
       for (int i = 0; i < (int)existing_log_files.size() - (LOG_ROTATE_MAX - 1); i++) {
         lg::debug("removing {}", existing_log_files.at(i).string());
-        fs::remove(existing_log_files.at(i));
+        std::error_code in_use;
+        fs::remove(existing_log_files.at(i), in_use);
       }
     }
   } else {

@@ -20,6 +20,7 @@ struct GameListing {
   bool compatible = true;
   std::string invite;
   uint64_t lobby_id = 0;
+  std::vector<uint8_t> summary;
 };
 
 struct BrowserSnapshot {

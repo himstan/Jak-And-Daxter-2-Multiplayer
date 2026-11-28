@@ -2,6 +2,7 @@
 
 #include "game/multiplayer/jak2/core/multiplayer_types.h"
 #include "game/multiplayer/jak2/wire/multiplayer_protocol.h"
+#include "game/multiplayer/jak2/wire/packets/summary_codec.h"
 #include "game/multiplayer/platform/wire/packet_codec.h"
 #include "game/multiplayer/platform/wire/quantization.h"
 
@@ -14,12 +15,15 @@ struct PlayerRulesPacket : platform::wire::Packet<PlayerRulesPacket, PacketType:
       .direction = platform::MessageDirection::HOST_TO_CLIENT,
       .delivery = platform::Delivery::RELIABLE_ORDERED,
       .cadence = platform::CadenceMode::DIRTY,
-      .maximum_payload_bytes = 5};
+      .maximum_payload_bytes = 10 + core::kGameSummaryBytes};
 
   uint16_t respawn_delay_seconds = core::kDefaultRespawnDelaySeconds;
   uint8_t player_collision = 0;
   uint8_t friendly_fire = 0;
   uint8_t debug_permissions = 0;
+  uint32_t modifiers = 0;
+  uint8_t game_mode = 0;
+  std::string summary;
 };
 
 template <typename Stream, typename PacketT>
@@ -28,12 +32,16 @@ bool serialize_fields(Stream& stream, PacketT&& packet) {
   return platform::wire::serialize_u16(stream, packet.respawn_delay_seconds) &&
          platform::wire::serialize_u8(stream, packet.player_collision) &&
          platform::wire::serialize_u8(stream, packet.friendly_fire) &&
-         platform::wire::serialize_u8(stream, packet.debug_permissions);
+         platform::wire::serialize_u8(stream, packet.debug_permissions) &&
+         platform::wire::serialize_u32(stream, packet.modifiers) &&
+         platform::wire::serialize_u8(stream, packet.game_mode) &&
+         serialize_game_summary(stream, packet.summary);
 }
 
 inline bool validate_packet(const PlayerRulesPacket& packet) {
   return packet.player_collision <= 1 && packet.friendly_fire <= 1 &&
-         (packet.debug_permissions & ~core::kDebugPermissionMask) == 0;
+         (packet.debug_permissions & ~core::kDebugPermissionMask) == 0 &&
+         core::valid_game_summary(packet.summary);
 }
 
 inline PlayerRulesPacket to_packet(const core::PlayerRulesState& state) {
@@ -42,6 +50,9 @@ inline PlayerRulesPacket to_packet(const core::PlayerRulesState& state) {
   packet.player_collision = state.player_collision;
   packet.friendly_fire = state.friendly_fire;
   packet.debug_permissions = state.debug_permissions;
+  packet.modifiers = state.modifiers;
+  packet.game_mode = state.game_mode;
+  packet.summary = state.summary;
   return packet;
 }
 
@@ -49,7 +60,10 @@ inline void from_packet(const PlayerRulesPacket& packet, core::PlayerRulesState&
   state = {.respawn_delay_seconds = packet.respawn_delay_seconds,
            .player_collision = packet.player_collision != 0,
            .friendly_fire = packet.friendly_fire != 0,
-           .debug_permissions = packet.debug_permissions};
+           .debug_permissions = packet.debug_permissions,
+           .modifiers = packet.modifiers,
+           .game_mode = packet.game_mode,
+           .summary = packet.summary};
 }
 
 inline void canonicalize_player_rules(core::PlayerRulesState&, const platform::MessageOrigin&) {}

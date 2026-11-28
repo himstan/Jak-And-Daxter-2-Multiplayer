@@ -21,6 +21,7 @@ struct SteamLobbyMetadata {
   std::string room_code;
   std::string host_name;
   std::string details;
+  std::vector<uint8_t> summary;
   uint64_t host_id = 0;
   uint8_t players = 0;
   uint8_t player_limit = 0;
@@ -47,6 +48,7 @@ class SteamLobby {
   void set_privacy(LobbyPrivacy privacy);
   void update_players(uint8_t players);
   void update_details(std::string details);
+  void update_summary(std::vector<uint8_t> summary);
   bool search(std::string game_id);
   bool join(uint64_t lobby_id, std::string game_id);
   bool invite_friends() const;

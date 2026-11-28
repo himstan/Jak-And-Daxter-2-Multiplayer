@@ -14,6 +14,7 @@
 #include "game/multiplayer/jak2/api/preferences.h"
 #include "game/multiplayer/jak2/application/presentation_runtime.h"
 #include "game/multiplayer/jak2/application/replication_mailbox.h"
+#include "game/multiplayer/jak2/bridge/goal_lobby_types.h"
 #include "game/multiplayer/jak2/bridge/goal_preferences_types.h"
 #include "game/multiplayer/jak2/bridge/goal_replication_types.h"
 #include "game/multiplayer/jak2/core/validation.h"
@@ -215,6 +216,9 @@ core::WorldState read_world(const MPWorldSyncStateGOAL& source) {
   std::ranges::copy(std::begin(source.active_task_mask), std::end(source.active_task_mask),
                     result.active_task_mask.begin());
   std::ranges::copy(source.completed_task_mask, result.completed_task_mask.begin());
+  result.modifiers = source.modifiers;
+  result.game_mode = source.game_mode;
+  result.summary = core::printable_game_summary({source.summary, strnlen(source.summary, sizeof(source.summary))});
   return result;
 }
 
@@ -517,6 +521,10 @@ void write_world(const core::WorldState& source, MPWorldSyncStateGOAL& destinati
   std::ranges::copy(source.active_task_mask.begin(), source.active_task_mask.end(),
                     std::begin(destination.active_task_mask));
   std::ranges::copy(source.completed_task_mask, std::begin(destination.completed_task_mask));
+  destination.modifiers = source.modifiers;
+  destination.game_mode = source.game_mode;
+  std::ranges::fill(destination.summary, '\0');
+  std::ranges::copy(source.summary.substr(0, sizeof(destination.summary) - 1), destination.summary);
 }
 
 void write_bootstrap(const core::BootstrapState& source,
@@ -657,6 +665,7 @@ bool publish_remote(MPReplicationStateGOAL& state, application::ReplicationMailb
       state.remote.players[i].departure_reason = static_cast<uint8_t>(frame->player_departures[i]);
     }
     state.remote.world_valid = frame->world.sequence != 0;
+    state.remote.player_rules_valid = frame->player_rules_valid;
     state.remote.world_generation = frame->generation;
     write_world(frame->world, state.remote.world);
     state.remote.bootstrap_valid = frame->bootstrap.sequence != 0;
@@ -838,6 +847,42 @@ bool read_skin(const uint32_t address, MPPlayerSkin& skin) {
   if (!source)
     return false;
   skin = get_player_skin_from_goal(*source);
+  return true;
+}
+
+std::optional<wire::LobbySummary> read_lobby_summary(const uint32_t address) {
+  const auto* source = goal_ptr<LobbySummaryGOAL>(address);
+  if (!source || source->rule_count > core::kGameRuleCapacity || source->player_count > core::kMaxPlayers)
+    return std::nullopt;
+  wire::LobbySummary summary = {
+      .game_mode = source->game_mode,
+      .summary = core::printable_game_summary({source->summary, strnlen(source->summary, sizeof(source->summary))}),
+      .modifiers = source->modifiers,
+      .rule_values = {source->rule_values, source->rule_values + source->rule_count}};
+  for (size_t index = 0; index < source->player_count; ++index) {
+    auto& player = summary.players.emplace_back();
+    std::ranges::copy(source->player_names[index], player.name.begin());
+    player.name.back() = 0;
+    player.character = source->player_characters[index];
+  }
+  return summary;
+}
+
+bool write_lobby_summary(const uint32_t address, const wire::LobbySummary& summary) {
+  auto* destination = goal_ptr<LobbySummaryGOAL>(address);
+  if (!destination)
+    return false;
+  *destination = {.modifiers = summary.modifiers,
+                  .game_mode = summary.game_mode,
+                  .rule_count = static_cast<uint8_t>(summary.rule_values.size()),
+                  .player_count = static_cast<uint8_t>(summary.players.size())};
+  std::ranges::copy(summary.rule_values, destination->rule_values);
+  std::ranges::copy(summary.summary, destination->summary);
+  for (size_t index = 0; index < summary.players.size(); ++index) {
+    std::ranges::copy(summary.players[index].name, destination->player_names[index]);
+    destination->player_names[index][core::kPlayerNameSize - 1] = 0;
+    destination->player_characters[index] = summary.players[index].character;
+  }
   return true;
 }
 

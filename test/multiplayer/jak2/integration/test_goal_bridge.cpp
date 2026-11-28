@@ -23,6 +23,7 @@
 #include "game/multiplayer/jak2/api/preferences.h"
 #include "game/multiplayer/jak2/application/presentation_runtime.h"
 #include "game/multiplayer/jak2/application/replication_mailbox.h"
+#include "game/multiplayer/jak2/bridge/goal_lobby_types.h"
 #include "game/multiplayer/jak2/bridge/goal_bridge.h"
 #include "game/multiplayer/jak2/bridge/goal_preferences_types.h"
 #include "game/multiplayer/jak2/bridge/goal_replication_types.h"
@@ -313,7 +314,8 @@ TEST(Jak2GoalBridge, NativeEventDefinitionsMatchEveryGoalIdAndPayloadSize) {
         parse_defenum(definition, &types, nullptr);
         return;
       }
-      if (form.as_pair()->car.is_symbol("defconstant")) {
+      if (form.as_pair()->car.is_symbol("defconstant") ||
+          form.as_pair()->car.is_symbol("defglobalconstant")) {
         const auto& value = definition.as_pair()->cdr.as_pair()->car;
         if (value.is_int())
           constants.set(definition.as_pair()->car.as_symbol(), value);
@@ -378,6 +380,27 @@ TEST(Jak2GoalBridge, NativeEventDefinitionsMatchEveryGoalIdAndPayloadSize) {
             offsetof(MPWorldSyncStateGOAL, task_mask));
   EXPECT_EQ(types.lookup_field_info("mp-world-sync-state", "completed-task-mask").field.offset(),
             offsetof(MPWorldSyncStateGOAL, completed_task_mask));
+  EXPECT_EQ(types.lookup_field_info("mp-world-sync-state", "modifiers").field.offset(),
+            offsetof(MPWorldSyncStateGOAL, modifiers));
+  EXPECT_EQ(types.lookup_field_info("mp-world-sync-state", "game-mode").field.offset(),
+            offsetof(MPWorldSyncStateGOAL, game_mode));
+  EXPECT_EQ(types.lookup_field_info("mp-world-sync-state", "summary").field.offset(),
+            offsetof(MPWorldSyncStateGOAL, summary));
+  EXPECT_EQ(types.lookup_field_info("mp-world-sync-state", "summary").field.array_size(),
+            static_cast<int>(multiplayer::jak2::core::kGameSummaryBytes));
+  load_types("multiplayer/core/mp-capacity-h.gc", "none");
+  load_types("multiplayer/ui/lobby-browser-h.gc", "lobby-summary");
+  EXPECT_EQ(types.lookup_type("lobby-summary")->get_size_in_memory(), sizeof(LobbySummaryGOAL));
+  EXPECT_EQ(types.lookup_field_info("lobby-summary", "rule-values").field.offset(),
+            offsetof(LobbySummaryGOAL, rule_values));
+  EXPECT_EQ(types.lookup_field_info("lobby-summary", "rule-values").field.array_size(),
+            static_cast<int>(multiplayer::jak2::core::kGameRuleCapacity));
+  EXPECT_EQ(types.lookup_field_info("lobby-summary", "summary").field.offset(),
+            offsetof(LobbySummaryGOAL, summary));
+  EXPECT_EQ(types.lookup_field_info("lobby-summary", "player-names").field.offset(),
+            offsetof(LobbySummaryGOAL, player_names));
+  EXPECT_EQ(types.lookup_field_info("lobby-summary", "player-characters").field.offset(),
+            offsetof(LobbySummaryGOAL, player_characters));
   load_types("multiplayer/data/mp-replication-h.gc", "gungame-target-record");
   EXPECT_EQ(types.get_deref_info(types.make_inline_array_typespec("gungame-target-record")).stride,
             sizeof(GungameTargetRecordGOAL));
@@ -545,12 +568,12 @@ TEST(Jak2GoalBridge, DirectionalAggregateHasCanonicalCompactAbi) {
   EXPECT_EQ(sizeof(MPReplicationPedestrianStateGOAL), 60u);
   EXPECT_EQ(sizeof(MPReplicationTrafficSetGOAL), 13328u);
   EXPECT_EQ(sizeof(MPReplicationBootstrapStateGOAL), 16487u);
-  EXPECT_EQ(sizeof(MPReplicationFrameGOAL), 92736u);
-  EXPECT_EQ(sizeof(MPReplicationStateGOAL), 195776u);
+  EXPECT_EQ(sizeof(MPReplicationFrameGOAL), 92768u);
+  EXPECT_EQ(sizeof(MPReplicationStateGOAL), 195840u);
   EXPECT_EQ(offsetof(MPReplicationStateGOAL, local), 64u);
-  EXPECT_EQ(offsetof(MPReplicationStateGOAL, remote), 92800u);
-  EXPECT_EQ(offsetof(MPReplicationStateGOAL, outbound_events), 185536u);
-  EXPECT_EQ(offsetof(MPReplicationStateGOAL, inbound_events), 190656u);
+  EXPECT_EQ(offsetof(MPReplicationStateGOAL, remote), 92832u);
+  EXPECT_EQ(offsetof(MPReplicationStateGOAL, outbound_events), 185600u);
+  EXPECT_EQ(offsetof(MPReplicationStateGOAL, inbound_events), 190720u);
 }
 
 TEST(Jak2GoalBridge, PlayerActionLayoutMatchesGoal) {
@@ -1721,8 +1744,10 @@ TEST(Jak2GoalBridge, PlayerRulesAndTaskCompletionCrossTheWorldBridge) {
   remote->world.hero_mode = false;
   remote->world.debug_permissions = 0x02;
   remote->world.completed_task_mask.front() = 0;
+  remote->player_rules_valid = true;
   mailbox.publish_remote_frame(std::move(remote));
   ASSERT_TRUE(multiplayer::jak2::bridge::exchange_state(0x12000, mailbox));
+  EXPECT_EQ(state.remote.player_rules_valid, 1);
   EXPECT_EQ(state.remote.world.respawn_delay_seconds, 65535);
   EXPECT_EQ(state.remote.world.player_collision, 1);
   EXPECT_EQ(state.remote.world.friendly_fire, 0);

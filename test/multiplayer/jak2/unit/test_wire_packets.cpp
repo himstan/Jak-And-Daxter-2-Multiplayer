@@ -4,6 +4,7 @@
 #include <vector>
 
 #include "game/multiplayer/jak2/core/replication_state.h"
+#include "game/multiplayer/jak2/wire/lobby_summary.h"
 #include "game/multiplayer/jak2/wire/event_types.h"
 #include "game/multiplayer/jak2/wire/packets/airlock_state_batch_packet.h"
 #include "game/multiplayer/jak2/wire/packets/bootstrap_state_packet.h"
@@ -611,6 +612,9 @@ TEST(Jak2Protocol, PlayerRulesRoundTripOnlyInBootstrap) {
         world.player_collision = collision;
         world.friendly_fire = friendly;
         world.debug_permissions = jak2::core::kDebugPermissionMask;
+        world.modifiers = 0x80000003u;
+        world.game_mode = 3;
+        world.summary = "Slot 2 - 34%";
         auto bytes = platform::wire::encode_packet(jak2::wire::to_packet(world));
         ASSERT_TRUE(bytes);
         EXPECT_EQ(bytes->size(), jak2::wire::kWorldStatePacketWireSize);
@@ -626,13 +630,16 @@ TEST(Jak2Protocol, PlayerRulesRoundTripOnlyInBootstrap) {
         without_rules.player_collision = false;
         without_rules.friendly_fire = false;
         without_rules.debug_permissions = 0;
+        without_rules.modifiers = 0;
+        without_rules.game_mode = 0;
+        without_rules.summary.clear();
         EXPECT_EQ(platform::wire::encode_packet(jak2::wire::to_packet(without_rules)), bytes);
 
         jak2::core::BootstrapState bootstrap = {};
         bootstrap.world = world;
         bytes = platform::wire::encode_packet(jak2::wire::to_packet(bootstrap));
         ASSERT_TRUE(bytes);
-        EXPECT_EQ(bytes->size(), 229u);
+        EXPECT_EQ(bytes->size(), 235u + world.summary.size());
         auto initial = platform::wire::decode_packet<jak2::wire::BootstrapStatePacket>(*bytes);
         ASSERT_TRUE(initial);
         jak2::core::BootstrapState restored;
@@ -641,6 +648,9 @@ TEST(Jak2Protocol, PlayerRulesRoundTripOnlyInBootstrap) {
         EXPECT_EQ(restored.world.player_collision, collision);
         EXPECT_EQ(restored.world.friendly_fire, friendly);
         EXPECT_EQ(restored.world.debug_permissions, jak2::core::kDebugPermissionMask);
+        EXPECT_EQ(restored.world.modifiers, world.modifiers);
+        EXPECT_EQ(restored.world.game_mode, 3);
+        EXPECT_EQ(restored.world.summary, world.summary);
         auto invalid = *initial;
         invalid.friendly_fire = 2;
         EXPECT_FALSE(platform::wire::encode_packet(invalid));
@@ -650,6 +660,50 @@ TEST(Jak2Protocol, PlayerRulesRoundTripOnlyInBootstrap) {
       }
     }
   }
+}
+
+TEST(Jak2Protocol, GameSummaryRejectsOverlongAndUnprintableText) {
+  using namespace multiplayer;
+  jak2::wire::PlayerRulesPacket rules;
+  rules.summary = std::string(jak2::core::kGameSummaryBytes - 1, 'a');
+  EXPECT_TRUE(platform::wire::encode_packet(rules));
+  rules.summary = std::string(jak2::core::kGameSummaryBytes, 'a');
+  EXPECT_FALSE(platform::wire::encode_packet(rules));
+  rules.summary = std::string("bad") + char(1);
+  EXPECT_FALSE(platform::wire::encode_packet(rules));
+  jak2::wire::BootstrapStatePacket bootstrap;
+  bootstrap.summary = std::string(jak2::core::kGameSummaryBytes, 'a');
+  EXPECT_FALSE(platform::wire::encode_packet(bootstrap));
+  EXPECT_EQ(jak2::core::printable_game_summary(std::string("Caf" "\xe9") + char(1)), "Caf??");
+  EXPECT_EQ(jak2::core::printable_game_summary(bootstrap.summary).size(), jak2::core::kGameSummaryBytes - 1);
+}
+
+TEST(Jak2Protocol, LobbySummaryRoundTripsAndRejectsMalformedInput) {
+  using namespace multiplayer;
+  jak2::wire::LobbySummary summary = {.game_mode = 2,
+                                      .summary = "Slot 2 - 34%",
+                                      .modifiers = 0x80000001u,
+                                      .rule_values = {1, 0, 300}};
+  summary.players.push_back({.name = {'H', 'o', 's', 't'}, .character = 1});
+  summary.players.push_back({.name = {'D', 'a', 'x'}, .character = 2});
+  const auto bytes = jak2::wire::encode_lobby_summary(summary);
+  ASSERT_EQ(bytes.size(), 2 + summary.summary.size() + 4 + 1 + 2 * summary.rule_values.size() + 1 +
+                              2 * (jak2::core::kPlayerNameSize + 1));
+  EXPECT_EQ(jak2::wire::decode_lobby_summary(bytes), summary);
+  for (size_t length = 0; length < bytes.size(); ++length)
+    EXPECT_FALSE(jak2::wire::decode_lobby_summary(std::span(bytes).first(length)));
+  auto malformed = bytes;
+  malformed.push_back(0);
+  EXPECT_FALSE(jak2::wire::decode_lobby_summary(malformed));
+  malformed = bytes;
+  malformed[2 + summary.summary.size() + 4] = jak2::core::kGameRuleCapacity + 1;
+  EXPECT_FALSE(jak2::wire::decode_lobby_summary(malformed));
+  auto overlong = summary;
+  overlong.summary = std::string(jak2::core::kGameSummaryBytes, 'a');
+  EXPECT_TRUE(jak2::wire::encode_lobby_summary(overlong).empty());
+  overlong = summary;
+  overlong.rule_values.resize(jak2::core::kGameRuleCapacity + 1);
+  EXPECT_TRUE(jak2::wire::encode_lobby_summary(overlong).empty());
 }
 
 TEST(Jak2Protocol, HeroModeRoundTripsInWorldAndBootstrapAndRejectsInvalidFlags) {
@@ -688,10 +742,13 @@ TEST(Jak2Protocol, PlayerRulesPacketIsCompactAndRejectsMalformedFlags) {
     const jak2::core::PlayerRulesState rules = {.respawn_delay_seconds = delay,
                                                 .player_collision = true,
                                                 .friendly_fire = false,
-                                                .debug_permissions = 0x05};
+                                                .debug_permissions = 0x05,
+                                                .modifiers = 0xffffffffu,
+                                                .game_mode = 1,
+                                                .summary = "New Game - Slot 1"};
     const auto bytes = platform::wire::encode_packet(jak2::wire::to_packet(rules));
     ASSERT_TRUE(bytes);
-    ASSERT_EQ(bytes->size(), 5u);
+    ASSERT_EQ(bytes->size(), 11u + rules.summary.size());
     const auto decoded = platform::wire::decode_packet<jak2::wire::PlayerRulesPacket>(*bytes);
     ASSERT_TRUE(decoded);
     jak2::core::PlayerRulesState restored;

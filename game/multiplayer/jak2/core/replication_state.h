@@ -87,6 +87,7 @@ class WorldReplicationState {
   const WorldState& world() const { return world_; }
   const GungameState& gungame() const { return gungame_; }
   const BootstrapState& bootstrap() const { return bootstrap_; }
+  bool player_rules_received() const { return player_rules_sequence_ != 0; }
 
  private:
   WorldState world_ = {};

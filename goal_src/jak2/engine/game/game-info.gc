@@ -413,7 +413,7 @@
   (case arg0
     (('game)
      (when (not (nonnull? arg1))
-       (pc-multi-player-data-save (the uint (player-data-save-action load)) (the uint #xff)))
+       (pc-multi-game-data-save (the uint (game-data-save-action load)) (the uint #xff) (the uint 0)))
      (+! (-> this task-counter) 1)
      (reset! (-> *display* total-game-clock))
      (set! (-> this features) (game-feature sidekick))

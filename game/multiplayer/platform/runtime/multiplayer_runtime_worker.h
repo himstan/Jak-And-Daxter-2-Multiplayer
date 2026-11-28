@@ -36,7 +36,7 @@ class RuntimeWorker final : public ConnectionExecutionPort,
   CommandError search_lobbies() override;
   CommandError join_lobby(JoinLobbyRequest request) override;
   CommandError invite_friends() override;
-  CommandError set_lobby_details(std::string details) override;
+  CommandError set_lobby_details(LobbyDetails details) override;
   CommandError set_lobby_privacy(LobbyPrivacy privacy) override;
   CommandError reconnect() override;
   CommandError disconnect(int reason) override;
@@ -82,7 +82,7 @@ class RuntimeWorker final : public ConnectionExecutionPort,
   ClientConnectionState client_;
   DiscoveryKind discovery_kind_ = DiscoveryKind::NONE;
   HostSnapshot host_;
-  std::string lobby_details_;
+  LobbyDetails lobby_details_;
   LobbyPrivacy privacy_ = LobbyPrivacy::PUBLIC;
   std::string compatibility_identity_;
   bool internet_host_ = false;

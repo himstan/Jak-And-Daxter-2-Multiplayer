@@ -2,7 +2,7 @@
 
 #include "common/util/json_util.h"
 
-#include "game/multiplayer/jak2/api/player_data_store.h"
+#include "game/multiplayer/jak2/api/game_data_store.h"
 #include "game/multiplayer/jak2/wire/packets/bootstrap_state_packet.h"
 #include "game/multiplayer/jak2/wire/packets/player_data_packet.h"
 #include "gtest/gtest.h"
@@ -25,16 +25,16 @@ class PlayerDataTest : public testing::Test {
 
   void TearDown() override {
     std::error_code ignored;
-    fs::remove(directory / "player-data.json.tmp", ignored);
-    fs::remove(directory / "player-data.json", ignored);
+    fs::remove(directory / "game-data.json.tmp", ignored);
+    fs::remove(directory / "game-data.json", ignored);
     fs::remove(directory, ignored);
   }
 };
 
 TEST_F(PlayerDataTest, CapturesImmutableSnapshotAndSeparatesSaveSlots) {
-  jak2::PlayerDataStore store(directory);
+  jak2::GameDataStore store(directory);
   store.update(first, player_data);
-  ASSERT_TRUE(store.stage_save(0));
+  ASSERT_TRUE(store.stage_save(0, {}));
   auto later = player_data;
   later.health = 0;
   later.ammo = {};
@@ -42,14 +42,14 @@ TEST_F(PlayerDataTest, CapturesImmutableSnapshotAndSeparatesSaveSlots) {
   later.unlocked_cosmetic_secrets = 1u << 17;
   store.update(first, later);
   store.update(second, later);
-  EXPECT_FALSE(fs::exists(directory / "player-data.json"));
+  EXPECT_FALSE(fs::exists(directory / "game-data.json"));
   EXPECT_FALSE(store.commit_save(1));
   ASSERT_TRUE(store.commit_save(0));
   EXPECT_EQ(store.get(first), later);
-  ASSERT_TRUE(store.stage_save(1));
+  ASSERT_TRUE(store.stage_save(1, {}));
   ASSERT_TRUE(store.commit_save(1));
 
-  jak2::PlayerDataStore restarted(directory);
+  jak2::GameDataStore restarted(directory);
   restarted.load(0);
   EXPECT_EQ(restarted.get(first), player_data);
   EXPECT_FALSE(restarted.get(second));
@@ -60,8 +60,40 @@ TEST_F(PlayerDataTest, CapturesImmutableSnapshotAndSeparatesSaveSlots) {
   EXPECT_FALSE(restarted.get(first));
 }
 
+TEST_F(PlayerDataTest, ModifiersPersistPerSlotAndOldFilesLoadWithout) {
+  {
+    jak2::GameDataStore store(directory);
+    store.update(first, player_data);
+    ASSERT_TRUE(store.stage_save(1, 0b01));
+    ASSERT_TRUE(store.commit_save(1));
+    ASSERT_TRUE(store.stage_save(3, 0b10));
+    ASSERT_TRUE(store.commit_save(3));
+  }
+  jak2::GameDataStore restarted(directory);
+  EXPECT_EQ(restarted.saved_modifiers(1), 0b01u);
+  EXPECT_EQ(restarted.saved_modifiers(3), 0b10u);
+  EXPECT_FALSE(restarted.saved_modifiers(0));
+  restarted.load(1);
+  EXPECT_EQ(restarted.get(first), player_data);
+
+  auto root = parse_commented_json(file_util::read_text_file(directory / "game-data.json"), "");
+  root.erase("modifiers");
+  file_util::write_text_file(directory / "game-data.json", root.dump());
+  jak2::GameDataStore older(directory);
+  EXPECT_FALSE(older.saved_modifiers(1));
+  older.load(1);
+  EXPECT_EQ(older.get(first), player_data);
+
+  root["modifiers"] = {{"1", -1}, {"3", "bad"}, {"0", 0x100000000ull}};
+  file_util::write_text_file(directory / "game-data.json", root.dump());
+  jak2::GameDataStore malformed(directory);
+  EXPECT_FALSE(malformed.saved_modifiers(0));
+  EXPECT_FALSE(malformed.saved_modifiers(1));
+  EXPECT_FALSE(malformed.saved_modifiers(3));
+}
+
 TEST_F(PlayerDataTest, InvalidDataDoesNotReplaceLiveData) {
-  jak2::PlayerDataStore store;
+  jak2::GameDataStore store;
   store.update(first, player_data);
   auto invalid = player_data;
   invalid.ammo[1] = -1;
@@ -74,12 +106,12 @@ TEST_F(PlayerDataTest, InvalidDataDoesNotReplaceLiveData) {
 }
 
 TEST_F(PlayerDataTest, LoadDiscardsPendingSaveAndUnsavedChanges) {
-  jak2::PlayerDataStore store(directory);
+  jak2::GameDataStore store(directory);
   store.update(first, player_data);
-  ASSERT_TRUE(store.stage_save(2));
+  ASSERT_TRUE(store.stage_save(2, {}));
   ASSERT_TRUE(store.commit_save(2));
   store.update(second, player_data);
-  ASSERT_TRUE(store.stage_save(0));
+  ASSERT_TRUE(store.stage_save(0, {}));
   store.load(2);
   EXPECT_FALSE(store.commit_save(0));
   EXPECT_EQ(store.get(first), player_data);
@@ -91,8 +123,8 @@ TEST_F(PlayerDataTest, PreservesCustomFieldsAndLoadsOlderPartialRecords) {
   json root = {{"0",
                 {{first.to_string(), {{"health", 2}, {"custom_mode", {{"score", 42}}}}},
                  {second.to_string(), {{"health", "broken"}}}}}};
-  file_util::write_text_file(directory / "player-data.json", root.dump());
-  jak2::PlayerDataStore store(directory);
+  file_util::write_text_file(directory / "game-data.json", root.dump());
+  jak2::GameDataStore store(directory);
   store.load(0);
   ASSERT_TRUE(store.get(first));
   EXPECT_EQ(store.get(first)->dark_eco, 0);
@@ -100,20 +132,20 @@ TEST_F(PlayerDataTest, PreservesCustomFieldsAndLoadsOlderPartialRecords) {
   EXPECT_EQ(store.get(first)->unlocked_cosmetic_secrets, 0);
   EXPECT_FALSE(store.get(second));
   store.update(first, player_data);
-  ASSERT_TRUE(store.stage_save(0));
+  ASSERT_TRUE(store.stage_save(0, {}));
   ASSERT_TRUE(store.commit_save(0));
-  root = json::parse(file_util::read_text_file(directory / "player-data.json"));
+  root = json::parse(file_util::read_text_file(directory / "game-data.json"));
   EXPECT_EQ(root["0"][first.to_string()]["custom_mode"]["score"], 42);
 }
 
 TEST_F(PlayerDataTest, FailedWriteDoesNotAdvanceSavedSnapshot) {
-  jak2::PlayerDataStore store(directory);
+  jak2::GameDataStore store(directory);
   store.update(first, player_data);
-  ASSERT_TRUE(store.stage_save(0));
+  ASSERT_TRUE(store.stage_save(0, {}));
   ASSERT_TRUE(store.commit_save(0));
   store.update(second, player_data);
-  ASSERT_TRUE(store.stage_save(0));
-  fs::create_directory(directory / "player-data.json.tmp");
+  ASSERT_TRUE(store.stage_save(0, {}));
+  fs::create_directory(directory / "game-data.json.tmp");
   EXPECT_FALSE(store.commit_save(0));
   store.load(0);
   EXPECT_FALSE(store.get(second));
@@ -139,7 +171,7 @@ TEST_F(PlayerDataTest, CosmeticFlagsUseOneByteAndRejectGameplayAndWorldSecrets) 
     packet.data = player_data;
     packet.data.cosmetic_secrets = invalid;
     EXPECT_FALSE(platform::wire::encode_packet(packet));
-    jak2::PlayerDataStore store;
+    jak2::GameDataStore store;
     store.update(first, packet.data);
     EXPECT_FALSE(store.get(first));
     packet.data = player_data;

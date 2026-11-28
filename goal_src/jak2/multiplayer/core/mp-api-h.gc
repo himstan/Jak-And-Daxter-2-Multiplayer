@@ -1,12 +1,14 @@
 (in-package goal)
 
-(defenum player-data-save-action
+(defenum game-data-save-action
   :type uint8
   (capture 0)
   (commit 1)
   (load 2))
 
-(define-extern pc-multi-player-data-save (function uint uint int))
+(define-extern pc-multi-game-data-save (function uint uint uint int))
+(define-extern pc-multi-saved-modifiers (function uint uint))
+(define-extern pc-multi-saved-local-dead (function int))
 (define-extern pc-multi-get-command-line-arg (function string string))
 (define-extern pc-multi-get-local-player-slot (function uint))
 (define-extern pc-multi-get-host-player-slot (function uint))
@@ -71,7 +73,6 @@
 (define-extern pc-multi-steam-invite-pending (function int))
 (define-extern pc-multi-join-steam-invite (function int))
 (define-extern pc-multi-invite-friends (function int))
-(define-extern pc-multi-set-lobby-details (function string none))
 (define-extern pc-multi-disconnect (function none))
 (define-extern pc-multi-reconnect (function int))
 

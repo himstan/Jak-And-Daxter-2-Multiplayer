@@ -178,4 +178,15 @@ bool valid_traffic_authority(const TrafficAuthority& authority) {
          normalize_traffic_authority(authority.assignments) == authority.assignments;
 }
 
+bool valid_game_summary(const std::string& summary) {
+  return summary.size() < kGameSummaryBytes &&
+         std::ranges::all_of(summary, [](const char c) { return c >= 0x20 && c <= 0x7e; });
+}
+
+std::string printable_game_summary(std::string summary) {
+  summary.resize((std::min)(summary.size(), kGameSummaryBytes - 1));
+  std::ranges::replace_if(summary, [](const char c) { return c < 0x20 || c > 0x7e; }, '?');
+  return summary;
+}
+
 }  // namespace multiplayer::jak2::core

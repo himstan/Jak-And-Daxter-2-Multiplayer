@@ -1,0 +1,154 @@
+;;-*-Lisp-*-
+(in-package goal)
+
+(defconstant HOST_GAME_MAX_OPTIONS 24)
+
+(define *host-lobby-heading-options*
+  (new 'static
+       'boxed-array
+       :type menu-option
+       (new 'static 'menu-generic-heading-option :name (text-id progress-lobby-title) :row-height 22.0 :should-disable? (lambda () #t))))
+
+(define *host-modifiers-heading-options*
+  (new 'static
+       'boxed-array
+       :type menu-option
+       (new 'static 'menu-generic-heading-option :name (text-id progress-game-modifiers) :row-height 22.0 :should-disable? (lambda () #t))))
+
+(define *host-rules-heading-options*
+  (new 'static
+       'boxed-array
+       :type menu-option
+       (new 'static 'menu-generic-heading-option :name (text-id progress-host-game-rules) :row-height 22.0 :should-disable? (lambda () #t))))
+
+(define *host-modifiers-locked-options*
+  (new 'static
+       'boxed-array
+       :type menu-option
+       (new 'static
+            'menu-steam-notice-option
+            :row-height 12.0
+            :text-scale 0.22
+            :should-disable? (lambda () #t)
+            :get-label-fn (lambda () (if *game-modifiers-locked?* (text-id progress-modifiers-locked) (text-id null))))))
+
+(define *host-game-pc*
+  (progress-new-generic-category-page (text-id progress-host-game) :start-hint (text-id progress-multiplayer-start-hosting)))
+
+(defun host-game-page ()
+  (the-as menu-generic-category-page (-> *host-game-pc* options 0)))
+
+(defun append-host-options! ((options (array menu-option)) (source (array menu-option)))
+  (when (nonnull? source)
+    (dotimes (index (-> source length))
+      (when (< (-> options length) (-> options allocated-length))
+        (set! (-> options (-> options length)) (-> source index))
+        (+! (-> options length) 1))))
+  (none))
+
+(defun multiplayer-category-options ((name text-id))
+  (let* ((page (multiplayer-options-page))
+         (index (multiplayer-options-category-index page name)))
+    (if (>= index 0)
+      (-> page categories index menu-options)
+      (the-as (array menu-option) #f))))
+
+(defun host-lobby-option? ((option menu-option))
+  (case (-> option name)
+    (((text-id progress-multiplayer-room-code)) #f)
+    (((text-id progress-multiplayer-max-players)) #t)
+    (else (and (steam-available?) (not (mp-session-client?))))))
+
+(defun append-host-lobby-options! ((options (array menu-option)))
+  (let ((lobby (multiplayer-category-options (text-id progress-lobby-title))))
+    (when (nonnull? lobby)
+      (dotimes (index (-> lobby length))
+        (when (and (host-lobby-option? (-> lobby index)) (< (-> options length) (-> options allocated-length)))
+          (set! (-> options (-> options length)) (-> lobby index))
+          (+! (-> options length) 1)))))
+  (none))
+
+(defun append-visible-modifiers! ((options (array menu-option)) (modifiers (array game-modifier)))
+  (doarray (modifier modifiers)
+    (when (and (or (not (nonnull? (-> modifier visible?))) (modifier-on? modifier) ((-> modifier visible?)))
+               (< (-> options length) (-> options allocated-length)))
+      (set! (-> options (-> options length)) modifier)
+      (+! (-> options length) 1)))
+  (none))
+
+(defun fill-host-mode-options! ((mode game-mode))
+  (let ((options (-> mode category menu-options)))
+    (set! (-> options length) 0)
+    (append-host-options! options (-> mode options))
+    (append-host-options! options *host-lobby-heading-options*)
+    (append-host-lobby-options! options)
+    (when (nonnull? (-> mode modifiers))
+      (append-host-options! options *host-modifiers-heading-options*)
+      (append-host-options! options *host-modifiers-locked-options*)
+      (append-visible-modifiers! options (-> mode modifiers)))
+    (append-host-options! options *host-rules-heading-options*)
+    (append-host-options! options (multiplayer-category-options (text-id progress-host-game-rules))))
+  (none))
+
+(defun build-host-game-categories! ()
+  (let ((categories (new 'global 'boxed-array menu-generic-category (-> *game-modes* length))))
+    (dotimes (index (-> *game-modes* length))
+      (let ((mode (-> *game-modes* index)))
+        (set! (-> mode category menu-options) (new 'global 'boxed-array menu-option HOST_GAME_MAX_OPTIONS))
+        (set! (-> mode category menu-options length) 0)
+        (set! (-> categories index) (-> mode category))))
+    (when (> (-> categories length) 0)
+      (set! (-> categories 0 heading) (text-id progress-mode-header)))
+    (set! (-> (host-game-page) categories) categories)
+    (set! (-> (host-game-page) compact?) #t))
+  (none))
+
+(build-host-game-categories!)
+
+(defun host-game-selected-mode ()
+  (let ((index (-> (host-game-page) category-index)))
+    (if (and (>= index 0) (< index (-> *game-modes* length)))
+      (-> *game-modes* index)
+      *game-mode*)))
+
+(defun start-hosting! ((p progress))
+  (let ((mode (host-game-selected-mode)))
+    (when (nonnull? p mode *pc-settings* *multiplayer-preferences*)
+      (set! *game-mode* mode)
+      (when (or (not (nonnull? (-> mode prepare-host))) ((-> mode prepare-host) p))
+        (set! (-> *pc-settings* is-host-online?)
+              (!= (-> *multiplayer-preferences* host-visibility) (host-visibility lan-only)))
+        (set-next-state p 'host-to-lobby 0))))
+  (none))
+
+(defun host-game-tick ((p progress))
+  (let ((mode (host-game-selected-mode)))
+    (set! (-> (host-game-page) start-hint)
+          (if (nonnull? mode (-> mode host-hint))
+            ((-> mode host-hint))
+            (text-id progress-multiplayer-start-hosting))))
+  (none))
+
+(set! (-> *host-game-pc* on-tick) host-game-tick)
+
+(defun game-mode-position ((mode game-mode))
+  (dotimes (index (-> *game-modes* length))
+    (when (= (-> *game-modes* index) mode)
+      (return index)))
+  0)
+
+(defun open-host-game! ((p progress) (on-start (function progress none)))
+  (let ((page (host-game-page)))
+    (dotimes (index (-> *game-modes* length))
+      (fill-host-mode-options! (-> *game-modes* index)))
+    (mp-sync-preferences-to-session-host-config!)
+    (refresh-generic-text-fields! *host-game-pc*)
+    (select-generic-category! page (game-mode-position *game-mode*))
+    (set! (-> page browse-disabled?) (not on-start))
+    (set! (-> page details-focused?) (-> page browse-disabled?))
+    (set! (-> page name) (if on-start (text-id progress-host-game) (text-id progress-game-info-title)))
+    (set! (-> page on-start) on-start))
+  (when (nonnull? p)
+    (set! (-> p current-options) *host-game-pc*)
+    (set! (-> p selected-option) #f))
+  (none))

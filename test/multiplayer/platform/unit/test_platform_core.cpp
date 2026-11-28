@@ -236,6 +236,31 @@ TEST(PlatformDiscovery, AdvertisementRoundTripsAndRejectsMalformedInput) {
   EXPECT_TRUE(multiplayer::platform::encode_discovery_advertisement(invalid).empty());
 }
 
+TEST(PlatformDiscovery, SummaryRoundTripsAndRejectsMalformedInput) {
+  using namespace multiplayer::platform;
+  const DiscoverySummary summary = {.game_id = "test", .room_code = "ABC123", .summary = {1, 2, 3}};
+  const auto bytes = encode_discovery_summary(summary);
+  ASSERT_FALSE(bytes.empty());
+  DiscoverySummary decoded;
+  ASSERT_TRUE(decode_discovery_summary(bytes, decoded));
+  EXPECT_EQ(decoded.game_id, "test");
+  EXPECT_EQ(decoded.room_code, "ABC123");
+  EXPECT_EQ(decoded.summary, summary.summary);
+  for (size_t length = 0; length < bytes.size(); ++length)
+    EXPECT_FALSE(decode_discovery_summary(std::span(bytes).first(length), decoded));
+  auto trailing = bytes;
+  trailing.push_back(0);
+  EXPECT_FALSE(decode_discovery_summary(trailing, decoded));
+  DiscoveryAdvertisement advertisement;
+  EXPECT_FALSE(decode_discovery_advertisement(bytes, advertisement));
+  EXPECT_TRUE(encode_discovery_summary({.game_id = "test", .room_code = "ABC123"}).empty());
+  EXPECT_TRUE(encode_discovery_summary(
+                  {.game_id = "test",
+                   .room_code = "ABC123",
+                   .summary = std::vector<uint8_t>(kMaximumGameSummaryBytes + 1, 1)})
+                  .empty());
+}
+
 TEST(PlatformDiscovery, QueryCarriesTheRequestedGame) {
   const auto bytes = multiplayer::platform::encode_discovery_query("jak3");
   std::string game_id;
@@ -288,6 +313,7 @@ TEST(PlatformSteam, LobbyMetadataRoundTripsAndRejectsUnjoinableLobbies) {
                                                             .room_code = "ABC123",
                                                             .host_name = "Host",
                                                             .details = "42% - Haven City",
+                                                            .summary = {0x00, 0xab, 0xff},
                                                             .host_id = 76561197960287930ull,
                                                             .players = 2,
                                                             .player_limit = 4};
@@ -308,6 +334,16 @@ TEST(PlatformSteam, LobbyMetadataRoundTripsAndRejectsUnjoinableLobbies) {
   EXPECT_EQ(decoded->players, 2);
   EXPECT_EQ(decoded->player_limit, 4);
   EXPECT_EQ(decoded->details, "42% - Haven City");
+  EXPECT_EQ(fields.at("summary"), "00abff");
+  EXPECT_EQ(decoded->summary, hosted.summary);
+  for (const auto* bad : {"0", "zz", "0G"}) {
+    fields["summary"] = bad;
+    ASSERT_TRUE(decode());
+    EXPECT_TRUE(decode()->summary.empty());
+  }
+  fields.erase("summary");
+  ASSERT_TRUE(decode());
+  EXPECT_TRUE(decode()->summary.empty());
   EXPECT_FALSE(decode("jak2"));
   const std::vector<std::pair<std::string, std::string>> invalid_fields = {
       {"room", "ABC12"},
@@ -365,14 +401,15 @@ TEST(PlatformBrowser, MergeListsCompatibleThenFriendsFirstAndEachGameOnce) {
        .advertisement = {.current_players = 2,
                          .player_limit = 4,
                          .room_code = "BOTH22",
-                         .host_name = "Roommate"}}};
+                         .host_name = "Roommate"},
+       .summary = {7}}};
   const std::vector<multiplayer::platform::SteamLobbyListing> steam = {
       {.lobby_id = 1, .metadata = {.room_code = "STRA33", .host_name = "Stranger"}},
       {.lobby_id = 2,
        .metadata = {.room_code = "BOTH22", .host_name = "Roommate"},
        .friend_host = true},
       {.lobby_id = 3,
-       .metadata = {.room_code = "FRND44", .host_name = "Friend"},
+       .metadata = {.room_code = "FRND44", .host_name = "Friend", .summary = {8}},
        .friend_host = true},
       {.lobby_id = 4,
        .metadata = {.compatibility_identity = "v0",
@@ -385,8 +422,10 @@ TEST(PlatformBrowser, MergeListsCompatibleThenFriendsFirstAndEachGameOnce) {
   EXPECT_TRUE(games[0].friend_host);
   EXPECT_EQ(games[0].invite, "jadmp://10.0.0.3:26210/BOTH22");
   EXPECT_EQ(games[0].lobby_id, 0u);
+  EXPECT_EQ(games[0].summary, (std::vector<uint8_t>{7}));
   EXPECT_EQ(games[1].host_name, "Friend");
   EXPECT_EQ(games[1].lobby_id, 3u);
+  EXPECT_EQ(games[1].summary, (std::vector<uint8_t>{8}));
   EXPECT_EQ(games[2].host_name, "Stranger");
   EXPECT_TRUE(games[2].compatible);
   EXPECT_EQ(games[3].host_name, "OldFriend");

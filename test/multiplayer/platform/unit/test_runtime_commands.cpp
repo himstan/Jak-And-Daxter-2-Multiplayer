@@ -27,7 +27,7 @@ class ConnectionPort final : public ConnectionExecutionPort {
   CommandError set_lobby_privacy(LobbyPrivacy) override {
     return called(ConnectionAction::SET_LOBBY_PRIVACY);
   }
-  CommandError set_lobby_details(std::string) override {
+  CommandError set_lobby_details(LobbyDetails) override {
     return called(ConnectionAction::SET_LOBBY_DETAILS);
   }
   CommandError reconnect() override { return called(ConnectionAction::RECONNECT); }
