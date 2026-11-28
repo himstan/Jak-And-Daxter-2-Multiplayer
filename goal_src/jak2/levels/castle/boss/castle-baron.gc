@@ -2007,9 +2007,6 @@
   :exit krew-boss-reveal!
   :code (behavior ()
     (when (not (task-node-closed? (game-task-node castle-boss-introduction)))
-      (while (not (process-grab? *target* #f))
-        (suspend)
-        )
       (process-spawn scene-player :init scene-player-init "castle-krew-boss-fight-intro" #t #f)
       )
     (set-setting! 'music 'danger6 0.0 0)
