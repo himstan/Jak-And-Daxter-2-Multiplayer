@@ -87,12 +87,12 @@
              (nonzero? *mp-player-controller*))
     (let ((player-target (the-as target (ppointer->process (-> sidekick-proc parent)))))
       (when (and player-target (nonzero? player-target))
-        (let ((record (mp-player-controller-target-record *mp-player-controller* player-target))
-              (in-movie? (if (and *scene-player* (movie?)) #t #f)))
-          (when (and record (nonzero? record))
-            (let ((hidden? (or in-movie?
-                               (if (is-record-remote-player? record) *remote-players-hidden?* *visibility-overriden?*))))
-              (when (is-record-remote-player? record)
+        (let* ((record (mp-player-controller-target-record *mp-player-controller* player-target))
+               (in-movie? (if (and *scene-player* (movie?)) #t #f))
+               (remote? (or (departed-replica? player-target) (and record (is-record-remote-player? record)))))
+          (when (or remote? (nonnull? record))
+            (let ((hidden? (or in-movie? (if remote? *remote-players-hidden?* *visibility-overriden?*))))
+              (when remote?
                 (mp-update-player-target-visibility! player-target hidden?))
               (mp-update-player-sidekick-visibility! player-target sidekick-proc hidden?)))
           (when (and (= player-target *target*) (or in-movie? (not *visibility-overriden?*)))

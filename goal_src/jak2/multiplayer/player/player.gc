@@ -589,17 +589,24 @@
         (the-as mp-player-visual-secrets (-> record action visual-secrets)))
       (if (mp-session-in-game?) (the-as mp-player-visual-secrets 0) (mp-local-player-visual-secrets)))))
 
+(defun departed-replica? ((proc target))
+  (and (player-replica? proc) (= (-> proc player-slot) MP_INVALID_PLAYER_SLOT)))
+
+(defun mp-target-character ((player-target process-focusable))
+  (if (and player-target (nonzero? player-target) (type? player-target target))
+    (let ((record (mp-player-controller-target-record *mp-player-controller* (the-as target player-target))))
+      (cond
+        ((and record (nonzero? record)) (-> record identity character))
+        ((departed-replica? (the-as target player-target))
+         (the-as mp-player-character (-> (the-as target player-target) departed-character)))
+        (else (mp-player-character jak))))
+    (mp-player-character jak)))
+
 (defun mp-target-jak? ((player-target process-focusable))
-  (let ((record (if (and player-target (nonzero? player-target) (type? player-target target))
-                  (mp-player-controller-target-record *mp-player-controller* (the-as target player-target))
-                  (the-as mp-player-record #f))))
-    (if (and record (nonzero? record)) (mp-player-jak? record) #t)))
+  (= (mp-target-character player-target) (mp-player-character jak)))
 
 (defun mp-target-daxter? ((player-target process-focusable))
-  (let ((record (if (and player-target (nonzero? player-target) (type? player-target target))
-                  (mp-player-controller-target-record *mp-player-controller* (the-as target player-target))
-                  (the-as mp-player-record #f))))
-    (and record (nonzero? record) (mp-player-daxter? record))))
+  (= (mp-target-character player-target) (mp-player-character daxter)))
 
 (defun mp-local-player-jak? ()
   (mp-player-jak? (mp-local-player-record)))

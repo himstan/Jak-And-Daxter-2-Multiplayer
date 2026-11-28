@@ -2456,8 +2456,10 @@
       (-> self control trans)
       (process->handle self)
       (-> self mech shield-value)
-      :to self
+      :to (if (departed-replica? self) *entity-pool* self)
       )
+    (when (departed-replica? self)
+      (deactivate self))
     (rot->dir-targ! (-> self control))
     (ja-post)
     (let ((gp-1 (new 'stack-no-clear 'vector)))

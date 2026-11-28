@@ -209,6 +209,7 @@
    (ride-platform            handle)
    (player-slot                uint8)
    (riding-along-player-slot   uint8)
+   (departed-character         uint8)
    )
   (:methods
     (do-edge-grabs (_type_ collide-cache collide-edge-spec) none)
