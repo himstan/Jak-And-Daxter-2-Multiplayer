@@ -493,11 +493,17 @@ u64 execute(void* ctxt) {
   if (bc) {goto block_38;}                          // branch non-likely
 
   c->lw(a2, 0, s1);                                 // lw a2, 0(s1)
+  if (static_cast<s64>(c->sgpr64(a2)) <= 0) {
+    goto block_38;
+  }
   c->daddiu(a3, s1, 108);                           // daddiu a3, s1, 108
 
   block_32:
   c->lw(v1, 0, a3);                                 // lw v1, 0(a3)
   c->daddiu(a2, a2, -1);                            // daddiu a2, a2, -1
+  if (c->sgpr64(v1) == 0 || c->sgpr64(v1) == c->sgpr64(s7)) {
+    goto block_37;
+  }
   c->lw(v1, 0, v1);                                 // lw v1, 0(v1)
   // nop                                            // sll r0, r0, 0
   bc = c->sgpr64(v1) != c->sgpr64(a1);              // bne v1, a1, L232

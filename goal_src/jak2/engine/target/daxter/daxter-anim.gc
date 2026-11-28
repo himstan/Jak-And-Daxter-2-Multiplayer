@@ -184,6 +184,9 @@
       ("launch-jump-loop" "indax-death-fall"))
     *sidekick-remap*)))
 
+(define *daxter-spider-death-anim-map*
+  (cons '("deatha" "indax-death-eaten") *daxter-anim-map*))
+
 (defun daxter-pilot-gun-channel? ((channel joint-control-channel))
   (and (nonnull? channel (-> channel frame-group) (-> channel frame-group name))
        (string-prefix= "daxter-pilot-gun-" (-> channel frame-group name))))
@@ -530,6 +533,11 @@
           (pose (-> owner skel))
           (source (-> tgt skel))
           (previous-stride (-> owner stride-phase))
+          (anim-map (if (and (focus-test? tgt dead)
+                             (nonnull? (-> tgt attack-info))
+                             (= (-> tgt attack-info mode) 'tomb-spider))
+                        *daxter-spider-death-anim-map*
+                        *daxter-anim-map*))
           (seat (if (daxter-seated-pose? tgt)
                     (the-as art-joint-anim (get-art-by-name (-> owner draw art-group) "pidax-car-turn-back" art-joint-anim))
                     (the-as art-joint-anim #f))))
@@ -545,7 +553,7 @@
         (protect (pp)
           (set! pp owner)
           (joint-control-remap! pose (-> owner draw art-group) (-> tgt draw art-group)
-                                *daxter-anim-map* (the-as int (-> owner anim-seed)) "")))
+                                anim-map (the-as int (-> owner anim-seed)) "")))
       (daxter-hold-gun-pose! owner pose tgt)
       (mask-daxter-gun-pose! owner pose)
       (dotimes (index (the int (min (-> pose allocated-length) (-> pose active-channels))))

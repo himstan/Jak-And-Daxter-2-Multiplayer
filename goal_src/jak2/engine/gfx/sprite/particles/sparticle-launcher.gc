@@ -1072,10 +1072,10 @@
           (+! s2-1 -1)
           (let* ((a3-0 (-> this data s2-1))
                  (v1-33 (-> a3-0 group-item))
-                 (a1-4 (-> *part-id-table* (-> v1-33 launcher)))
+                 (a1-4 (when (nonnull? v1-33) (-> *part-id-table* (-> v1-33 launcher))))
                  )
             (b!
-              (not (and a1-4 (nonzero? a1-4) (logtest? (-> a3-0 flags) (sp-launch-state-flags launcher-active))))
+              (not (and (nonnull? a1-4) (logtest? (-> a3-0 flags) (sp-launch-state-flags launcher-active))))
               cfg-95
               :delay (empty-form)
               )
