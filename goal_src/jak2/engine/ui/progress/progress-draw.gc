@@ -6139,145 +6139,73 @@
   (none)
   )
 
+(defun qr-option-text ((p progress) (font font-context) (index int) (name text-id) (alpha float))
+  (cond
+    ((and (= (-> *progress-state* qr-options-item-selected) index) (-> *progress-state* qr-options-item-picked))
+     (set! (-> font color) (font-color progress-force-selected))
+     (draw-highlight (the int (+ -2.0 (-> font origin y))) 50 alpha)
+     (print-game-text (lookup-text! *common-text* name #f) font #f 44 (bucket-id progress))
+     (+! (-> font origin y) 25.0)
+     (set! (-> font scale) 0.6)
+     (format (clear *temp-string*)
+             (if (-> *progress-state* yes-no-choice) "~33L~S~32L ~S" "~32L~S ~33L~S~1L")
+             (lookup-text! *common-text* (text-id progress-yes) #f)
+             (lookup-text! *common-text* (text-id progress-no) #f)))
+    (else
+     (when (and (= (-> p option-index) index) (= (-> *progress-state* qr-options-item-selected) index))
+       (draw-highlight (the int (+ -2.0 (-> font origin y))) 26 alpha))
+     (format (clear *temp-string*) "~S" (lookup-text! *common-text* name #f))))
+  *temp-string*)
+
+(defun qr-option-alpha ((p progress) (font font-context) (y-offset float))
+  (let ((alpha (fmax 0.0 (* 2.0 (- 0.5 (-> p menu-transition))))))
+    (set! (-> font alpha) alpha)
+    (set! (-> font scale) 0.75)
+    (set! (-> font height) 35.0)
+    (+! (-> font origin y) y-offset)
+    alpha))
+
 (defmethod draw-option ((this menu-restart-mission-qr-option) (arg0 progress) (arg1 font-context) (arg2 int) (arg3 symbol))
-  (local-vars (a0-11 string))
   (when (not (nonnull? this arg0 arg1 *progress-state*))
     (return 0))
-  (let ((f0-1 (* 2.0 (- 0.5 (-> arg0 menu-transition))))
-        (name (if (mp-session-client?) (text-id progress-reconnect-button) (-> this name)))
-        )
-    (if (< f0-1 0.0)
-        (set! f0-1 0.0)
-        )
-    (set! (-> arg1 alpha) f0-1)
-    (let ((v1-4 arg1))
-      (set! (-> v1-4 scale) 0.75)
-      )
-    (set! (-> arg1 height) 35.0)
-    (+! (-> arg1 origin y) 5.0)
-    (let ((s4-0 (&-> *progress-state* yes-no-choice)))
-      (set! a0-11
-            (cond
-              ((restart-mission-blocked?)
-               (set-color! arg1 (font-color progress-option-off))
-               (format (clear *temp-string*) "~S" (lookup-text! *common-text* name #f))
-               *temp-string*
-               )
-              ((and (zero? (-> *progress-state* qr-options-item-selected)) (-> *progress-state* qr-options-item-picked))
-               (let ((a0-2 arg1))
-                 (set! (-> a0-2 color) (font-color progress-force-selected))
-                 )
-               (draw-highlight (the int (+ -2.0 (-> arg1 origin y))) 50 f0-1)
-               (print-game-text (lookup-text! *common-text* name #f) arg1 #f 44 (bucket-id progress))
-               (+! (-> arg1 origin y) 25.0)
-               (let ((v1-17 arg1))
-                 (set! (-> v1-17 scale) 0.6)
-                 )
-               (cond
-                 ((-> s4-0 0)
-                  (format
-                    (clear *temp-string*)
-                    "~33L~S~32L ~S"
-                    (lookup-text! *common-text* (text-id progress-yes) #f)
-                    (lookup-text! *common-text* (text-id progress-no) #f)
-                    )
-                  (set! a0-11 *temp-string*)
-                  )
-                 (else
-                   (format
-                     (clear *temp-string*)
-                     "~32L~S ~33L~S~1L"
-                     (lookup-text! *common-text* (text-id progress-yes) #f)
-                     (lookup-text! *common-text* (text-id progress-no) #f)
-                     )
-                   (set! a0-11 *temp-string*)
-                   )
-                 )
-               a0-11
-               )
-              (else
-                (if (and (= (-> arg0 option-index) arg2) (zero? (-> *progress-state* qr-options-item-selected)))
-                    (draw-highlight (the int (+ -2.0 (-> arg1 origin y))) 26 f0-1)
-                    )
-                (format (clear *temp-string*) "~S" (lookup-text! *common-text* name #f))
-                *temp-string*
-                )
-              )
-            )
-      )
-    )
-  (print-game-text a0-11 arg1 #f 44 (bucket-id progress))
+  (let ((alpha (qr-option-alpha arg0 arg1 5.0))
+        (name (if (mp-session-client?) (text-id progress-reconnect-button) (-> this name))))
+    (print-game-text
+      (cond
+        ((restart-mission-blocked?)
+         (set-color! arg1 (font-color progress-option-off))
+         (format (clear *temp-string*) "~S" (lookup-text! *common-text* name #f))
+         *temp-string*)
+        (else
+         (qr-option-text arg0 arg1 arg2 name alpha)))
+      arg1
+      #f
+      44
+      (bucket-id progress)))
   0
-  (none)
-  )
+  (none))
+
+(defmethod draw-option ((this menu-back-to-lobby-qr-option) (arg0 progress) (arg1 font-context) (arg2 int) (arg3 symbol))
+  (when (nonnull? this arg0 arg1 *progress-state*)
+    (let ((alpha (qr-option-alpha arg0 arg1 25.0)))
+      (print-game-text (qr-option-text arg0 arg1 arg2 (-> this name) alpha) arg1 #f 44 (bucket-id progress))))
+  0
+  (none))
 
 (defmethod draw-option ((this menu-quit-qr-option) (arg0 progress) (arg1 font-context) (arg2 int) (arg3 symbol))
-  (local-vars (a0-12 string))
-  (let ((f30-0 (* 2.0 (- 0.5 (-> arg0 menu-transition)))))
-    (if (< f30-0 0.0)
-        (set! f30-0 0.0)
-        )
-    (set! (-> arg1 alpha) f30-0)
-    (let ((v1-4 arg1))
-      (set! (-> v1-4 scale) 0.75)
-      )
-    (+! (-> arg1 origin y) 45.0)
-    (set! (-> arg1 height) 35.0)
-    (let ((s4-0 (&-> *progress-state* yes-no-choice)))
-      (set! a0-12
-            (cond
-              ((and (= (-> *progress-state* qr-options-item-selected) 1) (-> *progress-state* qr-options-item-picked))
-               (let ((a0-3 arg1))
-                 (set! (-> a0-3 color) (font-color progress-force-selected))
-                 )
-               (draw-highlight (the int (+ -2.0 (-> arg1 origin y))) 50 f30-0)
-               (print-game-text (lookup-text! *common-text* (-> this name) #f) arg1 #f 44 (bucket-id progress))
-               (+! (-> arg1 origin y) 25.0)
-               (let ((v1-18 arg1))
-                 (set! (-> v1-18 scale) 0.6)
-                 )
-               (cond
-                 ((-> s4-0 0)
-                  (format
-                    (clear *temp-string*)
-                    "~33L~S~32L ~S"
-                    (lookup-text! *common-text* (text-id progress-yes) #f)
-                    (lookup-text! *common-text* (text-id progress-no) #f)
-                    )
-                  (set! a0-12 *temp-string*)
-                  )
-                 (else
-                   (format
-                     (clear *temp-string*)
-                     "~32L~S ~33L~S~1L"
-                     (lookup-text! *common-text* (text-id progress-yes) #f)
-                     (lookup-text! *common-text* (text-id progress-no) #f)
-                     )
-                   (set! a0-12 *temp-string*)
-                   )
-                 )
-               a0-12
-               )
-              (else
-                (if (and (= (-> arg0 option-index) arg2) (= (-> *progress-state* qr-options-item-selected) 1))
-                    (draw-highlight (the int (+ -2.0 (-> arg1 origin y))) 26 f30-0)
-                    )
-                (format (clear *temp-string*) "~S" (lookup-text! *common-text* (-> this name) #f))
-                *temp-string*
-                )
-              )
-            )
-      )
-    (print-game-text a0-12 arg1 #f 44 (bucket-id progress))
+  (when (not (nonnull? this arg0 arg1 *progress-state*))
+    (return 0))
+  (let ((alpha (qr-option-alpha arg0 arg1 45.0)))
+    (print-game-text (qr-option-text arg0 arg1 arg2 (-> this name) alpha) arg1 #f 44 (bucket-id progress))
     (cond
       ((text-language? french) ;; og:preserve-this text-language patch
-       (draw-decoration this arg1 f30-0 (text-id progress-restart-quit) #f 0.8)
+       (draw-decoration this arg1 alpha (text-id progress-restart-quit) #f 0.8)
        )
       ((text-language? german) ;; og:preserve-this text-language patch
-       (draw-decoration this arg1 f30-0 (text-id progress-restart-quit) #f 0.7)
+       (draw-decoration this arg1 alpha (text-id progress-restart-quit) #f 0.7)
        )
       (else
-        (draw-decoration this arg1 f30-0 (text-id progress-restart-quit) #f 0.95)
+        (draw-decoration this arg1 alpha (text-id progress-restart-quit) #f 0.95)
         )
       )
     )

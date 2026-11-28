@@ -161,7 +161,7 @@ bool control_allowed_from(const ControlKind kind, const SessionRole sender) {
            kind == ControlKind::DEPARTURE || kind == ControlKind::START_COUNTDOWN ||
            kind == ControlKind::CANCEL_COUNTDOWN || kind == ControlKind::START_GAME ||
            kind == ControlKind::SESSION_CLOSE || kind == ControlKind::PLAYER_PINGS ||
-           kind == ControlKind::CHAT;
+           kind == ControlKind::CHAT || kind == ControlKind::RETURN_TO_LOBBY;
   }
   if (sender == SessionRole::CLIENT) {
     return kind == ControlKind::PROFILE || kind == ControlKind::SET_CHARACTER ||
@@ -226,6 +226,7 @@ std::vector<uint8_t> encode_control_message(const ControlMessage& message,
       break;
     case ControlKind::CANCEL_COUNTDOWN:
     case ControlKind::START_GAME:
+    case ControlKind::RETURN_TO_LOBBY:
       break;
   }
   return out;
@@ -311,6 +312,7 @@ bool decode_control_message(const std::span<const uint8_t> bytes,
       break;
     case ControlKind::CANCEL_COUNTDOWN:
     case ControlKind::START_GAME:
+    case ControlKind::RETURN_TO_LOBBY:
       break;
     default:
       return false;

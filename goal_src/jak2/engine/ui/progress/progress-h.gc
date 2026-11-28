@@ -354,6 +354,9 @@
   )
 
 
+(deftype menu-back-to-lobby-qr-option (menu-qr-option) ())
+
+
 (deftype menu-sub-menu-qr-option (menu-qr-option)
   ((next-state  symbol)
    )

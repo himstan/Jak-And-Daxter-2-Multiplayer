@@ -328,7 +328,8 @@ TEST(PlatformSession, EveryCommonControlMessageHasExplicitHostClientAuthority) {
       multiplayer::platform::control_allowed_from(ControlKind::PROFILE, SessionRole::CLIENT));
   for (const auto kind : {ControlKind::ROSTER, ControlKind::DEPARTURE, ControlKind::START_COUNTDOWN,
                           ControlKind::CANCEL_COUNTDOWN, ControlKind::START_GAME,
-                          ControlKind::SESSION_CLOSE, ControlKind::PLAYER_PINGS}) {
+                          ControlKind::SESSION_CLOSE, ControlKind::PLAYER_PINGS,
+                          ControlKind::RETURN_TO_LOBBY}) {
     EXPECT_TRUE(multiplayer::platform::control_allowed_from(kind, SessionRole::HOST));
     EXPECT_FALSE(multiplayer::platform::control_allowed_from(kind, SessionRole::CLIENT));
   }

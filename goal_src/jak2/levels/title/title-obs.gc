@@ -7,6 +7,7 @@
 
 (declare-type title-control process)
 (define-extern *title-control* (pointer title-control))
+(define-extern *return-to-lobby?* symbol)
 (define-perm *demo-disclaimer-shown-this-startup?* symbol #f)
 
 ;; DECOMP BEGINS
@@ -601,7 +602,7 @@
   )
 
 (defun title-demo-disclaimer-state ()
-  (if *demo-disclaimer-shown-this-startup?*
+  (if (or *demo-disclaimer-shown-this-startup?* *return-to-lobby?*)
       'title
       (begin
         (set! *demo-disclaimer-shown-this-startup?* #t)

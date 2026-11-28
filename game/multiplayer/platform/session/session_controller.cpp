@@ -666,6 +666,8 @@ void SessionController::handle_client_control(const ConnectionId connection,
   } else if (message.kind == ControlKind::START_GAME) {
     snapshot_.state.status = SessionStatus::GAME_STARTING;
     clear_countdown();
+  } else if (message.kind == ControlKind::RETURN_TO_LOBBY) {
+    return_to_lobby();
   } else if (message.kind == ControlKind::SESSION_CLOSE) {
     snapshot_.player_pings.clear();
     host_closed_session(message.reason);
@@ -1105,8 +1107,35 @@ void SessionController::enter_game() {
 }
 
 void SessionController::enter_lobby() {
-  if (snapshot_.state.role != SessionRole::NONE)
+  if (snapshot_.state.role == SessionRole::HOST && session_in_game()) {
+    send_control({.kind = ControlKind::RETURN_TO_LOBBY}, Audience::everyone());
+    return_to_lobby();
+  } else if (snapshot_.state.role != SessionRole::NONE) {
     snapshot_.state.status = SessionStatus::LOBBY;
+  }
+}
+
+bool SessionController::session_in_game() const {
+  return snapshot_.state.status == SessionStatus::GAME_STARTING ||
+         snapshot_.state.status == SessionStatus::IN_GAME;
+}
+
+void SessionController::return_to_lobby() {
+  if (!session_in_game())
+    return;
+  snapshot_.state.status = SessionStatus::LOBBY;
+  clear_countdown();
+  for (auto& player : registry_.entries()) {
+    player.bootstrap_pending = false;
+    player.bootstrap_payload.clear();
+  }
+  reset_adapter_session();
+  adapter_.session_started(snapshot_.state);
+  adapter_session_active_ = true;
+  for (const auto& profile : profiles_) {
+    if (profile.player_slot != kInvalidPlayerSlot)
+      adapter_.player_profile_changed(profile);
+  }
 }
 
 void SessionController::update_snapshot(std::vector<ConnectionSnapshot> connections) {

@@ -516,6 +516,6 @@
                             #f)))
       (pc-multi-exchange-state (the-as uint *mp-replication-state*))
       (when (mp-network-status-ready? status)
-        (mp-network-consume-remote-replication! notify-joins?)
+        (mp-network-consume-remote-replication! (and notify-joins? (not *return-to-lobby?*)))
         (enforce-elimination!))))
   (none))

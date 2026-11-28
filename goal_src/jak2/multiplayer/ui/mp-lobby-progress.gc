@@ -776,6 +776,16 @@
     (set! (-> p option-index) 0))
   (none))
 
+(define *return-to-lobby?* #f)
+
+(defun resume-lobby-from-title! ((p progress))
+  (let ((resume? (and *return-to-lobby?* (mp-session-active?))))
+    (set! *return-to-lobby?* #f)
+    (when resume?
+      (push-state p)
+      (set-next-state p 'mp-lobby 0))
+    resume?))
+
 (defun mp-lobby-client-searching? ((p progress))
   (and (nonnull? p)
        (= (-> p next) 'none)

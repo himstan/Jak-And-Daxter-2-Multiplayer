@@ -75,6 +75,7 @@ enum class ControlKind : uint8_t {
   SESSION_CLOSE = 10,
   PLAYER_PINGS = 11,
   CHAT = 12,
+  RETURN_TO_LOBBY = 13,
 };
 
 bool control_allowed_from(ControlKind kind, SessionRole sender);

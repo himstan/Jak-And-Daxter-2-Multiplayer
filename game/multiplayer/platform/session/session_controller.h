@@ -77,6 +77,8 @@ class SessionController final : public GameSessionEndpoint {
   bool character_change_allowed(const PlayerProfile& profile) const;
   bool validate_profile(PlayerProfile& profile, PlayerSlot player_slot) const;
   void reset_adapter_session();
+  bool session_in_game() const;
+  void return_to_lobby();
   void clear_countdown();
   uint32_t next_bootstrap_generation();
   void handle_event(TransportEvent event, uint64_t now_ms);

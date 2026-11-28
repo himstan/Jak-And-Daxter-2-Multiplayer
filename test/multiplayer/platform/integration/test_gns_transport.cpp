@@ -2040,6 +2040,51 @@ TEST(GnsTransportIntegration, LobbyTransitionsRejectInvalidStatesAndReachLateJoi
   EXPECT_FALSE(host.set_character(PlayerCharacter::DAXTER));
 }
 
+TEST(GnsTransportIntegration, HostReturnsEveryoneToTheLobbyOnTheSameConnection) {
+  RecordingAdapter host_adapter;
+  RecordingAdapter client_adapter;
+  SessionController host(host_adapter);
+  SessionController client(client_adapter);
+  ASSERT_TRUE(host.host(host_config(available_udp_port(), 2)));
+  host.enter_lobby();
+  ASSERT_TRUE(client.connect(client_config(host.local_port())));
+  const auto pump = [&] {
+    const auto now = now_ms();
+    host.pump(now);
+    client.pump(now);
+  };
+  ASSERT_TRUE(pump_until(pump, [&] { return host.snapshot().players.size() == 2; }));
+  ASSERT_TRUE(client.set_ready(true));
+  ASSERT_TRUE(pump_until(pump, [&] { return host.snapshot().players.back().ready; }));
+  ASSERT_TRUE(host.start_game());
+  host.enter_game();
+  ASSERT_TRUE(pump_until(pump, [&] { return client_adapter.applied_generation != 0; }));
+  client.enter_game();
+  const auto first_generation = client_adapter.applied_generation;
+  const auto connection = host.snapshot().connections.front().network.connection_id;
+
+  host.enter_lobby();
+  EXPECT_EQ(host.snapshot().state.status, SessionStatus::LOBBY);
+  ASSERT_TRUE(
+      pump_until(pump, [&] { return client.snapshot().state.status == SessionStatus::LOBBY; }));
+  for (const auto* adapter : {&host_adapter, &client_adapter}) {
+    EXPECT_EQ(adapter->session_start_count, 2u);
+    EXPECT_EQ(adapter->session_reset_count, 1u);
+    EXPECT_EQ(adapter->profile_changes.back().player_slot, 1u);
+    EXPECT_TRUE(adapter->profile_changes.back().ready);
+  }
+  ASSERT_EQ(host.snapshot().connections.size(), 1u);
+  EXPECT_EQ(host.snapshot().connections.front().network.connection_id, connection);
+  ASSERT_EQ(client.snapshot().players.size(), 2u);
+  EXPECT_TRUE(client.snapshot().players.back().ready);
+
+  ASSERT_TRUE(host.start_game());
+  host.enter_game();
+  ASSERT_TRUE(pump_until(
+      pump, [&] { return client_adapter.applied_generation != first_generation; }));
+  EXPECT_EQ(client.snapshot().state.status, SessionStatus::GAME_STARTING);
+}
+
 TEST(GnsTransportIntegration, HostAdmitsSevenClientsAndRejectsTheEighth) {
   RecordingAdapter host_adapter;
   SessionController host(host_adapter);
