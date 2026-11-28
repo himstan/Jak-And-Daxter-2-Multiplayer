@@ -1077,6 +1077,12 @@
   (progress-lobby-details-prompts #x100148)
   (progress-lobby-details-back-prompt #x100149)
   (progress-game-info-title #x10014a)
+  (oracle-tutorial-light-bomb #x10014b)
+  (oracle-tutorial-light-blast #x10014c)
+  (oracle-tutorial-light-invincible #x10014d)
+  (oracle-tutorial-light-giant #x10014e)
+  (progress-secrets-endless-light #x10014f)
+  (tutorial-light #x100150)
   )
 
 ;; ---text-id

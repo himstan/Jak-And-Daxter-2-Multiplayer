@@ -312,6 +312,8 @@
   )
 
 (defmethod talker-method-17 ((this talker))
+  (unless (nonnull? this (-> this message))
+    (return (the-as none 0)))
   (let ((gp-0
           (new 'stack 'font-context *font-default-matrix* 36 310 0.0 (font-color default) (font-flags shadow kerning))
           )
@@ -369,14 +371,18 @@
           )
         )
       )
-    (let ((s4-1 print-game-text)
-          (a0-11 (lookup-text! *common-text* (-> this message text-message) #f))
-          (a2-3 #f)
-          (a3-2 44)
-          (v1-31 (-> this message channel))
-          )
+    (let* ((s4-1 print-game-text)
+           (message-id (-> this message text-message))
+           (display-id (if (and (= message-id (text-id tutorial-dark)) (mp-local-player-daxter?))
+                           (text-id tutorial-light)
+                           message-id))
+           (message-text (lookup-text! *common-text* display-id #f))
+           (a2-3 #f)
+           (a3-2 44)
+           (v1-31 (-> this message channel))
+           )
       (s4-1
-        a0-11
+        message-text
         gp-0
         a2-3
         a3-2

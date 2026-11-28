@@ -477,5 +477,11 @@
   "100147": "Update your mod to join",
   "100148": "<PAD_X> Join    <PAD_TRIANGLE> Back",
   "100149": "<PAD_TRIANGLE> Back",
-  "10014a": "Game Info"
+  "10014a": "Game Info",
+  "10014b": "Light Bomb: Press <PAD_X> to jump then <PAD_SQUARE> to activate bomb",
+  "10014c": "Light Blast: Press <PAD_SQUARE> then <PAD_X> to perform the Light Blast",
+  "10014d": "Light Daxter is now invincible!",
+  "10014e": "Giant Daxter: Press <PAD_L2> while in Light Daxter mode",
+  "10014f": "Unlimited Light Daxter",
+  "100150": "Press <PAD_L2> to summon light power"
 }

@@ -3852,6 +3852,16 @@
   (none)
   )
 
+(defun get-secret-label ((option secret-item-option))
+  (unless (nonnull? option)
+    (return ""))
+  (let* ((name (-> option name))
+         (label (if (and (= name (text-id progress-secrets-endless-dark))
+                         (mp-local-player-daxter?))
+                    (text-id progress-secrets-endless-light)
+                    name)))
+    (lookup-text! *common-text* label #f)))
+
 ;; WARN: Return type mismatch object vs none.
 (defun draw-secret-list ((arg0 secret-item-option) (arg1 progress) (arg2 font-context) (arg3 int) (arg4 symbol) (arg5 float))
   (let ((s4-0 (and arg4 (= arg3 1))))
@@ -3911,10 +3921,8 @@
               )
         (cond
           ((logtest? (-> *game-info* sub-task-list (-> arg0 avail-after) flags) (game-task-node-flag closed))
-           (let ((s3-3 print-game-text))
-             (format (clear *temp-string*) "~S" (lookup-text! *common-text* (-> arg0 name) #f))
-             (s3-3 *temp-string* arg2 #f 44 (bucket-id progress))
-             )
+           (format (clear *temp-string*) "~S" (get-secret-label arg0))
+           (print-game-text *temp-string* arg2 #f 44 (bucket-id progress))
            )
           (else
             (let ((s3-4 print-game-text))
