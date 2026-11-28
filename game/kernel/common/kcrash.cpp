@@ -374,8 +374,11 @@ LONG CALLBACK on_exception(EXCEPTION_POINTERS* info) {
   return EXCEPTION_CONTINUE_SEARCH;
 }
 
-void install_platform_handler() {
+void bind_goal_thread() {
   g_goal_thread_id = GetCurrentThreadId();
+}
+
+void install_platform_handler() {
   AddVectoredExceptionHandler(1, on_exception);
 }
 
@@ -426,13 +429,15 @@ void on_signal(int signal, siginfo_t* info, void* raw_context) {
   raise(signal);
 }
 
-void install_platform_handler() {
+void bind_goal_thread() {
   g_goal_thread = pthread_self();
   stack_t signal_stack = {};
   signal_stack.ss_sp = g_signal_stack;
   signal_stack.ss_size = sizeof(g_signal_stack);
   sigaltstack(&signal_stack, nullptr);
+}
 
+void install_platform_handler() {
   struct sigaction action = {};
   action.sa_sigaction = on_signal;
   action.sa_flags = SA_SIGINFO | SA_ONSTACK;
@@ -444,6 +449,8 @@ void install_platform_handler() {
 
 #else
 
+void bind_goal_thread() {}
+
 void install_platform_handler() {}
 
 #endif
@@ -451,14 +458,15 @@ void install_platform_handler() {}
 }  // namespace
 
 void install() {
-  if (g_state) {
-    return;
+  if (!g_state) {
+    g_state = new State;
+    g_state->map_dir =
+        file_util::get_jak_project_dir() / "out" / game_version_names[g_game_version] / "obj";
+    std::thread(reporter_thread).detach();
+    install_platform_handler();
   }
-  g_state = new State;
-  g_state->map_dir =
-      file_util::get_jak_project_dir() / "out" / game_version_names[g_game_version] / "obj";
-  std::thread(reporter_thread).detach();
-  install_platform_handler();
+  g_segments.clear();
+  bind_goal_thread();
 }
 
 void set_game_describers(const GameDescribers& describers) {
