@@ -397,6 +397,7 @@
    (swing-quat           quaternion        :inline)
    (stride-phase         float)
    (crouch               float)
+   (crawl                float)
    (tuck                 float)
    )
   (:states
