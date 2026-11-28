@@ -63,7 +63,8 @@
 (defun mp-death-respawn-event-on-spawn! ()
   (when *party-reset-pending?*
     (set! *party-reset-pending?* #f)
-    (set! *local-eliminated?* #f))
+    (set! *local-eliminated?* #f)
+    (play-run-restart-sound!))
   (set! *mp-death-respawn-event-pending?* #f)
   (announce-local-respawn!)
   (set! *mp-death-party-wipe-pending?* #f)

@@ -640,7 +640,8 @@
           (when (and (logtest? (-> manager options flags) (mp-spectate-flags allow-switch))
                      (mp-spectate-has-alternative-record? manager record))
             (logior! conditions (mp-spectate-layout-conditions can-cycle))))
-        (logior! conditions (mp-spectate-layout-conditions waiting))))
+        (unless *mp-death-party-wipe-pending?*
+          (logior! conditions (mp-spectate-layout-conditions waiting)))))
     conditions))
 
 (defun mp-spectate-custom-overlay-kind ((kind mp-spectate-text-param-kind))

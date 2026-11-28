@@ -43,6 +43,11 @@
      'success)
     (else 'continue)))
 
+(defun play-run-restart-sound! ()
+  (when (nonnull? *setting-control*)
+    (play-sound-file "jad2mp/hc-reset.mp3" (the int (/ (* 100.0 (-> *setting-control* user-current sfx-volume)) 4))))
+  (none))
+
 (defun start-run-restart! ()
   (set! *party-reset-pending?* #t)
   (reset-collected-pickups!)
