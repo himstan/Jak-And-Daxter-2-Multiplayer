@@ -301,7 +301,7 @@
     :scale 0.82
     :options (new 'static 'boxed-array :type menu-option
       (new 'static 'menu-restart-mission-qr-option :name (text-id progress-root-restart-mission) :scale #t)
-      (new 'static 'menu-back-to-lobby-qr-option :name (text-id progress-back-to-lobby) :scale #t)
+      (new 'static 'menu-back-to-lobby-qr-option :name (text-id progress-quit-to-lobby) :scale #t)
       (new 'static 'menu-quit-qr-option :name (text-id progress-quit) :scale #t)
       )
     )

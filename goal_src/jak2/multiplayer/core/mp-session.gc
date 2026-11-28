@@ -424,7 +424,6 @@
   (none))
 
 (defun reload-title! ()
-  (sound-volume-off)
   (stop 'play)
   (set! (-> *game-info* demo-state) (the-as uint TITLE_DEMO_STATE_MENU))
   (initialize! *game-info* 'game (the-as game-save #f) "title-start")
@@ -432,6 +431,7 @@
 
 (defun quit-to-title! ()
   (mp-reset-state)
+  (sound-volume-off)
   (reload-title!)
   (none))
 
@@ -444,6 +444,7 @@
 
 (defun return-session-to-lobby! ()
   (pc-multi-session-enter-lobby)
+  (sound-volume-off)
   (return-to-lobby!)
   (none))
 

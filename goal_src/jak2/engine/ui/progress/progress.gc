@@ -3923,7 +3923,7 @@
                   )
                 )
             )
-           ((and (-> v1-1 0) (= (-> arg0 name) (text-id progress-back-to-lobby)))
+           ((and (-> v1-1 0) (= (-> arg0 name) (text-id progress-quit-to-lobby)))
             (cpad-clear! 0 confirm)
             (return-session-to-lobby!)
             )

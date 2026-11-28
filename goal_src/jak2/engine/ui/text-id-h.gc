@@ -1083,7 +1083,7 @@
   (oracle-tutorial-light-giant #x10014e)
   (progress-secrets-endless-light #x10014f)
   (tutorial-light #x100150)
-  (progress-back-to-lobby #x100151)
+  (progress-quit-to-lobby #x100151)
   (progress-game-info-confirm #x100152)
   )
 
