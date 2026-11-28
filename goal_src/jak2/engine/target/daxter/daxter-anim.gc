@@ -541,8 +541,11 @@
         (set! (-> root param0) (the-as (function cspace transformq none) daxter-root<-target!))
         (set! (-> root param1) (the-as basic (-> tgt node-list data 0)))
         (set! (-> root param2) owner))
-      (joint-control-remap! pose (-> owner draw art-group) (-> tgt draw art-group)
-                            *daxter-anim-map* (the-as int (-> owner anim-seed)) "")
+      (with-pp
+        (protect (pp)
+          (set! pp owner)
+          (joint-control-remap! pose (-> owner draw art-group) (-> tgt draw art-group)
+                                *daxter-anim-map* (the-as int (-> owner anim-seed)) "")))
       (daxter-hold-gun-pose! owner pose tgt)
       (mask-daxter-gun-pose! owner pose)
       (dotimes (index (the int (min (-> pose allocated-length) (-> pose active-channels))))
