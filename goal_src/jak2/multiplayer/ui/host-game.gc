@@ -124,9 +124,10 @@
 (defun host-game-tick ((p progress))
   (let ((mode (host-game-selected-mode)))
     (set! (-> (host-game-page) start-hint)
-          (if (nonnull? mode (-> mode host-hint))
-            ((-> mode host-hint))
-            (text-id progress-multiplayer-start-hosting))))
+          (cond
+            ((-> (host-game-page) browse-disabled?) (text-id progress-game-info-confirm))
+            ((nonnull? mode (-> mode host-hint)) ((-> mode host-hint)))
+            (else (text-id progress-multiplayer-start-hosting)))))
   (none))
 
 (set! (-> *host-game-pc* on-tick) host-game-tick)
@@ -136,6 +137,11 @@
     (when (= (-> *game-modes* index) mode)
       (return index)))
   0)
+
+(defun confirm-game-info! ((p progress))
+  (sound-play "generic-beep")
+  (pop-state p)
+  (none))
 
 (defun open-host-game! ((p progress) (on-start (function progress none)))
   (let ((page (host-game-page)))
@@ -147,7 +153,10 @@
     (set! (-> page browse-disabled?) (not on-start))
     (set! (-> page details-focused?) (-> page browse-disabled?))
     (set! (-> page name) (if on-start (text-id progress-host-game) (text-id progress-game-info-title)))
-    (set! (-> page on-start) on-start))
+    (set! (-> page on-start) (cond
+                               (on-start on-start)
+                               ((can-edit-host-options?) confirm-game-info!)
+                               (else (the-as (function progress none) #f)))))
   (when (nonnull? p)
     (set! (-> p current-options) *host-game-pc*)
     (set! (-> p selected-option) #f))

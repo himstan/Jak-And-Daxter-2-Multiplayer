@@ -88,7 +88,7 @@
             (new 'static
                  'menu-generic-choice-option
                  :name (text-id progress-game-save)
-                 :should-disable? (lambda () (mp-session-active?))
+                 :should-disable? (lambda () (or (mp-session-in-game?) (not (can-edit-host-options?))))
                  :items (new 'static 'boxed-array :type text-id (text-id progress-load-game) (text-id progress-title-new-game))
                  :get-item-index-fn (lambda () (story-save-index))
                  :on-confirm (lambda ((index int) (p progress)) (open-story-save-select! p (= index STORY_SAVE_NEW_GAME)))))

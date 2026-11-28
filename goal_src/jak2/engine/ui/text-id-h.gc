@@ -1084,6 +1084,7 @@
   (progress-secrets-endless-light #x10014f)
   (tutorial-light #x100150)
   (progress-back-to-lobby #x100151)
+  (progress-game-info-confirm #x100152)
   )
 
 ;; ---text-id

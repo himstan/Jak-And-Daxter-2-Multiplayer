@@ -31,13 +31,20 @@
         (+! (-> summary player-count) 1))))
   (none))
 
+(defun browser-game-summary ()
+  (if (mp-session-in-game?)
+    (game-summary-text)
+    (begin
+      (format (clear *temp-string*) "~S - Lobby" (game-summary-text))
+      *temp-string*)))
+
 (defun publish-lobby-summary! ()
   (when (nonnull? *game-mode*)
     (let ((summary *lobby-publish*))
       (publish-game-summary!)
       (set! (-> summary game-mode) (-> *game-mode* id))
       (set! (-> summary modifiers) *game-modifiers*)
-      (mem-copy! (the-as pointer (-> summary summary)) (the-as pointer (-> *mp-world-state* summary)) GAME_SUMMARY_BYTES)
+      (copyn-charp<-string (-> summary summary) (browser-game-summary) GAME_SUMMARY_BYTES)
       (fill-lobby-rules! summary *game-mode*)
       (fill-lobby-players! summary)
       (pc-multi-set-lobby-details summary)))

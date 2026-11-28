@@ -181,7 +181,7 @@
 
   (when (and (nonnull? this *pc-settings* *progress-state*)
              (-> *pc-settings* is-host?)
-             (not (mp-session-active?))
+             (not (mp-session-in-game?))
              (or (= (-> this current) 'select-load)
                  (= (-> this current) 'select-save)
                  (= (-> this current) 'select-save-title)
