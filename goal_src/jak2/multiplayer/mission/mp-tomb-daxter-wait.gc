@@ -258,6 +258,10 @@
 
 (defun mp-tomb-daxter-wait-inside-zone? ()
   (and (mp-tomb-daxter-wait-local-ready?)
+       (nonnull? *load-state*)
+       (case (-> *load-state* vis-nick)
+         (('tomba 'tombboss) #t)
+         (else #f))
        (not (task-node-closed? (game-task-node tomb-boss-resolution)))
        (logtest? (-> *target* control status) (collide-status on-ground))
        *mp-tomb-daxter-wait-zone*
