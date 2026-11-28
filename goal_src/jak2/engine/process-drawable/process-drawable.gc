@@ -490,7 +490,8 @@
         )
       )
   ;; og:preserve-this
-  (#when PC_PORT (when *debug-segment*
+  (#when PC_PORT (when (and *debug-segment*
+                            (not (logtest? (-> this status) (draw-control-status no-draw no-draw-bounds2))))
     (if *display-bones*
       (draw-bone-lines (the-as process-drawable (-> this process))))
     (if *display-joint-names*
