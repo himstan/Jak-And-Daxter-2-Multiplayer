@@ -204,7 +204,10 @@
   (if (light-daxter? source) group-light-daxter-bomb group-darkjak-bomb))
 
 (defun darkjak-effect-body ((tgt target))
-  (let ((owner (if (mp-target-daxter? tgt) (get-daxter-pose-owner tgt) (the-as sidekick #f))))
+  (let ((owner (cond
+                 ((mp-target-ride-along? tgt) (get-daxter-pose-owner (get-attached-jak-proc tgt)))
+                 ((mp-target-daxter? tgt) (get-daxter-pose-owner tgt))
+                 (else (the-as sidekick #f)))))
     (if (nonnull? owner (-> owner node-list))
         owner
         tgt)))
@@ -289,13 +292,12 @@
   (none))
 
 (defun light-daxter-glow! ((tgt target))
-  (let ((owner (get-daxter-pose-owner tgt))
-        (amount (light-daxter-amount tgt)))
-    (when (and (< 0.0 amount)
-               (nonnull? owner (-> owner node-list) (-> tgt draw) (-> tgt control))
-               (not (logtest? (-> tgt draw status) (draw-control-status no-draw no-draw-temp)))
-               (not (focus-test? tgt in-head))
-               (not (movie?)))
-      (light-daxter-aura! owner (-> tgt control scale x) amount)
-      (light-daxter-head! owner (-> tgt control scale x) amount)))
+  (when (nonnull? tgt (-> tgt control))
+    (let ((amount (light-daxter-amount tgt)))
+      (when (and (< 0.0 amount) (not (focus-test? tgt in-head)) (not (movie?)))
+        (let ((owner (as-type (darkjak-effect-body tgt) sidekick)))
+          (when (and (nonnull? owner (-> owner draw))
+                     (not (logtest? (-> owner draw status) (draw-control-status no-draw no-draw-temp))))
+            (light-daxter-aura! owner (-> tgt control scale x) amount)
+            (light-daxter-head! owner (-> tgt control scale x) amount))))))
   (none))

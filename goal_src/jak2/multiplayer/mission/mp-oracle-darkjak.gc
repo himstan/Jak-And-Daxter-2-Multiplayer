@@ -116,6 +116,8 @@
           (state-name (if (and (-> replica state) (nonzero? (-> replica state))) (-> replica state name) #f)))
       (cond
         ((logtest? stage (darkjak-stage active))
+         (when (and (player-ride-contact-disabled? replica) (nonnull? (-> replica darkjak)))
+           (logior! (-> replica focus-status) (focus-status dark)))
          (if (and (focus-test? replica dark) (-> replica darkjak) (nonzero? (-> replica darkjak)))
            (begin
              (set! (-> replica darkjak stage) (the-as darkjak-stage stage))
