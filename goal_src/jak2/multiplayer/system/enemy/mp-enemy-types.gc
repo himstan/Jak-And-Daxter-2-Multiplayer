@@ -157,7 +157,9 @@
   (wait-to-walk 117)
   (walking 118)
   (walking-attack 119)
-  (turning 120))
+  (turning 120)
+  (ambush-fly 121)
+  (ambush-attack 122))
 
 (deftype mp-enemy-auth-record (structure)
   ((aid                         uint32)

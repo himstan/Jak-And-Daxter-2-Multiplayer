@@ -14,6 +14,18 @@
     #f
     (call-parent-method this attacker event-block)))
 
+(defun hover-enemy-finish-replica-ambush! ((this hover-enemy) (target-state symbol))
+  (when (and (mp-session-in-game?)
+             (not (mp-enemy-authoritative? this))
+             (case target-state
+               (('dormant 'dormant-aware 'ambush) #f)
+               (else #t)))
+    (hover-enemy-method-141 this 1.0)
+    (if (logtest? (-> this enemy-flags) (enemy-flag vulnerable-backup))
+        (logior! (-> this enemy-flags) (enemy-flag vulnerable))
+        (logclear! (-> this enemy-flags) (enemy-flag vulnerable))))
+  (none))
+
 (defmethod general-event-handler ((this hover-enemy) (arg0 process) (arg1 int) (arg2 symbol) (arg3 event-message-block))
   "Handles various events for the enemy
    @TODO - unsure if there is a pattern for the events and this should have a more specific name"
@@ -71,6 +83,10 @@
            v0-7
            )
          )
+       )
+      (('go-state)
+       (hover-enemy-finish-replica-ambush! this (the-as symbol (-> arg3 param 0)))
+       ((method-of-type enemy general-event-handler) this arg0 arg1 arg2 arg3)
        )
       (('get-hover-nav-sphere)
        (if (not (and (-> this next-state) (let ((v1-49 (-> this next-state name)))

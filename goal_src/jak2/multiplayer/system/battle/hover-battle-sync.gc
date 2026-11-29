@@ -1,9 +1,11 @@
 ;;-*-Lisp-*-
 (in-package goal)
 
-(define *owned-hover-battle-aids* (new 'static 'boxed-array :type uint32 18936 18937 18939))
+(define *owned-hover-battle-aids* (new 'static 'boxed-array :type uint32 18936 18937 18939 23000))
 
-(define-perm *hover-battle-owners* (array int8) (new 'static 'boxed-array :type int8 -1 -1 -1))
+(define *drill-first-guard-aids* (new 'static 'boxed-array :type uint32 23000 23002 23004 23005 23006 23007 23008))
+
+(define-perm *hover-battle-owners* (array int8) (new 'static 'boxed-array :type int8 -1 -1 -1 -1))
 
 (defun hover-battle-index ((aid uint))
   (dotimes (index (-> *owned-hover-battle-aids* length))
@@ -33,10 +35,17 @@
   (let ((index (hover-battle-process-index manager)))
     (and (mp-session-in-game?) (>= index 0) (< (hover-battle-owner index) 0))))
 
+(defun hover-battle-member-index ((proc enemy))
+  (when (nonnull? (-> proc entity))
+    (dotimes (index (-> *drill-first-guard-aids* length))
+      (when (= (-> proc entity aid) (-> *drill-first-guard-aids* index))
+        (return (hover-battle-index (-> *drill-first-guard-aids* 0))))))
+  -1)
+
 (defun hover-battle-enemy-owner ((proc enemy))
-  (let ((manager (if (nonnull? (-> proc parent)) (as-type (ppointer->process (-> proc parent)) process) (the-as process #f))))
-    (let ((index (hover-battle-process-index manager)))
-      (if (< index 0) -1 (hover-battle-owner index)))))
+  (let* ((manager (if (nonnull? (-> proc parent)) (as-type (ppointer->process (-> proc parent)) process) (the-as process #f)))
+         (index (max (hover-battle-process-index manager) (hover-battle-member-index proc))))
+    (if (< index 0) -1 (hover-battle-owner index))))
 
 (defun hover-battle-spawn-source? ((manager-aid uint) (player-slot uint))
   (let ((index (hover-battle-index manager-aid)))
@@ -60,12 +69,12 @@
   (send-hover-battle-owner! (-> *owned-hover-battle-aids* index) owner)
   (none))
 
-(defun claim-hover-battle! ((manager process))
-  (let ((index (hover-battle-process-index manager)))
+(defun claim-hover-battle! ((aid uint))
+  (let ((index (hover-battle-index aid)))
     (when (and (mp-session-in-game?) (>= index 0) (< (hover-battle-owner index) 0))
       (if (mp-session-host?)
           (grant-hover-battle! index (the int (mp-local-player-slot)))
-          (send-hover-battle-owner! (-> *owned-hover-battle-aids* index) (the int (mp-local-player-slot))))))
+          (send-hover-battle-owner! aid (the int (mp-local-player-slot))))))
   (none))
 
 (defun receive-hover-battle-owner! ((evt hover-battle-owner-event))

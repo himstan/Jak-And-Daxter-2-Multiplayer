@@ -156,7 +156,8 @@
   :event (behavior ((proc process) (argc int) (message symbol) (block event-message-block))
     (case message
       (('trigger)
-       (claim-hover-battle! self)
+       (if (nonnull? (-> self entity))
+           (claim-hover-battle! (-> self entity aid)))
        (go-virtual spawning)
        )
       (else

@@ -120,6 +120,8 @@
       (('walking) (the-as uint32 (mp-enemy-state-id walking)))
       (('walking-attack) (the-as uint32 (mp-enemy-state-id walking-attack)))
       (('turning) (the-as uint32 (mp-enemy-state-id turning)))
+      (('ambush-fly) (the-as uint32 (mp-enemy-state-id ambush-fly)))
+      (('ambush-attack) (the-as uint32 (mp-enemy-state-id ambush-attack)))
       (else (the-as uint32 0)))))
 
 (defun mp-enemy-get-state-from-id ((id uint))
@@ -244,4 +246,6 @@
     (((mp-enemy-state-id walking)) 'walking)
     (((mp-enemy-state-id walking-attack)) 'walking-attack)
     (((mp-enemy-state-id turning)) 'turning)
+    (((mp-enemy-state-id ambush-fly)) 'ambush-fly)
+    (((mp-enemy-state-id ambush-attack)) 'ambush-attack)
     (else 'active)))
