@@ -45,7 +45,7 @@
 
 (defun play-run-restart-sound! ()
   (when (nonnull? *setting-control*)
-    (play-sound-file "jad2mp/hc-reset.mp3" (the int (/ (* 100.0 (-> *setting-control* user-current sfx-volume)) 4))))
+    (play-sound-file "jad2mp/hc-reset.mp3" (the int (/ (* 100.0 (-> *setting-control* user-default sfx-volume)) 4))))
   (none))
 
 (defun start-run-restart! ()
