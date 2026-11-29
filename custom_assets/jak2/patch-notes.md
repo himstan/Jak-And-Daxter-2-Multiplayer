@@ -1,3 +1,28 @@
+# 0.4.0
+-# Released 2026 November 30
+## Added
+- **Daxter Rework**: Daxter now should feel like as if you were playing as Jak
+  - **Light Daxter**: Daxter got to discover his Precursor powers a bit early
+  - **Use guns on Jak's shoulder**: Daxter can now aim and shoot from a Jak's shoulder
+  - **Daxter in Titan Suit**: Daxter can now pilot the Titan suit also
+- **Game Modifier**: Some foundation has been laid down for supporting modifiers
+  - **HardKor**: If you die, you stay dead, if every player dies during the session, the game save resets
+  - **Die Together**: If one of you die, everyone dies, fun to combo with HC
+  - **Hero Mode**: This isn't new, but Hero Mode is a modifier now also
+## Changed
+- **Quit to Lobby**: The Host can send the session back to the Lobby, no longer needs a re-host
+- **Host Game/Lobby UI**: The UI has been reworked to support the modifiers and the game modes in the future
+- **Hints in Tomb**: In the left wing some text is displayed now when doors are closed
+- **Switch character in Tomb**: If the boulder chase is blocked because you don't have the needed character, now you will be prompted to switch
+- **Nametags**: Removed shadow from the player nametags
+## Fixed
+- **Titan Suit disappearing**: If a player leaves while in a titan suit, it not longer disappears
+- **Destroy eggs at drill platform**: 
+  - Players visibly leave the turret now
+  - Turret explosions are synced 
+  - No longer shows 0 eggs when you're not even in a turret
+- **And more small stuff...**
+
 # 0.3.3
 -# Released 2026 November 19
 ## Added
