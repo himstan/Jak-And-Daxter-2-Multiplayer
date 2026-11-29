@@ -441,7 +441,7 @@
   (let ((s3-0 (new-stack-vector0))
         (s4-0 (new 'stack-no-clear 'vector))
         (s5-0 (new 'stack-no-clear 'vector))
-        (fov-scale (/ (tan (* 0.5 11650.845)) (tan (* 0.5 (-> *math-camera* fov)))))
+        (fov-scale (camera-fov-scale))
         )
     (+! (-> s3-0 y) -8.0)
     (case (get-aspect-ratio)

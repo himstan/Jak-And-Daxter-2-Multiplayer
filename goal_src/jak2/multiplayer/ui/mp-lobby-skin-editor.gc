@@ -219,9 +219,11 @@
   (when (and *mp-player-color-progress* (nonzero? *mp-player-color-progress*))
     (let ((preview-process (mp-player-color-progress-preview-process)))
       (when (and preview-process (nonzero? preview-process))
-        (let ((preview-root (-> preview-process root))
-              (preview-draw (-> preview-process draw))
-              (preview-scale (mp-player-color-progress-preview-scale (-> *mp-player-color-progress* preview-character))))
+        (let* ((preview-root (-> preview-process root))
+               (preview-draw (-> preview-process draw))
+               (fov-compensation (/ 1.0 (camera-fov-scale)))
+               (preview-scale (* fov-compensation
+                                 (mp-player-color-progress-preview-scale (-> *mp-player-color-progress* preview-character)))))
           (when (and preview-root (nonzero? preview-root))
             (set-vector! (-> preview-root scale)
                          (* preview-scale MP_PLAYER_COLOR_PREVIEW_XZ_SCALE)
@@ -229,8 +231,8 @@
                          (* preview-scale MP_PLAYER_COLOR_PREVIEW_XZ_SCALE)
                          1.0)
             (set-vector! (-> preview-root trans)
-                         MP_PLAYER_COLOR_PREVIEW_X
-                         MP_PLAYER_COLOR_PREVIEW_Y
+                         (* fov-compensation MP_PLAYER_COLOR_PREVIEW_X)
+                         (* fov-compensation MP_PLAYER_COLOR_PREVIEW_Y)
                          MP_PLAYER_COLOR_PREVIEW_Z
                          1.0)
             (quaternion-rotate-y! (-> preview-root quat)
