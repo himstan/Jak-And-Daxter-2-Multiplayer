@@ -218,6 +218,7 @@ core::WorldState read_world(const MPWorldSyncStateGOAL& source) {
   std::ranges::copy(source.completed_task_mask, result.completed_task_mask.begin());
   result.modifiers = source.modifiers;
   result.game_mode = source.game_mode;
+  result.hoverless = source.hoverless != 0;
   result.summary = core::printable_game_summary({source.summary, strnlen(source.summary, sizeof(source.summary))});
   return result;
 }
@@ -523,6 +524,7 @@ void write_world(const core::WorldState& source, MPWorldSyncStateGOAL& destinati
   std::ranges::copy(source.completed_task_mask, std::begin(destination.completed_task_mask));
   destination.modifiers = source.modifiers;
   destination.game_mode = source.game_mode;
+  destination.hoverless = source.hoverless;
   std::ranges::fill(destination.summary, '\0');
   std::ranges::copy(source.summary.substr(0, sizeof(destination.summary) - 1), destination.summary);
 }
@@ -787,7 +789,8 @@ bool read_preferences(const uint32_t address, MultiplayerPreferences& preference
   const auto* source = goal_ptr<MultiplayerPreferencesGOAL>(address);
   MultiplayerPreferences parsed;
   if (!source || source->automatic_port_mapping > 1 || source->player_collision > 1 ||
-      source->friendly_fire > 1 || source->player_map_marker > 1 || source->steam_integration > 1 ||
+      source->friendly_fire > 1 || source->hoverless > 1 || source->player_map_marker > 1 ||
+      source->steam_integration > 1 ||
       source->nametag_visibility > static_cast<uint8_t>(PlayerNametagVisibility::OFF) ||
       source->host_visibility > static_cast<uint8_t>(HostVisibility::LAN_ONLY) ||
       (source->debug_permissions & ~core::kDebugPermissionMask) != 0 ||
@@ -803,6 +806,7 @@ bool read_preferences(const uint32_t address, MultiplayerPreferences& preference
   parsed.automatic_port_mapping = source->automatic_port_mapping != 0;
   parsed.player_collision = source->player_collision != 0;
   parsed.friendly_fire = source->friendly_fire != 0;
+  parsed.hoverless = source->hoverless != 0;
   parsed.nametag_visibility = static_cast<PlayerNametagVisibility>(source->nametag_visibility);
   parsed.player_map_marker = source->player_map_marker != 0;
   parsed.host_visibility = static_cast<HostVisibility>(source->host_visibility);
@@ -834,6 +838,7 @@ bool write_preferences(const uint32_t address, const MultiplayerPreferences& pre
   destination->automatic_port_mapping = preferences.automatic_port_mapping;
   destination->player_collision = preferences.player_collision;
   destination->friendly_fire = preferences.friendly_fire;
+  destination->hoverless = preferences.hoverless;
   destination->nametag_visibility = static_cast<uint8_t>(preferences.nametag_visibility);
   destination->player_map_marker = preferences.player_map_marker;
   destination->host_visibility = static_cast<uint8_t>(preferences.host_visibility);

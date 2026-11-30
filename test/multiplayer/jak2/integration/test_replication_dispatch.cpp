@@ -84,6 +84,7 @@ TEST(Jak2AdapterIntegration, LivePlayerRulesAreHostOwnedAndSurviveWorldAndDelaye
   const PlayerRulesState rules = {.respawn_delay_seconds = 0,
                                   .player_collision = true,
                                   .friendly_fire = true,
+                                  .hoverless = true,
                                   .debug_permissions = kDebugPermissionMask};
   EXPECT_FALSE(state.apply(rules, from(1, 2)));
   ASSERT_TRUE(state.apply(rules, from(0, 2, true)));

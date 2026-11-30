@@ -263,6 +263,9 @@ void parse_preferences_root(const json& root, MultiplayerPreferences& parsed, bo
     if (root.contains("friendly_fire") && root.at("friendly_fire").is_boolean()) {
       parsed.friendly_fire = root.at("friendly_fire").get<bool>();
     }
+    if (root.contains("hoverless") && root.at("hoverless").is_boolean()) {
+      parsed.hoverless = root.at("hoverless").get<bool>();
+    }
     if (root.contains("player_map_marker") && root.at("player_map_marker").is_boolean()) {
       parsed.player_map_marker = root.at("player_map_marker").get<bool>();
     }
@@ -393,6 +396,7 @@ void save_multiplayer_preferences() {
   root["player_texture_groups"] = std::move(texture_groups);
   root["player_collision"] = g_preferences.player_collision;
   root["friendly_fire"] = g_preferences.friendly_fire;
+  root["hoverless"] = g_preferences.hoverless;
   root["player_map_marker"] = g_preferences.player_map_marker;
   root["nametag_visibility"] = static_cast<uint8_t>(g_preferences.nametag_visibility);
   root["respawn_delay_seconds"] = g_preferences.respawn_delay_seconds;
@@ -500,7 +504,7 @@ bool can_edit_multiplayer_preferences(const MultiplayerPreferences& previous,
           (next.host_visibility == HostVisibility::LAN_ONLY))
     return false;
   return session.role == SessionRole::HOST ||
-         (previous.friendly_fire == next.friendly_fire &&
+         (previous.friendly_fire == next.friendly_fire && previous.hoverless == next.hoverless &&
           previous.player_collision == next.player_collision &&
           previous.respawn_delay_seconds == next.respawn_delay_seconds &&
           previous.host_visibility == next.host_visibility);

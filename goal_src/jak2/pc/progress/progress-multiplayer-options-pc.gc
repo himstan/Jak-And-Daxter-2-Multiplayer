@@ -92,12 +92,14 @@
     (case field
       ((0) (return (the int (-> *mp-world-state* friendly-fire))))
       ((1) (return (the int (-> *mp-world-state* player-collision))))
-      ((2) (return (the int (-> *mp-world-state* respawn-delay-seconds))))))
+      ((2) (return (the int (-> *mp-world-state* respawn-delay-seconds))))
+      ((3) (return (the int (-> *mp-world-state* hoverless))))))
   (when (nonnull? *multiplayer-preferences*)
     (case field
       ((0) (return (the int (-> *multiplayer-preferences* friendly-fire))))
       ((1) (return (the int (-> *multiplayer-preferences* player-collision))))
-      ((2) (return (the int (-> *multiplayer-preferences* respawn-delay-seconds))))))
+      ((2) (return (the int (-> *multiplayer-preferences* respawn-delay-seconds))))
+      ((3) (return (the int (-> *multiplayer-preferences* hoverless))))))
   0)
 
 (define *host-visibility-labels*
@@ -131,9 +133,11 @@
 
 (defun set-host-rule-flag! ((field int) (value symbol))
   (when (nonnull? *multiplayer-preferences*)
-    (if (zero? field)
-      (set! (-> *multiplayer-preferences* friendly-fire) (the-as uint8 (if value 1 0)))
-      (set! (-> *multiplayer-preferences* player-collision) (the-as uint8 (if value 1 0))))
+    (let ((flag (the-as uint8 (if value 1 0))))
+      (case field
+        ((0) (set! (-> *multiplayer-preferences* friendly-fire) flag))
+        ((1) (set! (-> *multiplayer-preferences* player-collision) flag))
+        ((3) (set! (-> *multiplayer-preferences* hoverless) flag))))
     (save-multiplayer-preferences!))
   (none))
 
@@ -307,6 +311,13 @@
         :falsey-text (text-id progress-off)
         :get-value-fn (lambda () (= (get-host-rule-value 1) 1))
         :on-confirm (lambda ((value symbol)) (set-host-rule-flag! 1 value)))
+      (new 'static 'menu-generic-boolean-option
+        :should-disable? (lambda () (not (can-edit-host-options?)))
+        :name (text-id progress-multiplayer-hoverless)
+        :truthy-text (text-id progress-on)
+        :falsey-text (text-id progress-off)
+        :get-value-fn (lambda () (= (get-host-rule-value 3) 1))
+        :on-confirm (lambda ((value symbol)) (set-host-rule-flag! 3 value)))
       (new 'static 'menu-generic-text-field-option
         :should-disable? (lambda () (or (not (can-edit-host-options?)) (modifiers-disable-respawn?)))
         :name (text-id progress-multiplayer-respawn-delay)

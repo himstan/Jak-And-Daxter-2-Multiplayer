@@ -1085,6 +1085,7 @@
   (tutorial-light #x100150)
   (progress-quit-to-lobby #x100151)
   (progress-game-info-confirm #x100152)
+  (progress-multiplayer-hoverless #x100153)
   )
 
 ;; ---text-id

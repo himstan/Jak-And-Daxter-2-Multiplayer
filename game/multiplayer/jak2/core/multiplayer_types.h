@@ -375,6 +375,7 @@ struct PlayerRulesState {
   uint16_t respawn_delay_seconds = kDefaultRespawnDelaySeconds;
   bool player_collision = false;
   bool friendly_fire = false;
+  bool hoverless = false;
   uint8_t debug_permissions = 0;
   uint32_t modifiers = 0;
   uint8_t game_mode = 0;
@@ -396,6 +397,7 @@ struct WorldState {
   uint16_t respawn_delay_seconds = kDefaultRespawnDelaySeconds;
   bool player_collision = false;
   bool friendly_fire = false;
+  bool hoverless = false;
   bool hero_mode = false;
   uint8_t debug_permissions = 0;
   std::array<uint8_t, 64> task_mask = {};
@@ -410,6 +412,7 @@ inline PlayerRulesState player_rules(const WorldState& world) {
   return {.respawn_delay_seconds = world.respawn_delay_seconds,
           .player_collision = world.player_collision,
           .friendly_fire = world.friendly_fire,
+          .hoverless = world.hoverless,
           .debug_permissions = world.debug_permissions,
           .modifiers = world.modifiers,
           .game_mode = world.game_mode,
@@ -420,6 +423,7 @@ inline void apply_player_rules(WorldState& world, const PlayerRulesState& rules)
   world.respawn_delay_seconds = rules.respawn_delay_seconds;
   world.player_collision = rules.player_collision;
   world.friendly_fire = rules.friendly_fire;
+  world.hoverless = rules.hoverless;
   world.debug_permissions = rules.debug_permissions;
   world.modifiers = rules.modifiers;
   world.game_mode = rules.game_mode;

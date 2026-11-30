@@ -611,6 +611,7 @@ TEST(Jak2Protocol, PlayerRulesRoundTripOnlyInBootstrap) {
         world.respawn_delay_seconds = delay;
         world.player_collision = collision;
         world.friendly_fire = friendly;
+        world.hoverless = !friendly;
         world.debug_permissions = jak2::core::kDebugPermissionMask;
         world.modifiers = 0x80000003u;
         world.game_mode = 3;
@@ -629,6 +630,7 @@ TEST(Jak2Protocol, PlayerRulesRoundTripOnlyInBootstrap) {
         without_rules.respawn_delay_seconds = jak2::core::kDefaultRespawnDelaySeconds;
         without_rules.player_collision = false;
         without_rules.friendly_fire = false;
+        without_rules.hoverless = false;
         without_rules.debug_permissions = 0;
         without_rules.modifiers = 0;
         without_rules.game_mode = 0;
@@ -639,7 +641,7 @@ TEST(Jak2Protocol, PlayerRulesRoundTripOnlyInBootstrap) {
         bootstrap.world = world;
         bytes = platform::wire::encode_packet(jak2::wire::to_packet(bootstrap));
         ASSERT_TRUE(bytes);
-        EXPECT_EQ(bytes->size(), 235u + world.summary.size());
+        EXPECT_EQ(bytes->size(), 236u + world.summary.size());
         auto initial = platform::wire::decode_packet<jak2::wire::BootstrapStatePacket>(*bytes);
         ASSERT_TRUE(initial);
         jak2::core::BootstrapState restored;
@@ -647,12 +649,16 @@ TEST(Jak2Protocol, PlayerRulesRoundTripOnlyInBootstrap) {
         EXPECT_EQ(restored.world.respawn_delay_seconds, delay);
         EXPECT_EQ(restored.world.player_collision, collision);
         EXPECT_EQ(restored.world.friendly_fire, friendly);
+        EXPECT_EQ(restored.world.hoverless, !friendly);
         EXPECT_EQ(restored.world.debug_permissions, jak2::core::kDebugPermissionMask);
         EXPECT_EQ(restored.world.modifiers, world.modifiers);
         EXPECT_EQ(restored.world.game_mode, 3);
         EXPECT_EQ(restored.world.summary, world.summary);
         auto invalid = *initial;
         invalid.friendly_fire = 2;
+        EXPECT_FALSE(platform::wire::encode_packet(invalid));
+        invalid = *initial;
+        invalid.hoverless = 2;
         EXPECT_FALSE(platform::wire::encode_packet(invalid));
         invalid = *initial;
         invalid.debug_permissions = jak2::core::kDebugPermissionMask + 1;
@@ -742,13 +748,14 @@ TEST(Jak2Protocol, PlayerRulesPacketIsCompactAndRejectsMalformedFlags) {
     const jak2::core::PlayerRulesState rules = {.respawn_delay_seconds = delay,
                                                 .player_collision = true,
                                                 .friendly_fire = false,
+                                                .hoverless = true,
                                                 .debug_permissions = 0x05,
                                                 .modifiers = 0xffffffffu,
                                                 .game_mode = 1,
                                                 .summary = "New Game - Slot 1"};
     const auto bytes = platform::wire::encode_packet(jak2::wire::to_packet(rules));
     ASSERT_TRUE(bytes);
-    ASSERT_EQ(bytes->size(), 11u + rules.summary.size());
+    ASSERT_EQ(bytes->size(), 12u + rules.summary.size());
     const auto decoded = platform::wire::decode_packet<jak2::wire::PlayerRulesPacket>(*bytes);
     ASSERT_TRUE(decoded);
     jak2::core::PlayerRulesState restored;
@@ -767,7 +774,10 @@ TEST(Jak2Protocol, PlayerRulesPacketIsCompactAndRejectsMalformedFlags) {
     malformed[3] = 2;
     EXPECT_FALSE(platform::wire::decode_packet<jak2::wire::PlayerRulesPacket>(malformed));
     malformed = *bytes;
-    malformed[4] = jak2::core::kDebugPermissionMask + 1;
+    malformed[4] = 2;
+    EXPECT_FALSE(platform::wire::decode_packet<jak2::wire::PlayerRulesPacket>(malformed));
+    malformed = *bytes;
+    malformed[5] = jak2::core::kDebugPermissionMask + 1;
     EXPECT_FALSE(platform::wire::decode_packet<jak2::wire::PlayerRulesPacket>(malformed));
   }
 }

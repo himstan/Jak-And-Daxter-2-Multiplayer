@@ -6,7 +6,8 @@ namespace multiplayer::jak2::wire {
 
 bool validate_packet(const BootstrapStatePacket& packet) {
   return (!packet.player_data || core::valid_player_data(*packet.player_data)) &&
-         packet.player_collision <= 1 && packet.friendly_fire <= 1 && packet.hero_mode <= 1 &&
+         packet.player_collision <= 1 && packet.friendly_fire <= 1 && packet.hoverless <= 1 &&
+         packet.hero_mode <= 1 &&
          (packet.debug_permissions & ~core::kDebugPermissionMask) == 0 &&
          core::valid_game_summary(packet.summary) &&
          std::isfinite(packet.money) &&
@@ -47,6 +48,7 @@ BootstrapStatePacket to_packet(const core::BootstrapState& state) {
   packet.respawn_delay_seconds = state.world.respawn_delay_seconds;
   packet.player_collision = state.world.player_collision;
   packet.friendly_fire = state.world.friendly_fire;
+  packet.hoverless = state.world.hoverless;
   packet.hero_mode = state.world.hero_mode;
   packet.debug_permissions = state.world.debug_permissions;
   packet.modifiers = state.world.modifiers;
@@ -79,6 +81,7 @@ void from_packet(const BootstrapStatePacket& packet, core::BootstrapState& state
   state.world.respawn_delay_seconds = packet.respawn_delay_seconds;
   state.world.player_collision = packet.player_collision != 0;
   state.world.friendly_fire = packet.friendly_fire != 0;
+  state.world.hoverless = packet.hoverless != 0;
   state.world.hero_mode = packet.hero_mode != 0;
   state.world.debug_permissions = packet.debug_permissions;
   state.world.modifiers = packet.modifiers;

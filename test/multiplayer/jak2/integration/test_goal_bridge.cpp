@@ -351,7 +351,8 @@ TEST(Jak2GoalBridge, NativeEventDefinitionsMatchEveryGoalIdAndPayloadSize) {
            {"player-map-marker", offsetof(MultiplayerPreferencesGOAL, player_map_marker)},
            {"host-visibility", offsetof(MultiplayerPreferencesGOAL, host_visibility)},
            {"steam-integration", offsetof(MultiplayerPreferencesGOAL, steam_integration)},
-           {"debug-permissions", offsetof(MultiplayerPreferencesGOAL, debug_permissions)}}) {
+           {"debug-permissions", offsetof(MultiplayerPreferencesGOAL, debug_permissions)},
+           {"hoverless", offsetof(MultiplayerPreferencesGOAL, hoverless)}}) {
     EXPECT_EQ(types.lookup_field_info("multiplayer-preferences", field).field.offset(), offset);
   }
   load_types("multiplayer/event/mp-event-h.gc");
@@ -373,6 +374,8 @@ TEST(Jak2GoalBridge, NativeEventDefinitionsMatchEveryGoalIdAndPayloadSize) {
             offsetof(MPWorldSyncStateGOAL, hero_mode));
   EXPECT_EQ(types.lookup_field_info("mp-world-sync-state", "debug-permissions").field.offset(),
             offsetof(MPWorldSyncStateGOAL, debug_permissions));
+  EXPECT_EQ(types.lookup_field_info("mp-world-sync-state", "hoverless").field.offset(),
+            offsetof(MPWorldSyncStateGOAL, hoverless));
   const auto& permissions = types.try_enum_lookup("debug-permission")->entries();
   EXPECT_EQ((1u << permissions.size()) - 1u,
             static_cast<unsigned>(multiplayer::jak2::core::kDebugPermissionMask));
@@ -1623,6 +1626,7 @@ TEST(Jak2GoalBridge, PreferencesSnapshotRoundTripsAndPersistsTogether) {
   preferences.automatic_port_mapping = false;
   preferences.player_collision = true;
   preferences.friendly_fire = true;
+  preferences.hoverless = true;
   preferences.nametag_visibility = PlayerNametagVisibility::OFF;
   preferences.host_visibility = HostVisibility::LAN_ONLY;
   preferences.steam_integration = true;
@@ -1638,6 +1642,7 @@ TEST(Jak2GoalBridge, PreferencesSnapshotRoundTripsAndPersistsTogether) {
   EXPECT_EQ(state.automatic_port_mapping, 0);
   EXPECT_EQ(state.player_collision, 1);
   EXPECT_EQ(state.friendly_fire, 1);
+  EXPECT_EQ(state.hoverless, 1);
   EXPECT_EQ(state.nametag_visibility, static_cast<uint8_t>(PlayerNametagVisibility::OFF));
   EXPECT_EQ(state.player_map_marker, 0);
   EXPECT_EQ(state.host_visibility, static_cast<uint8_t>(HostVisibility::LAN_ONLY));
@@ -1663,6 +1668,7 @@ TEST(Jak2GoalBridge, PreferencesSnapshotRoundTripsAndPersistsTogether) {
   EXPECT_FALSE(restored.automatic_port_mapping);
   EXPECT_TRUE(restored.player_collision);
   EXPECT_TRUE(restored.friendly_fire);
+  EXPECT_TRUE(restored.hoverless);
   EXPECT_EQ(restored.nametag_visibility, PlayerNametagVisibility::OFF);
   EXPECT_FALSE(restored.player_map_marker);
   EXPECT_EQ(restored.host_visibility, HostVisibility::LAN_ONLY);
@@ -1674,6 +1680,7 @@ TEST(Jak2GoalBridge, PreferencesSnapshotRoundTripsAndPersistsTogether) {
       parse_commented_json(file_util::read_text_file(preferences_root.path()), "preferences.json");
   EXPECT_FALSE(root.contains("preferred_character"));
   EXPECT_EQ(root.at("debug_permissions"), 0x06);
+  EXPECT_EQ(root.at("hoverless"), true);
   for (const auto invalid : {"8", "-1", "true", "\"6\""}) {
     EXPECT_EQ(parse_multiplayer_preferences("{\"debug_permissions\":" + std::string(invalid) + "}")
                   .debug_permissions,
@@ -1691,7 +1698,8 @@ TEST(Jak2GoalBridge, PreferencesSnapshotRejectsInvalidBuffersAndFlags) {
   values.room_code = "ABC123";
   ASSERT_TRUE(multiplayer::jak2::bridge::write_preferences(0x11000, values));
   for (uint8_t* flag : {&state.automatic_port_mapping, &state.player_collision,
-                        &state.friendly_fire, &state.player_map_marker, &state.steam_integration}) {
+                        &state.friendly_fire, &state.hoverless, &state.player_map_marker,
+                        &state.steam_integration}) {
     const auto saved = *flag;
     *flag = 2;
     EXPECT_FALSE(multiplayer::jak2::bridge::read_preferences(0x11000, values));
@@ -1722,6 +1730,7 @@ TEST(Jak2GoalBridge, PlayerRulesAndTaskCompletionCrossTheWorldBridge) {
   state.local.world.respawn_delay_seconds = 0;
   state.local.world.player_collision = 1;
   state.local.world.friendly_fire = 1;
+  state.local.world.hoverless = 1;
   state.local.world.hero_mode = 1;
   state.local.world.debug_permissions = 0xff;
   state.local.world.completed_task_mask[0] = 0x02;
@@ -1733,6 +1742,7 @@ TEST(Jak2GoalBridge, PlayerRulesAndTaskCompletionCrossTheWorldBridge) {
   EXPECT_EQ(local->world.respawn_delay_seconds, 0);
   EXPECT_TRUE(local->world.player_collision);
   EXPECT_TRUE(local->world.friendly_fire);
+  EXPECT_TRUE(local->world.hoverless);
   EXPECT_TRUE(local->world.hero_mode);
   EXPECT_EQ(local->world.debug_permissions, multiplayer::jak2::core::kDebugPermissionMask);
   EXPECT_EQ(local->world.completed_task_mask.front(), 0x02);
@@ -1741,6 +1751,7 @@ TEST(Jak2GoalBridge, PlayerRulesAndTaskCompletionCrossTheWorldBridge) {
   remote->world = local->world;
   remote->world.respawn_delay_seconds = 65535;
   remote->world.friendly_fire = false;
+  remote->world.hoverless = false;
   remote->world.hero_mode = false;
   remote->world.debug_permissions = 0x02;
   remote->world.completed_task_mask.front() = 0;
@@ -1751,6 +1762,7 @@ TEST(Jak2GoalBridge, PlayerRulesAndTaskCompletionCrossTheWorldBridge) {
   EXPECT_EQ(state.remote.world.respawn_delay_seconds, 65535);
   EXPECT_EQ(state.remote.world.player_collision, 1);
   EXPECT_EQ(state.remote.world.friendly_fire, 0);
+  EXPECT_EQ(state.remote.world.hoverless, 0);
   EXPECT_EQ(state.remote.world.hero_mode, 0);
   EXPECT_EQ(state.remote.world.debug_permissions, 0x02);
   EXPECT_EQ(state.remote.world.completed_task_mask[0], 0);

@@ -33,6 +33,7 @@ struct BootstrapStatePacket : platform::wire::Packet<BootstrapStatePacket, Packe
   uint16_t respawn_delay_seconds = core::kDefaultRespawnDelaySeconds;
   uint8_t player_collision = 0;
   uint8_t friendly_fire = 0;
+  uint8_t hoverless = 0;
   uint8_t hero_mode = 0;
   uint8_t debug_permissions = 0;
   uint32_t modifiers = 0;
@@ -91,6 +92,7 @@ bool serialize_fields(Stream& stream, PacketT&& packet) {
          platform::wire::serialize_u16(stream, packet.respawn_delay_seconds) &&
          platform::wire::serialize_u8(stream, packet.player_collision) &&
          platform::wire::serialize_u8(stream, packet.friendly_fire) &&
+         platform::wire::serialize_u8(stream, packet.hoverless) &&
          platform::wire::serialize_u8(stream, packet.hero_mode) &&
          platform::wire::serialize_u8(stream, packet.debug_permissions) &&
          platform::wire::serialize_u32(stream, packet.modifiers) &&

@@ -21,7 +21,8 @@ struct MultiplayerPreferencesGOAL {
   uint8_t host_visibility;
   uint8_t steam_integration;
   uint8_t debug_permissions;
+  uint8_t hoverless;
 };
 #pragma pack(pop)
 
-static_assert(sizeof(MultiplayerPreferencesGOAL) == 278);
+static_assert(sizeof(MultiplayerPreferencesGOAL) == 279);

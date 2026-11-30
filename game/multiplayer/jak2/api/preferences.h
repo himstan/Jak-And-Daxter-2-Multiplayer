@@ -28,6 +28,7 @@ struct MultiplayerPreferences {
   bool steam_integration = false;
   bool player_collision = false;
   bool friendly_fire = false;
+  bool hoverless = false;
   bool player_map_marker = true;
   PlayerNametagVisibility nametag_visibility = PlayerNametagVisibility::HOLD;
   uint8_t session_player_limit = 2;

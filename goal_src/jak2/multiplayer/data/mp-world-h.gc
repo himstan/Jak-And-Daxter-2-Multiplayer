@@ -34,8 +34,9 @@
    (completed-task-mask   uint8 GAME_TASK_COMPLETION_MASK_SIZE)
    (modifiers             uint32)
    (game-mode             uint8)
+   (hoverless             uint8)
    (summary               uint8 GAME_SUMMARY_BYTES))
-  :size-assert 233)
+  :size-assert 234)
 
 (deftype mp-bootstrap-sync-state (structure)
   ((phase                  uint32)

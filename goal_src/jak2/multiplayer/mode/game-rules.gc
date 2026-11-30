@@ -31,7 +31,12 @@
             'game-rule
             :name (text-id progress-multiplayer-respawn-delay)
             :value (lambda () (the int (-> *mp-world-state* respawn-delay-seconds)))
-            :text (lambda ((value int)) (respawn-text value)))))
+            :text (lambda ((value int)) (respawn-text value)))
+       (new 'static
+            'game-rule
+            :name (text-id progress-multiplayer-hoverless)
+            :value (lambda () (the int (-> *mp-world-state* hoverless)))
+            :text (lambda ((value int)) (switch-text value)))))
 
 (defun game-rule-count ((mode game-mode))
   (+ (-> *session-rules* length) (if (nonnull? mode (-> mode rules)) (-> mode rules length) 0)))
