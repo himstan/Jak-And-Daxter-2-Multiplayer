@@ -23,6 +23,20 @@
         (return #t))))
   #f)
 
+(defun modifiers-hold-endlessfall? ()
+  (when (nonnull? *game-mode* (-> *game-mode* modifiers))
+    (doarray (modifier (-> *game-mode* modifiers))
+      (when (and (modifier-on? modifier) (nonnull? (-> modifier holds-endlessfall?)) ((-> modifier holds-endlessfall?)))
+        (return #t))))
+  #f)
+
+(defun attach-modifiers! ((player target))
+  (when (and (nonnull? player) (nonnull? *game-mode* (-> *game-mode* modifiers)))
+    (doarray (modifier (-> *game-mode* modifiers))
+      (when (and (modifier-on? modifier) (nonnull? (-> modifier attach)))
+        ((-> modifier attach) player))))
+  (none))
+
 (defun restore-saved-modifiers! ((save-slot int))
   (set! *game-modifiers* (pc-multi-saved-modifiers (the uint save-slot)))
   (when (nonnull? *game-mode* (-> *game-mode* modifiers))
@@ -35,6 +49,39 @@
     (set! *local-eliminated?* (and (modifiers-disable-respawn?) (nonzero? (pc-multi-saved-local-dead))))
     (if *local-eliminated?*
       (announce-local-death!)))
+  (none))
+
+(define *cli-modifier-name* (new 'global 'string 32 (the-as string #f)))
+
+(defun modifier-named ((name string))
+  (when (nonnull? *game-mode* (-> *game-mode* modifiers))
+    (doarray (modifier (-> *game-mode* modifiers))
+      (when (and (nonnull? (-> modifier key)) (string= name (-> modifier key)))
+        (return modifier))))
+  (the-as game-modifier #f))
+
+(defun enable-cli-modifier! ((name string))
+  (let ((modifier (modifier-named name)))
+    (cond
+      ((zero? (length name)))
+      (modifier (logior! *game-modifiers* (ash 1 (-> modifier bit))))
+      (else (log 'warn "[Modifiers] Unknown -modifiers entry ~S.~%" name))))
+  (none))
+
+(defun enable-modifier-list! ((names string))
+  (let ((name (clear *cli-modifier-name*)))
+    (when (nonnull? names)
+      (dotimes (index (+ (length names) 1))
+        (let ((char (-> names data index))
+              (end (length name)))
+          (cond
+            ((or (zero? char) (= char #\,))
+             (string-strip-whitespace! name)
+             (enable-cli-modifier! name)
+             (clear name))
+            ((< end (+ (-> name allocated-length) -1))
+             (set! (-> name data end) char)
+             (set! (-> name data (+ end 1)) 0)))))))
   (none))
 
 (defun modifier-color ((modifier game-modifier) (base font-color))

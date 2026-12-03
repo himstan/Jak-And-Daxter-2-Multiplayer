@@ -819,7 +819,9 @@
                            )
                    )
              (label cfg-21)
-             (or v1-38 (not (time-elapsed? (-> self state-time) (seconds 2))))
+             (or v1-38
+                 (not (time-elapsed? (-> self state-time) (seconds 2)))
+                 (and (chain-warp-pending?) (not (time-elapsed? (-> self state-time) (seconds 4)))))
              )
       (update! (-> self sound))
       (suspend)

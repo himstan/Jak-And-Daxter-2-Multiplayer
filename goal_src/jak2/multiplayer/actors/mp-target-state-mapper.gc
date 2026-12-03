@@ -118,6 +118,7 @@
     (((mp-target-state-id board-grenade)) 'target-board-grenade)
     (((mp-target-state-id warp-in)) 'target-warp-in)
     (((mp-target-state-id warp-out)) 'target-warp-out)
+    (((mp-target-state-id chain-pull)) 'target-chain-pull)
     (else #f)))
 
 (defun mp-target-get-id-from-state ((state symbol) (state-param symbol))
@@ -235,5 +236,6 @@
     (('target-pole-flip-forward-jump) (the uint (mp-target-state-id pole-flip-forward-jump)))
     (('target-warp-in) (the uint (mp-target-state-id warp-in)))
     (('target-warp-out) (the uint (mp-target-state-id warp-out)))
+    (('target-chain-pull) (the uint (mp-target-state-id chain-pull)))
     (else
      (if (player-mech-state? state) (the uint (mp-target-state-id mech-stance)) (the uint (mp-target-state-id none))))))

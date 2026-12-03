@@ -97,6 +97,8 @@
               )
         (s2-0 arg0)
         )
+    (when (and (= s4-0 'endlessfall) (-> *setting-control* user-current endlessfall) (modifiers-hold-endlessfall?))
+      (return #f))
     (if (and (not-player-replica? self)
              (mp-target-ride-along? self)
              (mp-any-live-remote-player?)

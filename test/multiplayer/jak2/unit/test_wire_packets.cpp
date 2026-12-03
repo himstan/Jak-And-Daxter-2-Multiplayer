@@ -101,7 +101,7 @@ TEST(Jak2Protocol, PlayerStateWireFormatPreservesEveryField) {
   const std::vector<uint8_t> bytes = {120, 86,  52,  18,  3,   0,   16,  0,   0,   1,   0,   16,  0,
                                       16,  0,   32,  0,   64,  1,   128, 98,  136, 2,   102, 12,  68,
                                       16,  34,  6,   170, 36,  204, 70,  39,  208, 188, 26,  225, 222,
-                                      14,  0,   148, 2,   0,   0,   20,  75,  109, 231, 22, 0, 60};
+                                      14,  0,   148, 2,   0,   0,   20,  75,  109, 231, 214, 3, 192, 3};
   multiplayer::jak2::core::PlayerState state = {};
   state.player_slot = 2;
   state.sample_time_ms = 0x12345678;
@@ -136,6 +136,7 @@ TEST(Jak2Protocol, PlayerStateWireFormatPreservesEveryField) {
   state.riding_along_player_slot = 3;
   state.mission_flags = 3;
   state.visual_secrets = 5;
+  state.chain_flags = 15;
   state.selected_traffic_authority = 5;
   expect_exact_packet(state, bytes);
   const auto decoded = mp_test::decode_player(bytes, {.authenticated_player_slot = 2});
@@ -178,6 +179,7 @@ TEST(Jak2Protocol, PlayerStateWireFormatPreservesEveryField) {
   EXPECT_EQ(actual.selected_traffic_authority, 5u);
   EXPECT_EQ(actual.mission_flags, 3u);
   EXPECT_EQ(actual.visual_secrets, 5u);
+  EXPECT_EQ(actual.chain_flags, 15u);
   EXPECT_FALSE(mp_test::decode_player(std::span(bytes).first(bytes.size() - 1),
                                       {.authenticated_player_slot = 2}));
   state.ride_aim_pitch = 8193;
@@ -408,7 +410,7 @@ TEST(Jak2Protocol, PlayerActivityRoundTripsInTwoBitsWithoutChangingSize) {
     const auto encoded =
         multiplayer::platform::wire::encode_packet(multiplayer::jak2::wire::to_packet(state));
     ASSERT_TRUE(encoded);
-    ASSERT_EQ(encoded->size(), 50u);
+    ASSERT_EQ(encoded->size(), 51u);
     multiplayer::jak2::core::PlayerState decoded = {};
     const auto packet =
         multiplayer::platform::wire::decode_packet<multiplayer::jak2::wire::PlayerStatePacket>(
@@ -462,7 +464,7 @@ TEST(Jak2Protocol, StripCoordinatesRoundTripAccurately) {
   packet.position = {11098202.0f, 469663.34f, 371692.34f};
   const auto encoded = multiplayer::platform::wire::encode_packet(packet);
   ASSERT_TRUE(encoded.has_value());
-  ASSERT_EQ(encoded->size(), 50u);
+  ASSERT_EQ(encoded->size(), 51u);
 
   const auto decoded =
       multiplayer::platform::wire::decode_packet<multiplayer::jak2::wire::PlayerStatePacket>(

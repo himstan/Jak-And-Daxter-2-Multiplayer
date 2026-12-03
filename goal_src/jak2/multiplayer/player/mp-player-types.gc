@@ -142,7 +142,8 @@
   (board-turn-to 145)
   (board-grenade 146)
   (warp-in 147)
-  (warp-out 148))
+  (warp-out 148)
+  (chain-pull 149))
 
 (defenum mp-equipped-weapon
   (uint8)

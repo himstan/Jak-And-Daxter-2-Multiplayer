@@ -62,6 +62,7 @@ struct MPReplicationPlayerActionGOAL {
   uint8_t visual_secrets;
   uint8_t hit_invulnerable;
   uint8_t typing;
+  uint8_t chain_flags;
 };
 
 struct MPReplicationPlayerInputGOAL {
@@ -77,6 +78,6 @@ struct MPReplicationPlayerInputGOAL {
 static_assert(sizeof(MPReplicationPlayerIdentityGOAL) == 295);
 static_assert(sizeof(MPPlayerLevelSlotGOAL) == 2);
 static_assert(sizeof(MPReplicationPlayerTransformGOAL) == 48);
-static_assert(sizeof(MPReplicationPlayerActionGOAL) == 19);
+static_assert(sizeof(MPReplicationPlayerActionGOAL) == 20);
 static_assert(sizeof(MPReplicationPlayerInputGOAL) == 11);
 static_assert(offsetof(MPReplicationPlayerInputGOAL, ride_aim_pitch) == 6);

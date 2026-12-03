@@ -4,6 +4,7 @@
 (define-extern mp-clear-pole-grab-event-latch (function handle none))
 (define-extern mp-event-hook-pole-grab! (function handle none))
 (define-extern mp-event-hook-edge-grab! (function target symbol none))
+(define-extern chain-ledge-pull (function target symbol))
 
 ;; name: target2.gc
 ;; name in dgo: target2
@@ -780,11 +781,14 @@
   :trans (behavior ()
     (when (and (time-elapsed? (-> self state-time) (seconds 0.2))
                ;; og:preserve-this - High FPS Fix - https://github.com/open-goal/jak-project/pull/3178
-               (recently-pressed? x)
+               (or (recently-pressed? x) (chain-ledge-pull self))
                (not (logtest? (-> self state-flags) (state-flags prevent-jump)))
                )
       (cond
-        ((or (< -0.2 (local-pad-angle)) (= (-> *cpad-list* cpads (-> self control cpad number) stick0-speed) 0.0))
+        ((and (!= (chain-ledge-pull self) 'drop)
+              (or (< -0.2 (local-pad-angle))
+                  (= (-> *cpad-list* cpads (-> self control cpad number) stick0-speed) 0.0)
+                  (= (chain-ledge-pull self) 'climb)))
          (let ((a1-2 (new 'stack-no-clear 'collide-query)))
            (let ((v1-25 a1-2))
              (set! (-> v1-25 best-dist) (the-as float (-> *collide-edge-work* world-player-leap-up-spheres)))

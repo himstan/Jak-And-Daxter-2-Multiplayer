@@ -164,6 +164,7 @@
   "player-interaction-h.o"
   "player.o" ;; added
   "mp-player-color.o" ;; added
+  "chained-together-h.o" ;; added
   "mp-player-texture-groups.o" ;; added
   "mp-cutscene-appearance.o" ;; added
   "mp-overlay-layout-h.o" ;; added
@@ -625,6 +626,7 @@
   "enemy-hit-reaction.o"
   "mp-actor-hit-sync.o" ;; added
   "player-interaction.o" ;; added
+  "chained-together.o" ;; added
   "mp-enemy-state-mapper.o" ;; added
   "mp-enemy-sync.o" ;; added
   "mp-enemy-animation.o" ;; added

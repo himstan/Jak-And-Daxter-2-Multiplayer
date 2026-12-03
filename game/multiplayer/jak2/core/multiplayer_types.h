@@ -198,6 +198,7 @@ struct PlayerState {
   PlayerSlot riding_along_player_slot = kInvalidPlayerSlot;
   PlayerSlot selected_traffic_authority = kInvalidPlayerSlot;
   uint8_t mission_flags = 0;
+  uint8_t chain_flags = 0;
   uint8_t visual_secrets = 0;
   uint32_t sample_time_ms = 0;
   uint32_t last_sequence = 0;

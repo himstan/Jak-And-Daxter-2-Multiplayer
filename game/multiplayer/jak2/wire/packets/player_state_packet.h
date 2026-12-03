@@ -43,6 +43,7 @@ struct PlayerStatePacket : platform::wire::Packet<PlayerStatePacket, PacketType:
   uint8_t mission_flags = 0;
   uint8_t visual_secrets = 0;
   uint8_t selected_traffic_authority = kWireInvalidPlayerSlot;
+  uint8_t chain_flags = 0;
   uint32_t anchor_id = 0;
   std::array<float, 3> anchor_offset = {};
 };
@@ -82,7 +83,8 @@ bool serialize_fields(Stream& stream, PacketT&& packet) {
       !platform::wire::serialize_uint_bits(stream, packet.riding_along_player_slot, 4) ||
       !platform::wire::serialize_uint_bits(stream, packet.mission_flags, 2) ||
       !platform::wire::serialize_uint_bits(stream, packet.visual_secrets, 3) ||
-      !platform::wire::serialize_uint_bits(stream, packet.selected_traffic_authority, 4)) {
+      !platform::wire::serialize_uint_bits(stream, packet.selected_traffic_authority, 4) ||
+      !platform::wire::serialize_uint_bits(stream, packet.chain_flags, 4)) {
     return false;
   }
   if (packet.equipped_weapon != 0 && packet.riding_along_player_slot < kMPMaxPlayers &&

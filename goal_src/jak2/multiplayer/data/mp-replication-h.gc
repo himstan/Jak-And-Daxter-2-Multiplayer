@@ -36,8 +36,9 @@
    (riding-along-player-slot uint8)
    (visual-secrets           uint8)
    (hit-invulnerable?        uint8)
-   (typing?                  uint8))
-  :size-assert 19)
+   (typing?                  uint8)
+   (chain-flags              uint8))
+  :size-assert 20)
 
 (deftype mp-replication-player-input (structure)
   ((camera-angle-y  float)

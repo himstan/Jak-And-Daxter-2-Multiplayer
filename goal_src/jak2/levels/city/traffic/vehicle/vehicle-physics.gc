@@ -5,6 +5,8 @@
 ;; name in dgo: vehicle-physics
 ;; dgos: CWI
 
+(define-extern chain-vehicle-force! (function vehicle none))
+
 ;; DECOMP BEGINS
 
 (defmethod vehicle-method-99 ((this vehicle) (arg0 float))
@@ -790,6 +792,7 @@
           )
         )
       )
+    (chain-vehicle-force! this)
     0
     (none)
     )

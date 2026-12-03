@@ -5,11 +5,14 @@
 
 (deftype game-modifier (menu-generic-choice-option)
   ((bit           uint8)
+   (key           string)
    (no-respawn?   symbol)
    (visible?      (function symbol))
    (from-save     (function symbol))
    (on-death      (function none))
-   (on-party-wipe (function none))))
+   (on-party-wipe (function none))
+   (holds-endlessfall? (function symbol))
+   (attach        (function target none))))
 
 (deftype game-rule (basic)
   ((name  text-id)
@@ -32,19 +35,24 @@
 (define-extern *game-modifiers-locked?* symbol)
 (define-extern active-modifiers (function uint))
 (define-extern modifiers-disable-respawn? (function symbol))
+(define-extern modifiers-hold-endlessfall? (function symbol))
+(define-extern attach-modifiers! (function target none))
 (define-extern restore-saved-modifiers! (function int none))
 
-(defmacro defmodifier (bit name
+(defmacro defmodifier (bit name key
                        &key (label-color (font-color default))
                        &key (no-respawn? #f)
                        &key (visible? #f)
                        &key (from-save #f)
                        &key (on-death #f)
-                       &key (on-party-wipe #f))
+                       &key (on-party-wipe #f)
+                       &key (holds-endlessfall? #f)
+                       &key (attach #f))
   `(new 'static
         'game-modifier
         :bit ,bit
         :name ,name
+        :key ,key
         :label-color ,label-color
         :no-respawn? ,no-respawn?
         :visible? ,visible?
@@ -52,7 +60,9 @@
         :should-disable? (lambda () (or *game-modifiers-locked?* (mp-session-in-game?) (not (can-edit-host-options?))))
         :items (new 'static 'boxed-array :type text-id (text-id progress-on) (text-id progress-off))
         :on-death ,on-death
-        :on-party-wipe ,on-party-wipe))
+        :on-party-wipe ,on-party-wipe
+        :holds-endlessfall? ,holds-endlessfall?
+        :attach ,attach))
 
 (defmacro modifier-on? (modifier &key (mask (active-modifiers)))
   `(logtest? ,mask (ash 1 (-> ,modifier bit))))

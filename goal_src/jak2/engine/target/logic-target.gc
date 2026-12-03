@@ -30,6 +30,7 @@
 (define-extern target-generic-event-handler (function process int symbol event-message-block object :behavior target))
 (define-extern target-continue (state continue-point target))
 (define-extern mp-should-suppress-local-endlessfall? (function symbol))
+(define-extern apply-chain-pull! (function none :behavior target))
 
 ;; DECOMP BEGINS
 
@@ -1527,6 +1528,7 @@
       )
     )
   (set! (-> self control collide-extra-velocity quad) (-> self control additional-decaying-velocity quad))
+  (apply-chain-pull!)
   (set! (-> self control pre-collide-local-normal quad) (-> self control local-normal quad))
   0
   (none)
@@ -3353,6 +3355,7 @@
   (init-target self arg0 #f)
   (revoke-debug-cheat-effects! self #t)
   (mp-apply-player-render-skin! self)
+  (attach-modifiers! self)
   (set! (-> self event-hook) (-> target-continue event))
   (logior! (-> self focus-status) (focus-status teleporting))
   (go target-continue arg0)

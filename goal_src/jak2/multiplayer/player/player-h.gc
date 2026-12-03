@@ -139,6 +139,7 @@
    (riding-along-player-slot uint8)
    (hit-invulnerable?        uint8)
    (typing?                  uint8)
+   (chain-flags              uint8)
    (visual-secrets           mp-player-visual-secrets))
   :size-assert 32)
 

@@ -64,6 +64,7 @@
   (and (nonnull? *game-info*) (logtest? (-> *game-info* secrets) (game-secrets hero-mode))))
 
 (defconstant STORY_HERO_MODIFIER_BIT 2)
+(defconstant STORY_CHAIN_MODIFIER_BIT 3)
 
 (defun apply-hero-choice! ()
   (if (logtest? *game-modifiers* (ash 1 STORY_HERO_MODIFIER_BIT))
@@ -114,17 +115,25 @@
             :type game-modifier
             (defmodifier 0
                          (text-id progress-modifier-hardkor)
+                         "hardcore"
                          :label-color (font-color red)
                          :no-respawn? #t
                          :on-party-wipe (lambda () (start-run-restart!)))
             (defmodifier 1
                          (text-id progress-modifier-die-together)
+                         "die-together"
                          :on-death (lambda () (start-party-wipe!))
                          :on-party-wipe (lambda () (set! *mp-death-party-wipe-pending?* #t) (kill-local-target!)))
             (defmodifier STORY_HERO_MODIFIER_BIT
                          (text-id progress-main-secrets-hero-mode)
+                         "hero-mode"
                          :visible? (lambda () (hero-mode-unlocked?))
-                         :from-save (lambda () (hero-game?))))))
+                         :from-save (lambda () (hero-game?)))
+            (defmodifier STORY_CHAIN_MODIFIER_BIT
+                         (text-id progress-modifier-chained-together)
+                         "chained-together"
+                         :holds-endlessfall? (lambda () (chain-catch-fall!))
+                         :attach (lambda ((player target)) (chain-start! player))))))
 
 (define *game-mode* *story-mode*)
 (register-game-mode! *story-mode*)

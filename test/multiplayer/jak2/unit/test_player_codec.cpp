@@ -39,7 +39,7 @@ TEST(Jak2Protocol, RoundTripsCorePlayerStateWithStableWireSize) {
   const auto packet = multiplayer::jak2::wire::to_packet(input);
   std::vector<uint8_t> bytes;
   ASSERT_TRUE(multiplayer::platform::wire::encode_packet(packet, bytes));
-  ASSERT_EQ(bytes.size(), 50u);
+  ASSERT_EQ(bytes.size(), 51u);
 
   const auto decoded_packet =
       multiplayer::platform::wire::decode_packet<multiplayer::jak2::wire::PlayerStatePacket>(bytes);
@@ -86,7 +86,7 @@ TEST(Jak2Protocol, TrafficInterestFitsPlayerPacketAndRejectsInvalidSources) {
     input.selected_traffic_authority = static_cast<uint8_t>(source);
     const auto bytes = platform::wire::encode_packet(jak2::wire::to_packet(input));
     ASSERT_TRUE(bytes);
-    EXPECT_EQ(bytes->size(), 50u);
+    EXPECT_EQ(bytes->size(), 51u);
     const auto packet = platform::wire::decode_packet<jak2::wire::PlayerStatePacket>(*bytes);
     ASSERT_TRUE(packet);
     jak2::core::PlayerState output;
@@ -113,7 +113,7 @@ TEST(Jak2Protocol, HitInvulnerabilityRoundTrips) {
       input.respawn_flags = respawn_flags;
       const auto bytes = platform::wire::encode_packet(jak2::wire::to_packet(input));
       ASSERT_TRUE(bytes);
-      EXPECT_EQ(bytes->size(), 50u);
+      EXPECT_EQ(bytes->size(), 51u);
       const auto packet = platform::wire::decode_packet<jak2::wire::PlayerStatePacket>(*bytes);
       ASSERT_TRUE(packet);
       jak2::core::PlayerState output;
@@ -157,7 +157,7 @@ TEST(Jak2Protocol, PlayerCodecHandlesOverflowingActionSequenceSafely) {
 
   std::vector<uint8_t> bytes;
   ASSERT_TRUE(multiplayer::platform::wire::encode_packet(packet, bytes));
-  EXPECT_EQ(bytes.size(), 50u);
+  EXPECT_EQ(bytes.size(), 51u);
 
   const auto decoded_packet =
       multiplayer::platform::wire::decode_packet<multiplayer::jak2::wire::PlayerStatePacket>(bytes);

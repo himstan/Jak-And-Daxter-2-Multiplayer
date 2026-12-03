@@ -180,6 +180,8 @@
 (defun mp-auto-start-session-on-spawn! ((status mp-connection-status))
   (when (and (= status (mp-connection-status idle)) (not *mp-cli-auto-start-attempted?*))
     (set! *mp-cli-auto-start-attempted?* #t)
+    (enable-modifier-list! (pc-multi-get-command-line-arg "-modifiers"))
+    (attach-modifiers! *target*)
     (let ((host-arg (pc-multi-get-command-line-arg "-mp-host"))
           (client-arg (pc-multi-get-command-line-arg "-mp-client")))
       (cond

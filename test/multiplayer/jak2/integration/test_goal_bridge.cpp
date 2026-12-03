@@ -598,6 +598,8 @@ TEST(Jak2GoalBridge, PlayerActionLayoutMatchesGoal) {
       offsetof(MPReplicationPlayerActionGOAL, hit_invulnerable));
   EXPECT_EQ(types.lookup_field_info("mp-replication-player-action", "typing?").field.offset(),
             offsetof(MPReplicationPlayerActionGOAL, typing));
+  EXPECT_EQ(types.lookup_field_info("mp-replication-player-action", "chain-flags").field.offset(),
+            offsetof(MPReplicationPlayerActionGOAL, chain_flags));
 }
 
 TEST(Jak2GoalBridge, ExchangePreservesAndClearsPlayerActionFlags) {
@@ -608,9 +610,11 @@ TEST(Jak2GoalBridge, ExchangePreservesAndClearsPlayerActionFlags) {
   for (const bool hit_invulnerable : {true, false}) {
     state.local.players[0].action.hit_invulnerable = hit_invulnerable;
     state.local.players[0].action.typing = !hit_invulnerable;
+    state.local.players[0].action.chain_flags = hit_invulnerable ? 6 : 1;
     auto remote = std::make_unique<application::RemoteReplicationFrame>();
     remote->players[1].hit_invulnerable = hit_invulnerable;
     remote->players[1].typing = !hit_invulnerable;
+    remote->players[1].chain_flags = hit_invulnerable ? 1 : 2;
     mailbox.publish_remote_frame(std::move(remote));
     ASSERT_TRUE(bridge::exchange_state(0x12000, mailbox));
     const auto local = mailbox.take_local_frame();
@@ -619,6 +623,8 @@ TEST(Jak2GoalBridge, ExchangePreservesAndClearsPlayerActionFlags) {
     EXPECT_EQ(state.remote.players[1].action.hit_invulnerable, hit_invulnerable);
     EXPECT_EQ(local->players[0].typing, !hit_invulnerable);
     EXPECT_EQ(state.remote.players[1].action.typing, !hit_invulnerable);
+    EXPECT_EQ(local->players[0].chain_flags, hit_invulnerable ? 6u : 1u);
+    EXPECT_EQ(state.remote.players[1].action.chain_flags, hit_invulnerable ? 1u : 2u);
   }
 }
 

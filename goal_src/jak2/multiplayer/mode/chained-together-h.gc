@@ -1,0 +1,53 @@
+;;-*-Lisp-*-
+(in-package goal)
+
+(defconstant CHAIN_LINK_COUNT (- MP_MAX_PLAYERS 1))
+(defconstant CHAIN_MAX_PIVOTS 4)
+(defconstant CHAIN_ROPE_POINTS 16)
+
+(defenum chain-flag
+  :bitfield #t
+  :type uint8
+  (grounded 0)
+  (hanging 1)
+  (pulling 2)
+  (fallen 3))
+
+(deftype chain-link (structure)
+  ((from-slot   int8)
+   (to-slot     int8)
+   (active?     uint8)
+   (pivot-count int32)
+   (rope-length float)
+   (from-pos    vector :inline)
+   (to-pos      vector :inline)
+   (from-vel    vector :inline)
+   (to-vel      vector :inline)
+   (pivots      vector CHAIN_MAX_PIVOTS :inline)))
+
+(deftype chain-state (structure)
+  ((manager    handle)
+   (pull-start time-frame)
+   (hop-time   time-frame)
+   (fall-time  time-frame)
+   (fallen?    symbol)
+   (swinging?  symbol)
+   (link-count int32)
+   (swing      vector :inline)
+   (roots      int8 MP_MAX_PLAYERS)
+   (groups     int8 MP_MAX_PLAYERS)
+   (grips      float MP_MAX_PLAYERS)
+   (links      chain-link CHAIN_LINK_COUNT :inline)))
+
+(deftype chain-manager (process)
+  ((ropes lightning-control CHAIN_LINK_COUNT))
+  (:state-methods
+    active))
+
+(define-extern mp-bootstrap-in-progress? (function symbol))
+(define-extern chain-catch-fall! (function symbol))
+(define-extern chain-start! (function target none))
+(define-extern chain-follows-warp? (function int symbol))
+(define-extern chain-warp-pending? (function symbol))
+(define-extern target-chain-pull (state target))
+(define-extern chain-pulling? (function target symbol))

@@ -15,7 +15,7 @@ bool validate_packet(const PlayerStatePacket& packet) {
          platform::wire::valid_angle(packet.camera_angle_y) && packet.action_sequence <= 0xffu &&
          packet.action_state_id <= 0xffu &&
          valid_wire_player_reference(packet.riding_along_player_slot) &&
-         packet.mission_flags <= 0x03u && packet.visual_secrets <= 0x07u &&
+         packet.mission_flags <= 0x03u && packet.visual_secrets <= 0x07u && packet.chain_flags <= 0x0fu &&
          valid_wire_player_reference(packet.selected_traffic_authority) &&
          platform::wire::valid_position_array(packet.anchor_offset);
 }
@@ -51,6 +51,7 @@ PlayerStatePacket to_packet(const core::PlayerState& state) {
           .selected_traffic_authority = state.selected_traffic_authority < kMPMaxPlayers
                                             ? state.selected_traffic_authority
                                             : kWireInvalidPlayerSlot,
+          .chain_flags = state.chain_flags,
           .anchor_id = state.anchor_id,
           .anchor_offset = state.anchor_offset};
 }
@@ -89,6 +90,7 @@ void from_packet(const PlayerStatePacket& packet, core::PlayerState& state) {
                                        : core::kInvalidPlayerSlot;
   state.mission_flags = packet.mission_flags;
   state.visual_secrets = packet.visual_secrets;
+  state.chain_flags = packet.chain_flags;
   state.selected_traffic_authority = packet.selected_traffic_authority < kMPMaxPlayers
                                          ? packet.selected_traffic_authority
                                          : core::kInvalidPlayerSlot;
