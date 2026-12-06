@@ -26,9 +26,16 @@
                 )
               (static-airlock-data 
                 :airlock-name "tomb-wing-door-4"
-                :on-notice '(when (or (task-closed? "tomb-water-resolution") (task-closed? "tomb-boss-resolution")) '(tombb))
+                :on-notice '(when (or (task-closed? "tomb-water-resolution")
+                                      (task-closed? "tomb-boss-resolution")
+                                      (< (send-event self 'distance) 0))
+                              '(tombb)
+                              )
                 :on-blocked '(voice-play "ds117" daxter)
-                :on-activate #f
+                :on-activate '(when (< (send-event self 'distance) 0)
+                                (want-load 'tomba 'tombb 'tombe)
+                                (want-display 'tombe 'display)
+                                )
                 :on-enter '(want-display 'tombb 'display)
                 :on-reconcile '((want-load 'tomba 'tombb #f) (want-display 'tombb 'display))
                 :on-exit '(want-display 'tombb #f)

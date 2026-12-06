@@ -992,6 +992,20 @@
     )
   )
 
+(defbehavior scene-player-grab-target? scene-player ((player target))
+  (when (not (nonnull? player))
+    (return #f))
+  (when (and (focus-test? player dead)
+             (nonnull? (-> player state))
+             (= (-> player state) (-> player next-state))
+             (not (or (focus-test? player hit inactive teleporting)
+                      *local-eliminated?*
+                      (= (-> player state name) 'target-hit)
+                      (mp-target-death-state? (-> player state name)))))
+    (logclear! (-> player focus-status) (focus-status dead))
+    (logclear! (-> player state-flags) (state-flags disable-attacks)))
+  (process-grab? player #f))
+
 (defstate wait (scene-player)
   :virtual #t
   :event scene-player-event-handler
@@ -1095,7 +1109,7 @@
       (let ((s5-0 (current-time)))
         (when (and *target* (not (logtest? (-> *target* focus-status) (focus-status grabbed))))
           (label cfg-44)
-          (when (not (process-grab? *target* #f))
+          (when (not (scene-player-grab-target? *target*))
             (suspend)
             (goto cfg-44)
             )
