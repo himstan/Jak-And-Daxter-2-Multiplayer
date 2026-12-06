@@ -33,6 +33,13 @@
 (define-extern mp-pedestrian-run-external-sync-pass (function none))
 (define-extern mp-ped-get-state-id (function citizen uint))
 (define-extern mp-ped-get-state-from-id (function uint symbol))
+(define-extern traffic-tracker-has-room? (function traffic-type symbol))
+(define-extern traffic-adopt! (function process traffic-type symbol))
+(define-extern traffic-claim-incoming! (function process traffic-handover traffic-type symbol))
+(define-extern traffic-replica-stale? (function process-drawable traffic-type symbol symbol))
+(define-extern traffic-replica-wanted? (function traffic-handover traffic-type vector symbol symbol))
+(define-extern traffic-count-foreign! (function none))
+(define-extern traffic-shed-vehicles! (function none))
 (define-extern pedestrian-apply-record (function citizen mp-pedestrian-state none))
 (define-extern mp-crimson-guard-transport-id (function citizen uint))
 (define-extern mp-crimson-guard-transport-side (function citizen uint))
@@ -224,8 +231,6 @@
         ((type? proc citizen) (set! branch (-> (the-as citizen proc) controller branch)))
         ((type? proc vehicle) (set! branch (-> (the-as vehicle proc) controller branch)))))
     (mp-traffic-level-id-for-branch branch)))
-
-(define-extern mp-traffic-force-clear-local-vehicles! (function none))
 
 (defun mp-is-traffic-ready? ()
   (and *traffic-manager* (nonzero? *traffic-manager*) *lwide-entity* (nonzero? (the-as uint *lwide-entity*))))

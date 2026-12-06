@@ -191,26 +191,26 @@ TEST(Jak2Replication, VehicleExitAcceptsFreshRootTrafficAfterDiscardingOldAmbien
   authority.assignments.fill(kInvalidPlayerSlot);
   authority.assignments[0] = 0;
   ASSERT_TRUE(state.traffic().apply(authority, {.source = {.from_host = true}}));
-  ASSERT_TRUE(state.traffic().select_authority(0));
+  state.traffic().update_local(0, {}, {});
   TrafficSnapshot traffic = {.kind = TrafficSnapshot::Kind::VEHICLES,
                              .source_player_slot = 0,
-                             .authority_revision = 1,
                              .vehicles = {player_vehicle(0x21000001u, 1)}};
   ASSERT_TRUE(state.traffic().apply(traffic, from(0, 1, 1000)));
+  ASSERT_TRUE(state.traffic().apply(traffic_spawns(traffic, traffic), from(0, 1, 1000)));
   PlayerState driver = {.player_slot = 1, .vehicle_id = 0x21000001u};
   ASSERT_TRUE(state.players().apply(driver, from(1, 1, 1000)));
   PlayerVehicleState detail = {.player_slot = 1, .vehicle = player_vehicle(driver.vehicle_id, 100)};
   ASSERT_TRUE(state.players().apply(detail, from(1, 1, 1000)));
   state.expire(1001);
-  EXPECT_TRUE(state.traffic().selected_snapshot().vehicles.empty());
+  EXPECT_TRUE(state.traffic().view().vehicles.empty());
   driver.vehicle_id = 0;
   ASSERT_TRUE(state.players().apply(driver, from(1, 2, 1100)));
   EXPECT_FALSE(state.traffic().apply(traffic, from(0, 1, 1101)));
   traffic.vehicles[0].position[0] = 101;
   ASSERT_TRUE(state.traffic().apply(traffic, from(0, 2, 1101)));
   state.expire(1101);
-  ASSERT_EQ(state.traffic().selected_snapshot().vehicles.size(), 1u);
-  EXPECT_FLOAT_EQ(state.traffic().selected_snapshot().vehicles[0].position[0], 101);
+  ASSERT_EQ(state.traffic().view().vehicles.size(), 1u);
+  EXPECT_FLOAT_EQ(state.traffic().view().vehicles[0].position[0], 101);
 }
 
 TEST(Jak2Replication, TrafficExpiryDiscardsAllDriverSnapshotsButKeepsPassengers) {
@@ -219,14 +219,14 @@ TEST(Jak2Replication, TrafficExpiryDiscardsAllDriverSnapshotsButKeepsPassengers)
   authority.assignments.fill(kInvalidPlayerSlot);
   authority.assignments[0] = 0;
   ASSERT_TRUE(state.traffic().apply(authority, {.source = {.from_host = true}}));
-  ASSERT_TRUE(state.traffic().select_authority(0));
+  state.traffic().update_local(0, {}, {});
   TrafficSnapshot traffic = {
       .kind = TrafficSnapshot::Kind::VEHICLES,
       .source_player_slot = 0,
-      .authority_revision = 1,
       .vehicles = {player_vehicle(0x21000001u, 1), player_vehicle(0x21000002u, 2),
                    player_vehicle(0x21000003u, 3)}};
   ASSERT_TRUE(state.traffic().apply(traffic, from(0, 1, 1000)));
+  ASSERT_TRUE(state.traffic().apply(traffic_spawns(traffic, traffic), from(0, 1, 1000)));
   for (PlayerSlot player_slot = 1; player_slot <= 3; ++player_slot) {
     PlayerVehicleState detail = {.player_slot = player_slot,
                                  .seat_index = static_cast<uint8_t>(player_slot == 3),
@@ -234,8 +234,8 @@ TEST(Jak2Replication, TrafficExpiryDiscardsAllDriverSnapshotsButKeepsPassengers)
     ASSERT_TRUE(state.players().apply(detail, from(player_slot, 1, 1000)));
   }
   state.expire(1001);
-  ASSERT_EQ(state.traffic().aggregate().vehicles.size(), 1u);
-  ASSERT_EQ(state.traffic().selected_snapshot().vehicles.size(), 1u);
-  EXPECT_EQ(state.traffic().selected_snapshot().vehicles[0].net_id, 0x21000003u);
+  ASSERT_EQ(state.traffic().view().vehicles.size(), 1u);
+  ASSERT_EQ(state.traffic().view().vehicles.size(), 1u);
+  EXPECT_EQ(state.traffic().view().vehicles[0].net_id, 0x21000003u);
   EXPECT_FALSE(state.traffic().apply(traffic, from(0, 1, 1002)));
 }

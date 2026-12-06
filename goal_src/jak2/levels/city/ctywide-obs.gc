@@ -2269,7 +2269,7 @@
         )
       )
     0
-    (when (not (fill-and-probe-using-spheres *collide-cache* (-> v1-0 0)))
+    (when (and *mp-traffic-local-authoritative?* (not (fill-and-probe-using-spheres *collide-cache* (-> v1-0 0))))
       (let ((s4-0 (new 'stack 'traffic-object-spawn-params)))
         (set! (-> s4-0 position quad) (-> this root trans quad))
         (mem-copy! (the-as pointer (-> s4-0 rotation)) (the-as pointer (-> this root quat)) 16)

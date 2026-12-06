@@ -11,6 +11,9 @@
 (define-extern mp-traffic-link-graph! (function nav-graph none))
 (define-extern mp-traffic-unlink-graph! (function nav-graph nav-graph none))
 (define-extern mp-traffic-branch-in-level? (function nav-branch symbol symbol))
+(define-extern traffic-hash-replicas! (function traffic-engine none))
+(define-extern traffic-cell-distance-squared (function vector float))
+(define-extern *traffic-foreign-counts* (array int16))
 (define-extern traffic-node-resident? (function nav-node symbol))
 (define-extern traffic-branch-resident? (function nav-branch symbol))
 ;; DECOMP BEGINS
@@ -49,19 +52,6 @@
            (or (not (traffic-branch-loaded? (-> controller branch)))
                (not (traffic-branch-has-loaded-exit? (-> controller branch))))))
     #t))
-
-(defun traffic-cell-distance-squared ((sphere vector))
-  (let ((distance (if (and *mp-traffic-local-authoritative?* (nonnull? sphere *target* (-> *target* control)))
-                     (vector-vector-distance-squared sphere (-> *target* control trans))
-                     (the-as float #x7f800000))))
-    (when (and *mp-traffic-local-authoritative?* (nonnull? sphere))
-      (mp-for-each-player-record (player-slot record)
-        (let ((player-pos (mp-player-record-position record)))
-          (when (nonnull? player-pos)
-            (set! distance (fmin distance (vector-vector-distance-squared sphere player-pos)))))))
-    (when (and (nonnull? sphere) (= distance (the-as float #x7f800000)))
-      (set! distance (vector-vector-distance-squared sphere (math-camera-pos))))
-    distance))
 
 (defun get-level-nav-graph-by-id ((graph-id int))
   (let ((found (the-as nav-graph #f)))
@@ -484,8 +474,7 @@
    Process is recycled and moved to reserved, if it deactivates."
   (when (and (nonnull? this) (>= arg0 0) (< arg0 (the int (-> this active-object-count))))
     (let ((proc (handle->process-safe (-> this active-object-list arg0))))
-      (when (or (and (nonnull? proc) (type? proc vehicle) (mp-vehicle-refuse-traffic-off? (the-as vehicle proc)))
-                (traffic-keep-task-object? proc))
+      (when (and (nonnull? proc) (type? proc vehicle) (mp-vehicle-refuse-traffic-off? (the-as vehicle proc)))
         (return (the-as none 0)))))
   (with-pp
     (let* ((s3-0 (-> this active-object-type-list arg0))
@@ -508,6 +497,10 @@
           )
         (cond
           (v1-5
+            (cond
+              ((type? s1-0 citizen) (set! (-> (the-as citizen s1-0) net-id) (the uint 0)))
+              ((not (task-owned-vehicle-id? (-> (the-as vehicle s1-0) net-id)))
+               (set! (-> (the-as vehicle s1-0) net-id) (the uint 0))))
             (add-reserved-process this s3-0 s2-0)
             )
           (else
@@ -651,7 +644,8 @@
 
 (defun mp-traffic-authority-net-id-active? ()
   (and (mp-session-in-game?)
-       *mp-traffic-local-authoritative?*)
+       *mp-traffic-local-authoritative?*
+       (< *mp-traffic-selected-authority-id* (the uint MP_MAX_PLAYERS)))
   )
 
 (defun mp-traffic-allocate-net-id! ((entity-kind uint))
@@ -692,11 +686,13 @@
         (when (nonnull? (-> params proc))
           (cond
             ((type? (-> params proc) vehicle)
-             (set! (-> (the-as vehicle (-> params proc)) net-id) net-id))
+             (set! (-> (the-as vehicle (-> params proc)) net-id) net-id)
+             (traffic-ownership-reset! (-> (the-as vehicle (-> params proc)) ownership) (mp-local-player-slot)))
             ((type? (-> params proc) citizen)
              (let ((ped (the-as citizen (-> params proc))))
                (when (nonnull? ped)
                  (set! (-> ped net-id) net-id)
+                 (traffic-ownership-reset! (-> ped ownership) (mp-local-player-slot))
                  (init-travel-animations! ped))))))))
     )
   (none)
@@ -712,13 +708,17 @@
          (when (and (nonnull? ped-proc) (zero? (-> ped-proc net-id)))
            (set! (-> ped-proc net-id)
                  (mp-traffic-allocate-net-id! MP_TRAFFIC_NET_ID_KIND_PEDESTRIAN))
+           (if (traffic-tracked? ped-proc #f)
+             (traffic-ownership-reset! (-> ped-proc ownership) (mp-local-player-slot)))
            (init-travel-animations! ped-proc))))
       ((type? proc vehicle)
        (let ((vehicle-proc (the-as vehicle proc)))
          (when (zero? (-> vehicle-proc net-id))
            (set! (-> vehicle-proc net-id)
                  (mp-traffic-allocate-net-id!
-                   MP_TRAFFIC_NET_ID_KIND_VEHICLE))))))
+                   MP_TRAFFIC_NET_ID_KIND_VEHICLE))
+           (if (traffic-tracked? vehicle-proc #f)
+             (traffic-ownership-reset! (-> vehicle-proc ownership) (mp-local-player-slot)))))))
     )
   (none)
   )
@@ -768,7 +768,7 @@
   (let ((v1-2 (-> this traffic object-type-info-array arg0)))
     (when (and (> (-> v1-2 inactive-count) 0)
                (> (-> v1-2 reserve-count) 0)
-               (< (-> v1-2 active-count) (-> v1-2 target-count))
+               (< (+ (-> v1-2 active-count) (-> *traffic-foreign-counts* arg0)) (-> v1-2 target-count))
                (logtest? (-> v1-2 flags) (traffic-type-flags trtflags-2))
                (logtest? (-> v1-2 flags) (traffic-type-flags trtflags-3))
                (or (not (logtest? (-> v1-2 flags) (traffic-type-flags trtflags-0)))
@@ -809,16 +809,8 @@
             (new 'static 'vector :y 1.0 :w 1.0)
             )
           (set! (-> this rand) (rand-vu))
-          (let ((presentation-pos
-                  (mp-player-record-presentation-position (mp-host-player-record))))
-            (if (and (mp-session-active?)
-                     (not *mp-traffic-local-authoritative?*)
-                     presentation-pos
-                     (nonzero? presentation-pos)
-                     (< (vector-vector-distance (-> s4-0 params position) presentation-pos) (meters 450.0)))
-                (log 'debug "[Traffic-Engine] Blocking local spawn within Host's bubble at dist ~F~%"
-                        (vector-vector-distance (-> s4-0 params position) presentation-pos))
-                (activate-from-params this (-> s4-0 params))))
+          (if (traffic-spawn-allowed? (-> s4-0 params position))
+              (activate-from-params this (-> s4-0 params)))
           )
         )
       )
@@ -1137,10 +1129,10 @@
   "handle killing a child process"
   (cond
     ((type? arg0 citizen)
-     (set-process-to-killed (-> this vehicle-tracker-array) arg0)
+     (set-process-to-killed (-> this citizen-tracker-array) arg0)
      )
     ((type? arg0 vehicle)
-     (set-process-to-killed (-> this citizen-tracker-array) arg0)
+     (set-process-to-killed (-> this vehicle-tracker-array) arg0)
      )
     (else
       0
@@ -1150,15 +1142,15 @@
   (none)
   )
 
-(defmethod activate-one-citizen ((this traffic-engine) (arg0 nav-segment) (arg1 float))
+(defmethod activate-one-vehicle ((this traffic-engine) (arg0 nav-segment) (arg1 float))
   (let ((a1-1 (+ (rand-vu-int-count 10) 11)))
-    (activate-by-type (-> this citizen-tracker-array) (the-as traffic-type a1-1) arg0 arg1)
+    (activate-by-type (-> this vehicle-tracker-array) (the-as traffic-type a1-1) arg0 arg1)
     )
   0
   (none)
   )
 
-(defmethod activate-one-vehicle ((this traffic-engine) (arg0 nav-segment) (arg1 float))
+(defmethod activate-one-citizen ((this traffic-engine) (arg0 nav-segment) (arg1 float))
   (let ((a1-1 0))
     (dotimes (v1-0 11)
       (if (zero? (-> this object-type-info-array v1-0 inactive-count))
@@ -1166,7 +1158,7 @@
           )
       )
     (let ((a1-2 (rand-vu-int-count-excluding 11 a1-1)))
-      (activate-by-type (-> this vehicle-tracker-array) (the-as traffic-type a1-2) arg0 arg1)
+      (activate-by-type (-> this citizen-tracker-array) (the-as traffic-type a1-2) arg0 arg1)
       )
     )
   0
@@ -1303,14 +1295,14 @@
             ((= s1-0 1)
              (when (nonzero? (-> s3-0 nav-mesh-id))
                (while (and (< f30-0 (-> s3-0 length)) (> (-> s2-0 inactive-object-count) 0))
-                 (activate-one-vehicle this s3-0 f30-0)
+                 (activate-one-citizen this s3-0 f30-0)
                  (set! f30-0 (+ 24576.0 (* (-> s2-0 rand) (-> this inv-density-factor) (-> s3-0 spawn-spacing)) f30-0))
                  )
                )
              )
             (else
               (while (and (< f30-0 (-> s3-0 length)) (> (-> s2-0 inactive-object-count) 0))
-                (activate-one-citizen this s3-0 f30-0)
+                (activate-one-vehicle this s3-0 f30-0)
                 (set! f30-0 (+ 49152.0 (* (-> s2-0 rand) (-> this inv-density-factor) (-> s3-0 spawn-spacing)) f30-0))
                 )
               )
@@ -1866,20 +1858,20 @@
           )
         )
       )
-    (countdown (s4-0 (-> this citizen-tracker-array active-object-count))
-      (let ((s3-0 (handle->process (-> this citizen-tracker-array active-object-list s4-0))))
+    (countdown (s4-0 (-> this vehicle-tracker-array active-object-count))
+      (let ((s3-0 (handle->process (-> this vehicle-tracker-array active-object-list s4-0))))
         (cond
           (s3-0
             (cond
               ((focus-test? (the-as vehicle s3-0) inactive)
-               (deactivate-object (-> this citizen-tracker-array) (the-as int s4-0) #f)
+               (deactivate-object (-> this vehicle-tracker-array) (the-as int s4-0) #f)
                )
               ((and (type? s3-0 vehicle)
                     (not (logtest? (-> this flags) (rigid-body-object-flag player-driving)))
-                    *mp-traffic-local-authoritative?*
+                    (traffic-owned-locally? s3-0)
                     (traffic-path-risk? (the-as vehicle s3-0))
                     )
-               (deactivate-object (-> this citizen-tracker-array) (the-as int s4-0) #f)
+               (deactivate-object (-> this vehicle-tracker-array) (the-as int s4-0) #f)
                )
               ((begin
                  (let ((v1-33 (-> (the-as vehicle s3-0) root)))
@@ -1892,24 +1884,25 @@
                      (spatial-hash-method-39 (-> this object-hash) s5-0 (the-as hash-object-info s3-0))
                      )
                )
+              ((traffic-owed-elsewhere? (the-as process-drawable s3-0)))
               (else
-                (deactivate-object (-> this citizen-tracker-array) (the-as int s4-0) #f)
+                (deactivate-object (-> this vehicle-tracker-array) (the-as int s4-0) #f)
                 )
               )
             )
           (else
-            (remove-active-process (-> this citizen-tracker-array) (the-as int s4-0))
+            (remove-active-process (-> this vehicle-tracker-array) (the-as int s4-0))
             )
           )
         )
       )
-    (countdown (s4-1 (-> this vehicle-tracker-array active-object-count))
-      (let ((s3-1 (handle->process (-> this vehicle-tracker-array active-object-list s4-1))))
+    (countdown (s4-1 (-> this citizen-tracker-array active-object-count))
+      (let ((s3-1 (handle->process (-> this citizen-tracker-array active-object-list s4-1))))
         (cond
           (s3-1
             (cond
               ((focus-test? (the-as process-focusable s3-1) inactive)
-               (deactivate-object (-> this vehicle-tracker-array) (the-as int s4-1) #f)
+               (deactivate-object (-> this citizen-tracker-array) (the-as int s4-1) #f)
                )
               ((begin
                  (let ((v1-54 (-> (the-as process-focusable s3-1) root)))
@@ -1920,17 +1913,19 @@
                  )
                (spatial-hash-method-39 (-> this object-hash) s5-0 (the-as hash-object-info s3-1))
                )
+              ((traffic-owed-elsewhere? (the-as process-drawable s3-1)))
               (else
-                (deactivate-object (-> this vehicle-tracker-array) (the-as int s4-1) #f)
+                (deactivate-object (-> this citizen-tracker-array) (the-as int s4-1) #f)
                 )
               )
             )
           (else
-            (remove-active-process (-> this vehicle-tracker-array) (the-as int s4-1))
+            (remove-active-process (-> this citizen-tracker-array) (the-as int s4-1))
             )
           )
         )
       )
+    (traffic-hash-replicas! this)
     (dotimes (s5-1 LEVEL_MAX)
       (let ((s4-2 (-> this level-data-array s5-1)))
         (when (nonzero? (-> s4-2 city-info))
@@ -1975,11 +1970,11 @@
                         (cond
                           ((= s3-3 1)
                            (if (nonzero? (-> s2-0 nav-mesh-id))
-                               (activate-one-vehicle this s2-0 0.0)
+                               (activate-one-citizen this s2-0 0.0)
                                )
                            )
                           (else
-                            (activate-one-citizen this s2-0 0.0)
+                            (activate-one-vehicle this s2-0 0.0)
                             )
                           )
                         )
@@ -2436,10 +2431,10 @@
                  (guard-target-dists (the-as (array float) (new 'stack 'boxed-array float 16)))
                  (guard-idx 0)
                  )
-             (dotimes (guard-count (the-as int (-> this vehicle-tracker-array active-object-count)))
-               (case (-> this vehicle-tracker-array active-object-type-list guard-count)
+             (dotimes (guard-count (the-as int (-> this citizen-tracker-array active-object-count)))
+               (case (-> this citizen-tracker-array active-object-type-list guard-count)
                  (((traffic-type crimson-guard-1))
-                  (let ((guard (handle->process (-> this vehicle-tracker-array active-object-list guard-count))))
+                  (let ((guard (handle->process (-> this citizen-tracker-array active-object-list guard-count))))
                     (when (and guard
                                (< guard-idx 16)
                                (not (focus-test? (the-as process-focusable guard) dead inactive))
@@ -2861,10 +2856,10 @@
         (v1-5 0)
         )
     (let ((a1-0 0))
-      (dotimes (a2-0 (the-as int (-> this citizen-tracker-array active-object-count)))
-        (case (-> this citizen-tracker-array active-object-type-list a2-0)
+      (dotimes (a2-0 (the-as int (-> this vehicle-tracker-array active-object-count)))
+        (case (-> this vehicle-tracker-array active-object-type-list a2-0)
           (((traffic-type guard-bike) (traffic-type hellcat))
-           (let ((a3-6 (handle->process (-> this citizen-tracker-array active-object-list a2-0))))
+           (let ((a3-6 (handle->process (-> this vehicle-tracker-array active-object-list a2-0))))
              (when (and a3-6
                         (not (focus-test? (the-as vehicle a3-6) dead inactive))
                         (logtest? (rigid-body-object-flag alert) (-> (the-as vehicle a3-6) flags))
@@ -2905,10 +2900,10 @@
         )
     (let ((s3-0 0))
       (let ((s2-0 0))
-        (dotimes (s1-0 (the-as int (-> this vehicle-tracker-array active-object-count)))
-          (case (-> this vehicle-tracker-array active-object-type-list s1-0)
+        (dotimes (s1-0 (the-as int (-> this citizen-tracker-array active-object-count)))
+          (case (-> this citizen-tracker-array active-object-type-list s1-0)
             (((traffic-type crimson-guard-1))
-             (let ((s0-0 (handle->process (-> this vehicle-tracker-array active-object-list s1-0))))
+             (let ((s0-0 (handle->process (-> this citizen-tracker-array active-object-list s1-0))))
                (when (and s0-0 (not (logtest? (-> (the-as crimson-guard s0-0) focus-status) (focus-status dead inactive))))
                  (when (and (logtest? (-> (the-as crimson-guard s0-0) flags) (citizen-flag in-pursuit))
                             (logtest? (-> (the-as crimson-guard s0-0) flags) (citizen-flag target-in-sight))
@@ -3263,8 +3258,8 @@
   )
 
 (defmethod deactivate-all ((this traffic-engine))
-  (deactivate-all (-> this citizen-tracker-array) #t)
   (deactivate-all (-> this vehicle-tracker-array) #t)
+  (deactivate-all (-> this citizen-tracker-array) #t)
   0
   (none)
   )
@@ -3309,9 +3304,8 @@
               (next-child (-> child 0 brother)))
           (when (and (traffic-object-in-level? proc name)
                      (not (focus-test? proc inactive))
-                     (not (traffic-tracker-active? (-> engine citizen-tracker-array) proc))
                      (not (traffic-tracker-active? (-> engine vehicle-tracker-array) proc))
-                     (not (traffic-keep-task-object? proc)))
+                     (not (traffic-tracker-active? (-> engine citizen-tracker-array) proc)))
             (send-event proc 'traffic-off-force))
           (set! child next-child)))))
   (none))
@@ -3319,8 +3313,8 @@
 (defmethod deactivate-all-from-level ((this traffic-engine) (name symbol))
   (when (nonnull? this)
     (deactivate-untracked-traffic-from-level! this name)
-    (deactivate-traffic-tracker-from-level! (-> this citizen-tracker-array) name)
-    (deactivate-traffic-tracker-from-level! (-> this vehicle-tracker-array) name))
+    (deactivate-traffic-tracker-from-level! (-> this vehicle-tracker-array) name)
+    (deactivate-traffic-tracker-from-level! (-> this citizen-tracker-array) name))
   (none))
 
 (defmethod set-object-auto-activate ((this traffic-engine) (arg0 int) (arg1 object))

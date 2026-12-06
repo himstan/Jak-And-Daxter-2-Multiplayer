@@ -187,10 +187,9 @@ TEST(Jak2Protocol, PlayerStateWireFormatPreservesEveryField) {
 }
 
 TEST(Jak2Protocol, PlayerVehicleWireFormatPreservesCivilianAndVacantRiders) {
-  const std::vector<uint8_t> bytes = {120, 86, 52, 18,  41, 0,   0,   64, 3,  4,   5,  0, 128, 0,
-                                      0,   8,  0,  128, 0,  0,   0,   0,  0,  0,   0,  0, 0,   0,
-                                      0,   0,  0,  0,   0,  127, 0,   0,  5,  0,   10, 0, 4,   0,
-                                      4,   0,  4,  0,   36, 145, 105, 36, 32, 252, 1};
+  const std::vector<uint8_t> bytes = {
+      120, 86,  52, 18, 41, 0, 0,  64, 3,  4, 5,  0, 128, 0, 0,   8,  0,   128, 254, 255, 251, 255,
+      251, 255, 3,  0,  20, 0, 40, 0,  16, 0, 16, 0, 16,  0, 144, 68, 166, 145, 128, 240, 7};
   multiplayer::jak2::core::PlayerVehicleState state = {};
   state.player_slot = 2;
   auto& vehicle = state.vehicle;
@@ -227,9 +226,7 @@ TEST(Jak2Protocol, PlayerVehicleWireFormatPreservesCivilianAndVacantRiders) {
     EXPECT_NEAR(actual.vehicle.angular_velocity[axis], vehicle.angular_velocity[axis],
                 multiplayer::platform::wire::kAngularVelocityResolution / 2.0f);
   }
-  for (size_t component = 0; component < vehicle.quaternion.size(); ++component) {
-    EXPECT_FLOAT_EQ(actual.vehicle.quaternion[component], vehicle.quaternion[component]);
-  }
+  EXPECT_EQ(actual.vehicle.quaternion, vehicle.quaternion);
   EXPECT_EQ(actual.vehicle.state_flags, 0x12u);
   EXPECT_EQ(actual.vehicle.hit_points, 200u);
   EXPECT_EQ(actual.vehicle.level_id, 0x1234u);
@@ -240,7 +237,7 @@ TEST(Jak2Protocol, PlayerVehicleWireFormatPreservesCivilianAndVacantRiders) {
   EXPECT_EQ(replication.players().player_vehicles()[2].vehicle.rider_player_slots,
             vehicle.rider_player_slots);
   auto malformed = bytes;
-  malformed[50] = static_cast<uint8_t>((malformed[50] & ~0x18u) | 0x10u);
+  malformed[40] = static_cast<uint8_t>((malformed[40] & ~0x60u) | 0x40u);
   EXPECT_FALSE(mp_test::decode_player_vehicle(malformed, {.authenticated_player_slot = 2}));
 }
 
@@ -384,8 +381,8 @@ TEST(Jak2Protocol, PedestrianAndVehiclePacketsRemainSeparate) {
       multiplayer::jak2::wire::to_vehicle_state_batch_packet(vehicles));
   ASSERT_TRUE(pedestrian_bytes);
   ASSERT_TRUE(vehicle_bytes);
-  EXPECT_EQ(pedestrian_bytes->size(), 49u);
-  EXPECT_EQ(vehicle_bytes->size(), 61u);
+  EXPECT_EQ(pedestrian_bytes->size(), 24u);
+  EXPECT_EQ(vehicle_bytes->size(), 40u);
 }
 
 TEST(Jak2Protocol, EnemyDecodeInfersOwnerForHostRelay) {

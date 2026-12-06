@@ -62,6 +62,7 @@
    (cp-plane             plane               :inline)
    (cp-factor            float)
    (traffic-type         traffic-type)
+   (ownership            traffic-ownership   :inline)
    )
   (:state-methods
     wait

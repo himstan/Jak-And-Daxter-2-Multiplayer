@@ -76,8 +76,7 @@ TEST(Jak2Protocol, RacingVelocitiesRoundTripInPlayerAndVehicleSnapshots) {
     ASSERT_TRUE(traffic_bytes);
     EXPECT_EQ(player_bytes->size(), 51u);
     EXPECT_EQ(vehicle_bytes->size(), jak2::wire::kPlayerVehicleStatePacketWireSize);
-    EXPECT_EQ(traffic_bytes->size(), jak2::wire::kVehicleStateBatchPacketPrefixWireSize +
-                                         (jak2::wire::kVehicleStateRecordWireBits + 7) / 8);
+    EXPECT_EQ(traffic_bytes->size(), 37u);
     const auto decoded_player =
         platform::wire::decode_packet<jak2::wire::PlayerStatePacket>(*player_bytes);
     const auto decoded_vehicle =
@@ -141,7 +140,7 @@ TEST(Jak2Protocol, QuantizedFieldsStayWithinTheirDeclaredHalfStep) {
 
   multiplayer::jak2::wire::PlayerVehicleStatePacket vehicle = {};
   vehicle.vehicle.position = {-123456.0f, 234567.0f, -345678.0f};
-  vehicle.vehicle.quaternion = {0.321f, -0.456f, 0.777f, -0.111f};
+  vehicle.vehicle.quaternion = {0.3f, -0.5f, 0.7f, -0.41231056f};
   vehicle.vehicle.linear_velocity = {1234.0f, -2345.0f, 3456.0f};
   vehicle.vehicle.angular_velocity = {123.0f, -234.0f, 345.0f};
   const auto vehicle_bytes = multiplayer::platform::wire::encode_packet(vehicle);
@@ -161,8 +160,8 @@ TEST(Jak2Protocol, QuantizedFieldsStayWithinTheirDeclaredHalfStep) {
                 multiplayer::platform::wire::kAngularVelocityResolution / 2.0f);
   }
   for (size_t component = 0; component < vehicle.vehicle.quaternion.size(); ++component) {
-    EXPECT_FLOAT_EQ(decoded_vehicle->vehicle.quaternion[component],
-                    vehicle.vehicle.quaternion[component]);
+    EXPECT_NEAR(decoded_vehicle->vehicle.quaternion[component],
+                vehicle.vehicle.quaternion[component], 1e-4f);
   }
 
   multiplayer::jak2::wire::WorldStatePacket world = {};
@@ -308,12 +307,12 @@ TEST(Jak2Protocol, EnemySnapshotRoundTripsExactCountedSize) {
 TEST(Jak2Protocol, TrafficSnapshotsRoundTripThroughCoreModels) {
   multiplayer::jak2::core::TrafficSnapshot input = {};
   input.source_player_slot = 1;
-  input.authority_revision = 4;
   input.level_id = 0x1234;
   multiplayer::jak2::core::VehicleState vehicle = {};
   vehicle.net_id = 0x20008001;
   vehicle.position = {4.0f, 5.0f, 6.0f};
   vehicle.quaternion = {0.0f, 0.0f, 0.0f, 1.0f};
+  vehicle.handover_target = 3;
   input.vehicles.push_back(vehicle);
 
   std::vector<uint8_t> bytes;
@@ -326,6 +325,7 @@ TEST(Jak2Protocol, TrafficSnapshotsRoundTripThroughCoreModels) {
   EXPECT_NEAR(output.vehicles[0].position[0], vehicle.position[0],
               multiplayer::platform::wire::kVehiclePositionResolution / 2.0f);
   EXPECT_EQ(output.vehicles[0].quaternion, vehicle.quaternion);
+  EXPECT_EQ(output.vehicles[0].handover_target, 3u);
 }
 
 TEST(Jak2Protocol, GenericCodecCanonicalizesCoreSourceContext) {
@@ -487,6 +487,6 @@ TEST(Jak2Protocol, AmbientTrafficUsesFullNonzeroTwentyFourBitSequence) {
   using namespace multiplayer::jak2::core;
   EXPECT_TRUE(valid_traffic_vehicle_net_id(kTrafficVehicleNetIdClass | 0x10000u));
   EXPECT_TRUE(valid_traffic_vehicle_net_id(kTrafficVehicleNetIdClass | kTrafficNetIdSequenceMask));
-  EXPECT_TRUE(valid_traffic_pedestrian_net_id(kTrafficPedestrianNetIdClass | 0x10000u, 0));
+  EXPECT_TRUE(valid_traffic_pedestrian_net_id(kTrafficPedestrianNetIdClass | 0x10000u));
   EXPECT_FALSE(valid_traffic_vehicle_net_id(kTrafficVehicleNetIdClass));
 }

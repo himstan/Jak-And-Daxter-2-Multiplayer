@@ -163,8 +163,10 @@
    (pedestrian-count uint8)
    (vehicle-count    uint8)
    (pedestrians      mp-replication-pedestrian-state MP_MAX_SYNC_PEDESTRIANS :inline)
-   (vehicles         mp-vehicle-state MP_MAX_SYNC_VEHICLES :inline))
-  :size-assert 13328)
+   (vehicles         mp-vehicle-state MP_MAX_SYNC_VEHICLES :inline)
+   (pedestrian-handovers traffic-handover MP_MAX_SYNC_PEDESTRIANS)
+   (vehicle-handovers    traffic-handover MP_MAX_SYNC_VEHICLES))
+  :size-assert 13520)
 
 (deftype mp-replication-airlock-set (structure)
   ((generation uint32)
@@ -227,9 +229,9 @@
    (bootstrap-valid?         uint8)
    (player-rules-valid?      uint8)
    (identity-generation      uint32))
-  :size-assert 92756)
+  :size-assert 92948)
 
-(defconstant MP_REPLICATION_STATE_SIZE 195840)
+(defconstant MP_REPLICATION_STATE_SIZE 196224)
 
 (deftype mp-replication-state (structure)
   ((abi-size             uint32)

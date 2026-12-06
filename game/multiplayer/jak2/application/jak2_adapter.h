@@ -49,8 +49,11 @@ class Jak2Adapter final : public platform::GameAdapter {
   void add_world_handlers(std::vector<std::unique_ptr<platform::PacketHandler>>&);
   void add_entity_handlers(std::vector<std::unique_ptr<platform::PacketHandler>>&);
   void add_traffic_handlers(std::vector<std::unique_ptr<platform::PacketHandler>>&);
+  uint8_t traffic_offers(core::PlayerSlot source, const platform::SessionSnapshot& session) const;
   std::vector<core::PlayerSlot> traffic_subscribers(core::PlayerSlot source,
                                                     const platform::SessionSnapshot& session) const;
+  const core::PlayerState* known_player(core::PlayerSlot player_slot,
+                                        const platform::SessionSnapshot& session) const;
   void add_event_handler(std::vector<std::unique_ptr<platform::PacketHandler>>&);
   void publish_remote_frame(const platform::SessionState& session, uint64_t now_ms);
 
@@ -65,6 +68,12 @@ class Jak2Adapter final : public platform::GameAdapter {
   core::ReplicationState state_;
   std::unique_ptr<LocalReplicationFrame> local_frame_;
   std::optional<core::TrafficAuthority> last_traffic_authority_;
+  struct TrafficSpawnSender {
+    core::TrafficSpawnBatch sent;
+    std::vector<core::PlayerSlot> targets;
+    uint64_t refreshed_ms = 0;
+  } traffic_spawn_sender_;
+  std::array<core::TrafficMotionSender, 2> traffic_motion_senders_;
   std::optional<core::PlayerRulesState> last_player_rules_;
   std::optional<core::PlayerRulesState> local_rules_;
   bool player_rules_pending_ = false;

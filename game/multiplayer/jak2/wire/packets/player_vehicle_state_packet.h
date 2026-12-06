@@ -10,7 +10,7 @@
 
 namespace multiplayer::jak2::wire {
 
-inline constexpr size_t kPlayerVehicleStatePacketWireSize = 53;
+inline constexpr size_t kPlayerVehicleStatePacketWireSize = 43;
 
 struct PlayerVehicleStateRecord {
   uint32_t sample_time_ms = 0;

@@ -19,7 +19,7 @@ inline constexpr size_t kMPReplicationVehicleCapacity = 64;
 inline constexpr size_t kMPReplicationAirlockCapacity =
     multiplayer::jak2::core::kMaxPlayers * multiplayer::jak2::core::kMaxAirlockStatesPerSnapshot;
 inline constexpr size_t kMPReplicationEventCapacity = 64;
-inline constexpr uint32_t kMPReplicationStateSize = 195840;
+inline constexpr uint32_t kMPReplicationStateSize = 196224;
 
 #pragma pack(push, 1)
 struct MPReplicationPlayerVehicleGOAL {
@@ -90,10 +90,13 @@ struct alignas(16) MPReplicationTrafficSetGOAL {
   uint8_t vehicle_count;
   alignas(16) MPReplicationPedestrianSlotGOAL pedestrians[kMPReplicationPedestrianCapacity];
   alignas(16) MPReplicationVehicleStateGOAL vehicles[kMPReplicationVehicleCapacity];
+  uint8_t pedestrian_handovers[kMPReplicationPedestrianCapacity];
+  uint8_t vehicle_handovers[kMPReplicationVehicleCapacity];
 };
-static_assert(sizeof(MPReplicationTrafficSetGOAL) == 13328);
+static_assert(sizeof(MPReplicationTrafficSetGOAL) == 13520);
 static_assert(offsetof(MPReplicationTrafficSetGOAL, pedestrians) == 16);
 static_assert(offsetof(MPReplicationTrafficSetGOAL, vehicles) == 8208);
+static_assert(offsetof(MPReplicationTrafficSetGOAL, pedestrian_handovers) == 13328);
 
 struct alignas(16) MPReplicationAirlockSetGOAL {
   uint32_t generation;
@@ -159,15 +162,15 @@ struct alignas(16) MPReplicationFrameGOAL {
   uint8_t player_rules_valid;
   uint32_t identity_generation;
 };
-static_assert(sizeof(MPReplicationFrameGOAL) == 92768);
+static_assert(sizeof(MPReplicationFrameGOAL) == 92960);
 static_assert(offsetof(MPReplicationFrameGOAL, players) == 16);
 static_assert(offsetof(MPReplicationFrameGOAL, world) == 4624);
 static_assert(offsetof(MPReplicationFrameGOAL, bootstrap) == 4864);
 static_assert(offsetof(MPReplicationFrameGOAL, enemies) == 21360);
 static_assert(offsetof(MPReplicationFrameGOAL, traffic) == 78720);
-static_assert(offsetof(MPReplicationFrameGOAL, boss) == 92048);
-static_assert(offsetof(MPReplicationFrameGOAL, airlocks) == 92160);
-static_assert(offsetof(MPReplicationFrameGOAL, authority) == 92720);
+static_assert(offsetof(MPReplicationFrameGOAL, boss) == 92240);
+static_assert(offsetof(MPReplicationFrameGOAL, airlocks) == 92352);
+static_assert(offsetof(MPReplicationFrameGOAL, authority) == 92912);
 
 struct alignas(16) MPReplicationStateGOAL {
   uint32_t abi_size;
@@ -185,6 +188,6 @@ struct alignas(16) MPReplicationStateGOAL {
 
 static_assert(sizeof(MPReplicationStateGOAL) == kMPReplicationStateSize);
 static_assert(offsetof(MPReplicationStateGOAL, local) == 64);
-static_assert(offsetof(MPReplicationStateGOAL, remote) == 92832);
-static_assert(offsetof(MPReplicationStateGOAL, outbound_events) == 185600);
-static_assert(offsetof(MPReplicationStateGOAL, inbound_events) == 190720);
+static_assert(offsetof(MPReplicationStateGOAL, remote) == 93024);
+static_assert(offsetof(MPReplicationStateGOAL, outbound_events) == 185984);
+static_assert(offsetof(MPReplicationStateGOAL, inbound_events) == 191104);

@@ -294,7 +294,7 @@
     (set! (-> details hit-sound-id) hit-sound-id)
     (set! (-> details penetrate) (the-as uint64 penetrate))
     (set! (-> details traffic-authority-player-slot)
-          (the-as uint8 (if (= event-type MP_EVENT_ATTACK_PED) *mp-traffic-selected-authority-id* #xff)))
+          (the-as uint8 (if (= event-type MP_EVENT_ATTACK_PED) (traffic-owner-slot e-proc) #xff)))
     (mp-actor-capture-hit-context! details e-proc attacker info)
     (when (= event-type MP_EVENT_ATTACK_ENEMY)
       (enemy-hit-capture! e-proc (the-as enemy-hit-event-data details)))
@@ -328,7 +328,7 @@
 (defun mp-actor-hit-authoritative? ((e-proc enemy))
   (and (nonnull? e-proc)
        (if (type? e-proc citizen)
-         (or *mp-traffic-local-authoritative?* (passenger-net-id? (-> e-proc net-id)))
+         (or (traffic-owned-locally? e-proc) (passenger-net-id? (-> e-proc net-id)))
          (mp-enemy-authoritative? e-proc))))
 
 (defun mp-actor-in-hit-reaction? ((e-proc enemy))
@@ -350,7 +350,7 @@
            (and (not remote-replay?) (nonnull? info) (= (-> info id) (-> e-proc incoming attack-id)))
            (and (not remote-replay?)
                 (not local-attacker?)
-                (not *mp-traffic-local-authoritative?*)
+                (not (traffic-owned-locally? e-proc))
                 (not (passenger-net-id? (-> e-proc net-id)))))))
 
 (defun mp-actor-send-local-hit-request! ((e-proc enemy) (attacker process) (arg3 event-message-block))

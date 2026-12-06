@@ -1427,7 +1427,7 @@
   )
 
 (defun get-crimson-guard-replica-remote-target ((guard crimson-guard))
-  (when (and (not *mp-traffic-local-authoritative?*)
+  (when (and (not (traffic-owned-locally? guard))
              (nonzero? (-> guard net-id))
              (not (logtest? (-> guard enemy-flags) (enemy-flag stop-syncing)))
              (nonnull? (-> guard traffic-target-status handle))

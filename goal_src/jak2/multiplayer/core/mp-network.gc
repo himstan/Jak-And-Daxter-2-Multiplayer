@@ -360,25 +360,19 @@
     (dotimes (enemy-index (-> *mp-replication-state* local enemies count))
       (mp-network-copy-enemy-to-replication! (-> *mp-replication-state* local enemies enemies enemy-index)
                                              (-> *mp-enemy-buffer* local-enemies enemy-index)))
-    (cond
-      (*mp-traffic-local-authoritative?*
-       (set! (-> *mp-replication-state* local traffic pedestrian-count)
-             (the-as uint8 (min MP_MAX_SYNC_PEDESTRIANS (-> *mp-traffic-buffer* ped-count))))
-       (set! (-> *mp-replication-state* local traffic vehicle-count)
-             (the-as uint8 (min MP_MAX_SYNC_VEHICLES (-> *mp-traffic-buffer* veh-count))))
-       (dotimes (pedestrian-index (-> *mp-replication-state* local traffic pedestrian-count))
-         (mp-network-copy-pedestrian-to-replication! (-> *mp-replication-state*
-                                                         local
-                                                         traffic
-                                                         pedestrians
-                                                         pedestrian-index)
-                                                     (-> *mp-traffic-buffer* ped-enemies pedestrian-index)))
-       (mem-copy! (the-as pointer (-> *mp-replication-state* local traffic vehicles))
-                  (the-as pointer (-> *mp-traffic-buffer* veh-enemies))
-                  (* MP_MAX_SYNC_VEHICLES (size-of mp-vehicle-state))))
-      (else
-       (set! (-> *mp-replication-state* local traffic pedestrian-count) (the-as uint8 0))
-       (set! (-> *mp-replication-state* local traffic vehicle-count) (the-as uint8 0))))
+    (set! (-> *mp-replication-state* local traffic pedestrian-count)
+          (the-as uint8 (min MP_MAX_SYNC_PEDESTRIANS (-> *traffic-outgoing* ped-count))))
+    (set! (-> *mp-replication-state* local traffic vehicle-count)
+          (the-as uint8 (min MP_MAX_SYNC_VEHICLES (-> *traffic-outgoing* veh-count))))
+    (dotimes (pedestrian-index (-> *mp-replication-state* local traffic pedestrian-count))
+      (mp-network-copy-pedestrian-to-replication! (-> *mp-replication-state* local traffic pedestrians pedestrian-index)
+                                                  (-> *traffic-outgoing* ped-enemies pedestrian-index)))
+    (mem-copy! (the-as pointer (-> *mp-replication-state* local traffic vehicles))
+               (the-as pointer (-> *traffic-outgoing* veh-enemies))
+               (* MP_MAX_SYNC_VEHICLES (size-of mp-vehicle-state)))
+    (mem-copy! (the-as pointer (-> *mp-replication-state* local traffic pedestrian-handovers))
+               (the-as pointer (-> *traffic-outgoing* ped-handovers))
+               (+ MP_MAX_SYNC_PEDESTRIANS MP_MAX_SYNC_VEHICLES))
     (set! (-> *mp-replication-state* local airlocks count)
           (the-as uint8 (min MP_AIRLOCK_LOCAL_STATE_COUNT (-> *mp-airlock-buffer* local-table count))))
     (set! (-> *mp-replication-state* local airlocks sequence) (-> *mp-airlock-buffer* sequence))
@@ -471,6 +465,9 @@
     (mem-copy! (the-as pointer (-> *mp-traffic-buffer* veh-enemies))
                (the-as pointer (-> *mp-replication-state* remote traffic vehicles))
                (* MP_MAX_SYNC_VEHICLES (size-of mp-vehicle-state)))
+    (mem-copy! (the-as pointer (-> *mp-traffic-buffer* ped-handovers))
+               (the-as pointer (-> *mp-replication-state* remote traffic pedestrian-handovers))
+               (+ MP_MAX_SYNC_PEDESTRIANS MP_MAX_SYNC_VEHICLES))
     (mp-airlock-clear-table! (-> *mp-airlock-buffer* remote-table))
     (set! (-> *mp-airlock-buffer* remote-table count) (the-as uint (-> *mp-replication-state* remote airlocks count)))
     (dotimes (airlock-index (-> *mp-airlock-buffer* remote-table count))

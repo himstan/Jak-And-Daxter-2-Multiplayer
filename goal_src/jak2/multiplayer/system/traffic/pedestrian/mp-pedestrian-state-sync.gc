@@ -58,7 +58,7 @@
 
 (defun pedestrian-replica-locked? ((this citizen))
   (and (nonnull? this)
-       (not *mp-traffic-local-authoritative?*)
+       (not (traffic-owned-locally? this))
        (nonzero? (-> this net-id))
        (nonnull? (get-traffic-record (-> this net-id)))))
 
@@ -72,7 +72,7 @@
             *mp-processing-remote-event*)
     (return #t))
   (let ((ped (the-as citizen proc)))
-    (when (or *mp-traffic-local-authoritative?*
+    (when (or (traffic-owned-locally? ped)
               (zero? (-> ped net-id))
               (logtest? (-> ped enemy-flags) (enemy-flag stop-syncing))
               (is-enemy-in-pausable-state? ped)
@@ -186,7 +186,7 @@
   (none))
 
 (defun mp-pedestrian-run-common-post-pre! ((this citizen))
-  (when (and this (nonzero? this) (not *mp-traffic-local-authoritative?*) (nonzero? (-> this net-id)))
+  (when (and this (nonzero? this) (not (traffic-owned-locally? this)) (nonzero? (-> this net-id)))
     (let ((rec (get-traffic-record (-> this net-id))))
       (when rec
         (when (not (should-pause-sync? this rec))
@@ -194,7 +194,7 @@
   (none))
 
 (defun mp-pedestrian-run-common-post-post! ((this citizen))
-  (when (and (nonnull? this) (not *mp-traffic-local-authoritative?*) (nonzero? (-> this net-id)))
+  (when (and (nonnull? this) (not (traffic-owned-locally? this)) (nonzero? (-> this net-id)))
     (let ((rec (get-traffic-record (-> this net-id)))) (when (nonnull? rec) (pedestrian-run-replica-sync! this rec))))
   (none))
 
@@ -220,12 +220,12 @@
   (none))
 
 (defun mp-pedestrian-run-external-sync-pass ()
-  (when (and (not *mp-traffic-local-authoritative?*) (mp-pedestrian-external-sync-needed?))
+  (when (mp-pedestrian-external-sync-needed?)
     (dotimes (i (the int MP_MAX_SYNC_PEDESTRIANS))
       (let ((slot (-> *mp-traffic-buffer* ped-enemies i)))
         (when (nonzero? (-> slot net-id))
           (let ((proc (mp-pedestrian-find-by-net-id (-> slot net-id))))
-            (when (and proc (nonzero? proc))
+            (when (and proc (nonzero? proc) (not (traffic-owned-locally? proc)))
               (mp-pedestrian-run-external-post-sync! proc)))))))
   (none))
 

@@ -98,7 +98,7 @@
   (none))
 
 (defun pedestrian-refresh-authoritative-record! ((e-proc citizen))
-  (when (and e-proc (nonzero? e-proc) *mp-traffic-local-authoritative?* (nonzero? (-> e-proc net-id)))
+  (when (and e-proc (nonzero? e-proc) (traffic-owned-locally? e-proc) (nonzero? (-> e-proc net-id)))
     (let ((rec (get-or-create-traffic-record! (-> e-proc net-id) (the uint 0))))
       (when rec
         (set! (-> rec last-seen) (current-time)))))

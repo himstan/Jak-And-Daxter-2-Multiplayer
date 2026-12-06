@@ -316,7 +316,7 @@
     )
   :post (behavior ()
     (local-vars (gp-0 symbol))
-    (if (and *mp-traffic-local-authoritative?* (-> self spawn?))
+    (if (and (traffic-owned-locally? self) (-> self spawn?))
         (spawn-guard-in-transport self (the-as uint #f))
         )
     (if (and (or (mp-session-host?)

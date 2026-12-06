@@ -6,7 +6,6 @@
 (define-perm *mp-traffic-local-authoritative?* symbol #t)
 (define-perm *mp-traffic-local-root-has-followers?* symbol #f)
 (define-perm *mp-traffic-selected-authority-id* uint (the uint #xff))
-(define-perm *traffic-keep-task-objects?* symbol #f)
 (define-perm *mp-traffic-death-spectate-active?* symbol #f)
 (define-perm *mp-traffic-death-root-hold?* symbol #f)
 (define-perm *mp-traffic-authority-released?* symbol #f)
@@ -191,10 +190,13 @@
    (ped-enemies mp-pedestrian-state MP_MAX_SYNC_PEDESTRIANS :inline)
    (veh-count   uint32)
    (veh-enemies mp-vehicle-state MP_MAX_SYNC_VEHICLES :inline)
-   (generation  uint64))
-  :size-assert 13352)
+   (generation  uint64)
+   (ped-handovers traffic-handover MP_MAX_SYNC_PEDESTRIANS)
+   (veh-handovers traffic-handover MP_MAX_SYNC_VEHICLES))
+  :size-assert 13544)
 
 (define-perm *mp-traffic-buffer* mp-traffic-sync-buffer (new 'static 'mp-traffic-sync-buffer))
+(define-perm *traffic-outgoing* mp-traffic-sync-buffer (new 'static 'mp-traffic-sync-buffer))
 
 (deftype traffic-record (structure)
   ((net-id                         uint32)
@@ -214,7 +216,10 @@
    (last-local-attack-time         time-frame)
    (last-correction-time           uint64)
    (last-applied-state-id          uint32)
-   (last-state-bump-time           time-frame)))
+   (last-state-bump-time           time-frame)
+   (handoff-time                   time-frame)
+   (handoff-origin                 vector :inline)
+   (handoff-velocity               vector :inline)))
 
 (defconstant MAX_TRAFFIC_RECORDS 192)
 

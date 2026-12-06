@@ -186,11 +186,11 @@
         (when (and (nonnull? rider-proc)
                    (not (and (type? rider-proc citizen) (passenger-net-id? (-> (the-as citizen rider-proc) net-id))))
                    (or (type? rider-proc vehicle-rider)
-                       (and *mp-traffic-local-authoritative?* (type? rider-proc citizen))))
+                       (and (traffic-owned-locally? veh) (type? rider-proc citizen))))
           (cond
             ((type? rider-proc citizen)
              (throw-off-vehicle (the-as citizen rider-proc)))
-            (*mp-traffic-local-authoritative?*
+            ((traffic-owned-locally? veh)
              (send-event rider-proc 'knocked-off))
             (else
               (send-event rider-proc 'rider-off)

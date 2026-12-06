@@ -32,6 +32,7 @@ inline constexpr uint16_t kDefaultRespawnDelaySeconds = 20;
 inline constexpr uint8_t kDebugPermissionMask = 0x07;
 inline constexpr size_t kGameSummaryBytes = 32;
 inline constexpr size_t kGameRuleCapacity = 8;
+inline constexpr float kGoalUnitsPerMeter = 4096.0f;
 inline constexpr size_t kMaxPedestrians = 128;
 inline constexpr size_t kMaxVehicles = 64;
 inline constexpr PlayerSlot kInvalidPlayerSlot = platform::kInvalidPlayerSlot;
@@ -235,6 +236,9 @@ struct VehicleState {
   std::array<float, 3> angular_velocity = {};
   std::array<uint32_t, 4> rider_player_slots = {kInvalidPlayerSlot, kInvalidPlayerSlot,
                                                 kInvalidPlayerSlot, kInvalidPlayerSlot};
+  PlayerSlot owner_player_slot = kInvalidPlayerSlot;
+  PlayerSlot handover_target = kInvalidPlayerSlot;
+  bool predicted = false;
   uint32_t sample_time_ms = 0;
   uint32_t last_sequence = 0;
   uint64_t received_time_ms = 0;
@@ -269,20 +273,13 @@ struct PedestrianState {
   uint16_t level_id = 0;
   std::array<float, 3> position = {};
   std::array<float, 4> quaternion = {};
+  PlayerSlot owner_player_slot = kInvalidPlayerSlot;
+  PlayerSlot handover_target = kInvalidPlayerSlot;
+  bool predicted = false;
   uint32_t sample_time_ms = 0;
   uint32_t last_sequence = 0;
   uint64_t received_time_ms = 0;
   bool operator==(const PedestrianState&) const = default;
-};
-
-struct TrafficEntity {
-  EntityId net_id = 0;
-  PlayerSlot owner_player_slot = kInvalidPlayerSlot;
-  PlayerSlot target_player_slot = kInvalidPlayerSlot;
-  uint32_t level_id = 0;
-  std::array<float, 3> position = {};
-  std::array<float, 4> quaternion = {};
-  uint32_t last_sequence = 0;
 };
 
 struct TrafficSnapshot {
@@ -293,13 +290,42 @@ struct TrafficSnapshot {
 
   Kind kind = Kind::PEDESTRIANS;
   PlayerSlot source_player_slot = kInvalidPlayerSlot;
-  uint32_t authority_revision = 0;
   uint32_t level_id = 0;
   uint32_t sample_time_ms = 0;
   Sequence sequence = 0;
   std::vector<PedestrianState> pedestrians;
   std::vector<VehicleState> vehicles;
   bool operator==(const TrafficSnapshot&) const = default;
+};
+
+struct VehicleSpawn {
+  EntityId net_id = 0;
+  uint8_t vehicle_type = 0;
+  uint8_t color_index = 0;
+  uint8_t hit_points = 0;
+  uint16_t level_id = 0;
+  uint64_t received_time_ms = 0;
+  bool operator==(const VehicleSpawn&) const = default;
+};
+
+struct PedestrianSpawn {
+  EntityId net_id = 0;
+  uint8_t object_type = 0;
+  uint32_t appearance_mask = 0;
+  int32_t hit_points = 0;
+  EntityId vehicle_net_id = 0;
+  uint32_t transport_id = 0;
+  uint8_t transport_side = 0;
+  uint16_t level_id = 0;
+  uint64_t received_time_ms = 0;
+  bool operator==(const PedestrianSpawn&) const = default;
+};
+
+struct TrafficSpawnBatch {
+  PlayerSlot source_player_slot = kInvalidPlayerSlot;
+  std::vector<PedestrianSpawn> pedestrians;
+  std::vector<VehicleSpawn> vehicles;
+  bool operator==(const TrafficSpawnBatch&) const = default;
 };
 
 struct EnemyState {

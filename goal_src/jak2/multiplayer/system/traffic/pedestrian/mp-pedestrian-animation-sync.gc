@@ -3,7 +3,7 @@
 
 (defun get-pedestrian-travel-speed ((ped citizen))
   (when (nonnull? ped)
-    (when (and (not *mp-traffic-local-authoritative?*) (nonzero? (-> ped net-id)))
+    (when (and (not (traffic-owned-locally? ped)) (nonzero? (-> ped net-id)))
       (let ((record (get-traffic-record (-> ped net-id))))
         (when (nonnull? record)
           (return (* (the float (-> record travel-speed)) PEDESTRIAN_TRAVEL_SPEED_RESOLUTION)))))

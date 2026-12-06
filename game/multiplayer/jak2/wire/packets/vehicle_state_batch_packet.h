@@ -1,6 +1,8 @@
 #pragma once
 
+#include <algorithm>
 #include <array>
+#include <ranges>
 #include <vector>
 
 #include "game/multiplayer/jak2/core/multiplayer_types.h"
@@ -11,24 +13,27 @@
 
 namespace multiplayer::jak2::wire {
 
-inline constexpr size_t kVehicleStateBatchPacketPrefixWireSize = 13;
-inline constexpr size_t kVehicleStateRecordWireBits = 381;
-inline constexpr size_t kVehicleStateBatchPacketMaxWireSize = 3061;
 inline constexpr size_t kVehicleStateRecordSeatCount = 3;
+inline constexpr size_t kVehicleStateBatchPacketPrefixWireBits =
+    32 + 7 + 8 + 3 * (platform::wire::kPositionOffsetWidthBits + platform::wire::kPositionStepBits);
+inline constexpr size_t kVehicleStateRecordMaxWireBits = 275;
+inline constexpr size_t kVehicleStateBatchPacketMaxWireSize =
+    (kVehicleStateBatchPacketPrefixWireBits + core::kMaxVehicles * kVehicleStateRecordMaxWireBits +
+     7) /
+    8;
 
 struct VehicleStateRecord {
   uint32_t net_id = 0;
-  uint8_t vehicle_type = 0;
-  uint8_t color_index = 0;
+  bool predicted = false;
   uint8_t state_id = 0;
   std::array<float, 3> position = {};
   std::array<float, 4> quaternion = {};
   std::array<float, 3> linear_velocity = {};
   std::array<float, 3> angular_velocity = {};
   uint8_t state_flags = 0;
-  uint8_t hit_points = 0;
-  uint16_t level_id = 0;
-  std::array<uint8_t, kVehicleStateRecordSeatCount> rider_player_slots = {};
+  std::array<uint8_t, kVehicleStateRecordSeatCount> rider_player_slots = {
+      kWireInvalidPlayerSlot, kWireInvalidPlayerSlot, kWireInvalidPlayerSlot};
+  uint8_t handover_target = kWireInvalidPlayerSlot;
 };
 
 struct VehicleStateBatchPacket
@@ -42,36 +47,51 @@ struct VehicleStateBatchPacket
       .maximum_payload_bytes = kVehicleStateBatchPacketMaxWireSize};
 
   uint32_t sample_time_ms = 0;
-  uint32_t authority_revision = 0;
-  uint32_t level_id = 0;
+  uint8_t level_id = 0;
   std::vector<VehicleStateRecord> vehicles;
 };
 
 template <typename Stream, typename RecordT>
-bool serialize_vehicle_state_record(Stream& stream, RecordT&& vehicle) {
+bool serialize_vehicle_state_record(Stream& stream,
+                                    RecordT&& vehicle,
+                                    uint32_t& previous_net_id,
+                                    const platform::wire::PositionAnchor& anchor) {
   if constexpr (Stream::IsReading) {
     vehicle = {};
   }
-  if (!platform::wire::serialize_u32(stream, vehicle.net_id) ||
-      !platform::wire::serialize_u8(stream, vehicle.vehicle_type) ||
-      !platform::wire::serialize_u8(stream, vehicle.color_index) ||
-      !platform::wire::serialize_uint_bits(stream, vehicle.state_id, 5) ||
-      !platform::wire::serialize_vehicle_position_array(stream, vehicle.position) ||
+  bool sampled = !vehicle.predicted;
+  if (!platform::wire::serialize_ascending_id(stream, vehicle.net_id, previous_net_id) ||
+      !platform::wire::serialize_uint_bits(stream, sampled, 1)) {
+    return false;
+  }
+  if constexpr (Stream::IsReading) {
+    vehicle.predicted = !sampled;
+  }
+  if (!sampled) {
+    return true;
+  }
+  bool ridden = std::ranges::any_of(vehicle.rider_player_slots, [](const uint8_t rider) {
+    return rider != kWireInvalidPlayerSlot;
+  });
+  bool offered = vehicle.handover_target != kWireInvalidPlayerSlot;
+  if (!platform::wire::serialize_uint_bits(stream, vehicle.state_id, 5) ||
+      !platform::wire::serialize_anchored_position(stream, vehicle.position, anchor) ||
       !platform::wire::serialize_vehicle_quaternion_array(stream, vehicle.quaternion) ||
       !platform::wire::serialize_linear_velocity_array(stream, vehicle.linear_velocity) ||
       !platform::wire::serialize_angular_velocity_array(stream, vehicle.angular_velocity) ||
       !platform::wire::serialize_uint_bits(stream, vehicle.state_flags, 5) ||
-      !platform::wire::serialize_u8(stream, vehicle.hit_points) ||
-      !platform::wire::serialize_u16(stream, vehicle.level_id)) {
+      !platform::wire::serialize_uint_bits(stream, ridden, 1)) {
     return false;
   }
   for (auto& rider : vehicle.rider_player_slots) {
-    if (!platform::wire::serialize_uint_bits(stream, rider, 4) ||
-        !valid_wire_rider_reference(rider)) {
+    if (ridden && (!platform::wire::serialize_uint_bits(stream, rider, 4) ||
+                   !valid_wire_rider_reference(rider))) {
       return false;
     }
   }
-  return true;
+  return platform::wire::serialize_uint_bits(stream, offered, 1) &&
+         (!offered || (platform::wire::serialize_uint_bits(stream, vehicle.handover_target, 4) &&
+                       valid_wire_player_reference(vehicle.handover_target)));
 }
 
 template <typename Stream, typename PacketT>
@@ -82,34 +102,26 @@ bool serialize_fields(Stream& stream, PacketT&& packet) {
   } else if (packet.vehicles.size() > core::kMaxVehicles) {
     return false;
   }
-
-  if (!platform::wire::serialize_u32(stream, packet.sample_time_ms)) {
-    return false;
-  }
   uint8_t count = static_cast<uint8_t>(packet.vehicles.size());
-  if (!platform::wire::serialize_uint_bits(stream, count, 7) ||
-      !platform::wire::serialize_byte_align(stream) ||
-      !platform::wire::serialize_u32(stream, packet.authority_revision) ||
-      !platform::wire::serialize_u32(stream, packet.level_id)) {
+  auto anchor = platform::wire::make_position_anchor(
+      packet.vehicles | std::views::filter([](const auto& vehicle) { return !vehicle.predicted; }) |
+      std::views::transform(&VehicleStateRecord::position));
+  if (!platform::wire::serialize_u32(stream, packet.sample_time_ms) ||
+      !platform::wire::serialize_uint_bits(stream, count, 7) ||
+      !platform::wire::serialize_u8(stream, packet.level_id) ||
+      !platform::wire::serialize_position_anchor(stream, anchor)) {
     return false;
   }
   if constexpr (Stream::IsReading) {
     if (count > core::kMaxVehicles) {
       return false;
     }
-    packet.vehicles.reserve(count);
-    for (uint8_t index = 0; index < count; ++index) {
-      VehicleStateRecord vehicle;
-      if (!serialize_vehicle_state_record(stream, vehicle)) {
-        return false;
-      }
-      packet.vehicles.push_back(vehicle);
-    }
-  } else {
-    for (auto& vehicle : packet.vehicles) {
-      if (!serialize_vehicle_state_record(stream, vehicle)) {
-        return false;
-      }
+    packet.vehicles.resize(count);
+  }
+  uint32_t previous_net_id = 0;
+  for (auto& vehicle : packet.vehicles) {
+    if (!serialize_vehicle_state_record(stream, vehicle, previous_net_id, anchor)) {
+      return false;
     }
   }
   return platform::wire::serialize_byte_align(stream);

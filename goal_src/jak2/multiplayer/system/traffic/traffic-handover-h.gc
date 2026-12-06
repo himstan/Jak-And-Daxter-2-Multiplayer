@@ -1,0 +1,24 @@
+;;-*-Lisp-*-
+(in-package goal)
+
+(deftype traffic-handover (uint8)
+  ((owner  uint8 :offset 0 :size 4)
+   (target uint8 :offset 4 :size 4)))
+
+(deftype traffic-ownership (structure)
+  ((owner      uint8)
+   (target     uint8)
+   (offer-time time-frame)))
+
+(define-extern traffic-ownership-reset! (function traffic-ownership uint none))
+(define-extern traffic-owned-locally? (function process-tree symbol))
+(define-extern traffic-offer-expired? (function traffic-ownership vector symbol))
+(define-extern traffic-handover-byte (function uint uint traffic-handover))
+(define-extern traffic-release! (function process symbol))
+(define-extern traffic-offered-locally? (function traffic-handover symbol))
+(define-extern traffic-root-of (function uint uint))
+(define-extern traffic-owner-slot (function process uint))
+(define-extern traffic-tracked? (function process symbol symbol))
+(define-extern traffic-release-local! (function none))
+(define-extern traffic-spawn-allowed? (function vector symbol))
+(define-extern traffic-owed-elsewhere? (function process-drawable symbol))

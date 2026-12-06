@@ -208,21 +208,21 @@
 
 (defun mp-event-handler-attack-ped ((evt mp-actor-attack-event))
   (when (nonnull? evt)
-    (let ((target-authority (-> evt payload traffic-authority-player-slot))
-          (local-player-slot (mp-local-player-slot)))
+    (let* ((target-authority (-> evt payload traffic-authority-player-slot))
+           (local-player-slot (mp-local-player-slot))
+           (ped (mp-pedestrian-find-by-net-id (-> evt payload net-id)))
+           (veh (if (not ped) (mp-vehicle-find-by-net-id (-> evt payload net-id)))))
       (when (< target-authority (the uint MP_MAX_PLAYERS))
         (cond
-          ((or (and (= target-authority local-player-slot) *mp-traffic-local-authoritative?*)
-               (and (= target-authority local-player-slot)
-                    (let ((v (mp-vehicle-find-by-net-id (-> evt payload net-id))))
-                      (and v (nonzero? v) (mp-vehicle-is-local-authoritative? v)))))
-           (if (mp-pedestrian-find-by-net-id (-> evt payload net-id))
+          ((and (= target-authority local-player-slot)
+                (or (and ped (traffic-owned-locally? ped)) (and veh (mp-vehicle-is-local-authoritative? veh))))
+           (if ped
              (mp-pedestrian-apply-remote-attack! evt)
              (mp-vehicle-apply-remote-attack! evt)))
-          ((and (= target-authority *mp-traffic-selected-authority-id*)
+          ((and ped
+                (= target-authority (traffic-owner-slot ped))
                 (!= target-authority local-player-slot)
-                (!= (-> evt source-player-slot) local-player-slot)
-                (not *mp-traffic-local-authoritative?*))
+                (!= (-> evt source-player-slot) local-player-slot))
            (mp-pedestrian-replay-remote-attack! evt))))))
   (none))
 

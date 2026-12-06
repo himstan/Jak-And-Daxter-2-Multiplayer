@@ -44,12 +44,16 @@ TEST(Jak2AdapterIntegration, HostMayRelayCanonicalTrafficForAuthenticatedSource)
   ASSERT_TRUE(state.traffic().apply(authority, from(0, 1, true)));
   TrafficSnapshot traffic = {.kind = TrafficSnapshot::Kind::VEHICLES,
                              .source_player_slot = 2,
-                             .authority_revision = 1,
                              .vehicles = {{.net_id = 0x22000001u}}};
   traffic.vehicles[0].quaternion[3] = 1.0f;
   EXPECT_FALSE(state.traffic().apply(traffic, from(1, 1)));
   EXPECT_TRUE(state.traffic().apply(traffic, from(0, 1, true)));
-  EXPECT_EQ(state.traffic().vehicle_source(0x22000001u), 2);
+  auto spawns = traffic_spawns(traffic, traffic);
+  spawns.source_player_slot = 2;
+  EXPECT_TRUE(state.traffic().apply(spawns, from(0, 1, true)));
+  state.traffic().update_local(2, {}, {});
+  ASSERT_EQ(state.traffic().view().vehicles.size(), 1u);
+  EXPECT_EQ(state.traffic().view().vehicles[0].owner_player_slot, 2u);
 }
 
 TEST(Jak2AdapterIntegration, BootstrapAndLiveWorldShareOneDomain) {

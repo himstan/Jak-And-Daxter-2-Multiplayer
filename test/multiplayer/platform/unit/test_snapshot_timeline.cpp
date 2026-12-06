@@ -173,6 +173,21 @@ TEST(SnapshotTimeline, HandlesWrapInferenceAndTeleportReset) {
   EXPECT_FLOAT_EQ(snapped.velocity[0], 0.0f);
 }
 
+TEST(SnapshotTimeline, ExtrapolatesBackwardBeforeFirstSample) {
+  using multiplayer::platform::replication::SnapshotTimeline;
+  SnapshotTimeline timeline;
+  ASSERT_TRUE(timeline.push({.sample_time_ms = 1000,
+                             .position = {10.0f, 0.0f, 0.0f},
+                             .velocity = {10.0f, 0.0f, 0.0f},
+                             .velocity_valid = true},
+                            1000, 20.0f));
+  const auto first = timeline.present(1000, 100, 100, 250, 400);
+  const auto later = timeline.present(1050, 100, 100, 250, 400);
+  ASSERT_TRUE(first.valid);
+  EXPECT_NEAR(first.position[0], 9.0f, 0.001f);
+  EXPECT_NEAR(later.position[0], 9.5f, 0.001f);
+}
+
 TEST(SnapshotTimeline, KeepsDelayAfterSenderStall) {
   using multiplayer::platform::replication::SnapshotTimeline;
   SnapshotTimeline timeline;

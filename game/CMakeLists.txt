@@ -412,6 +412,7 @@ set(MULTIPLAYER_JAK2_SOURCE
         multiplayer/jak2/wire/packets/airlock_state_batch_packet.cpp
         multiplayer/jak2/wire/packets/enemy_state_batch_packet.cpp
         multiplayer/jak2/wire/packets/pedestrian_state_batch_packet.cpp
+        multiplayer/jak2/wire/packets/traffic_spawn_batch_packet.cpp
         multiplayer/jak2/wire/packets/vehicle_state_batch_packet.cpp
         multiplayer/jak2/wire/packets/boss_state_packet.cpp
         multiplayer/jak2/application/packet_handlers.cpp)

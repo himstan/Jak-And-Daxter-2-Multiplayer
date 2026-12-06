@@ -340,7 +340,7 @@
 
 
 (deftype rigid-body-queue (structure)
-  ((count  int8)
+  ((count  int16)
    (array  handle  128 :offset   8)
    )
   (:methods

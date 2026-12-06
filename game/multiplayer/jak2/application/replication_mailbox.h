@@ -61,7 +61,7 @@ struct RemoteReplicationFrame {
   core::GungameState gungame = {};
   core::BootstrapState bootstrap = {};
   core::EnemySnapshot enemies = {};
-  core::TrafficSnapshot selected_traffic = {};
+  core::TrafficSnapshot traffic = {};
   std::vector<PresentationTarget> enemy_targets;
   std::vector<PresentationTarget> pedestrian_targets;
   std::vector<PresentationTarget> ambient_vehicle_targets;

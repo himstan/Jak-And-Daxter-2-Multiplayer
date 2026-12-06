@@ -98,9 +98,6 @@ void PresentationRuntime::reset() {
   enemy_generation_ = 0;
   traffic_generation_ = 0;
   enemy_source_sequences_ = {};
-  traffic_signature_source_ = core::kInvalidPlayerSlot;
-  pedestrian_signature_sequence_ = 0;
-  vehicle_signature_sequence_ = 0;
 }
 
 void PresentationRuntime::reset_player(const core::PlayerSlot player_slot) {
@@ -240,11 +237,8 @@ void PresentationRuntime::prepare_traffic(RemoteReplicationFrame& frame, const u
     for (const auto& entity : entities) {
       present.insert(entity.net_id);
       auto& history = histories[entity.net_id];
-      const bool reset =
-          (history.context != 0 && history.context != frame.selected_traffic.authority_revision) ||
-          (history.level_id != 0 && history.level_id != frame.selected_traffic.level_id) ||
-          (history.source != core::kInvalidPlayerSlot &&
-           history.source != frame.selected_traffic.source_player_slot);
+      const bool reset = history.source != core::kInvalidPlayerSlot &&
+                         history.source != entity.owner_player_slot;
       if (reset)
         history.timeline.reset();
       if (reset || history.sequence != entity.last_sequence) {
@@ -258,9 +252,7 @@ void PresentationRuntime::prepare_traffic(RemoteReplicationFrame& frame, const u
                                .velocity_valid = velocity_valid},
                               entity.received_time_ms, 15.0f * kGoalUnitsPerMeter);
         history.sequence = entity.last_sequence;
-        history.context = frame.selected_traffic.authority_revision;
-        history.level_id = frame.selected_traffic.level_id;
-        history.source = frame.selected_traffic.source_player_slot;
+        history.source = entity.owner_player_slot;
         ++history.generation;
       }
       targets.push_back(make_target(entity.net_id,
@@ -269,10 +261,10 @@ void PresentationRuntime::prepare_traffic(RemoteReplicationFrame& frame, const u
     }
     std::erase_if(histories, [&](const auto& item) { return !present.contains(item.first); });
   };
-  prepare(frame.selected_traffic.pedestrians, pedestrian_histories_, frame.pedestrian_targets,
+  prepare(frame.traffic.pedestrians, pedestrian_histories_, frame.pedestrian_targets,
           false, 1.0f);
 
-  prepare(frame.selected_traffic.vehicles, ambient_vehicle_histories_,
+  prepare(frame.traffic.vehicles, ambient_vehicle_histories_,
           frame.ambient_vehicle_targets, true, 1.0f);
 }
 
@@ -315,21 +307,7 @@ void PresentationRuntime::update_packet_generations(const core::ReplicationState
   if (enemy_changed)
     ++enemy_generation_;
 
-  const auto source = state.traffic().selected_authority();
-  const auto pedestrian_sequence = core::valid_index(source, core::kMaxPlayers)
-                                       ? state.traffic().pedestrian_snapshot(source).sequence
-                                       : 0;
-  const auto vehicle_sequence = core::valid_index(source, core::kMaxPlayers)
-                                    ? state.traffic().vehicle_snapshot(source).sequence
-                                    : 0;
-  if (source != traffic_signature_source_ ||
-      pedestrian_sequence != pedestrian_signature_sequence_ ||
-      vehicle_sequence != vehicle_signature_sequence_) {
-    traffic_signature_source_ = source;
-    pedestrian_signature_sequence_ = pedestrian_sequence;
-    vehicle_signature_sequence_ = vehicle_sequence;
-    ++traffic_generation_;
-  }
+  traffic_generation_ = state.traffic().view_generation();
 }
 
 void PresentationRuntime::prepare(RemoteReplicationFrame& frame,

@@ -1,5 +1,7 @@
 #pragma once
 
+#include <bit>
+#include <cstdint>
 #include <type_traits>
 
 #include "third-party/serialize/serialize.h"
@@ -79,6 +81,30 @@ bool serialize_u32(Stream& stream, uint32_t& value) {
 template <typename Stream>
 bool serialize_u64(Stream& stream, uint64_t& value) {
   return serialize::SerializeBits64Const<64>(stream, value);
+}
+
+inline constexpr int kAscendingIdWidthBits = 6;
+
+template <typename Stream, typename Id>
+bool serialize_ascending_id(Stream& stream, Id& id, uint32_t& previous) {
+  uint32_t delta = static_cast<uint32_t>(id) - previous;
+  if constexpr (!Stream::IsReading) {
+    if (static_cast<uint32_t>(id) < previous)
+      return false;
+  }
+  uint32_t width = Stream::IsReading ? 0 : static_cast<uint32_t>(std::bit_width(delta));
+  uint32_t low_bits = width > 1 ? delta & ((1u << (width - 1)) - 1u) : 0;
+  if (!serialize_uint_bits(stream, width, kAscendingIdWidthBits) || width > 32 ||
+      (width > 1 && !serialize_uint_bits(stream, low_bits, static_cast<int>(width - 1))))
+    return false;
+  if constexpr (Stream::IsReading) {
+    delta = width == 0 ? 0 : (1u << (width - 1)) | low_bits;
+    if (delta > UINT32_MAX - previous)
+      return false;
+    id = static_cast<Id>(previous + delta);
+  }
+  previous = static_cast<uint32_t>(id);
+  return true;
 }
 
 template <typename Stream>

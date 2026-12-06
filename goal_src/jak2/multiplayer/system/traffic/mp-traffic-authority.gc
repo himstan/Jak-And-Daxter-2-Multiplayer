@@ -274,10 +274,6 @@
         (return #t))))
   #f)
 
-(defun mp-traffic-cleanup-authority-handoff! ()
-  (mp-traffic-cleanup-after-sync-exit!)
-  (none))
-
 (defun mp-traffic-apply-authority-map! ((authority-map mp-traffic-authority-map) (revision uint))
   (let* ((local-player-slot (mp-local-player-slot))
          (interest-player-slot (mp-traffic-interest-player-slot))
@@ -285,15 +281,14 @@
          (local-authoritative? (and (< local-player-slot (the uint MP_MAX_PLAYERS))
                                     (= selected-source local-player-slot)))
          (has-followers? (and local-authoritative? (mp-traffic-map-has-follower? authority-map local-player-slot)))
-         (source-changed? (!= selected-source *mp-traffic-selected-authority-id*)))
-    (when source-changed?
+         (previous-source *mp-traffic-selected-authority-id*))
+    (when (!= selected-source previous-source)
       (log 'debug
            "[MP-Traffic-Auth] local=~D old-root=~D new-root=~D rev=~D~%"
            local-player-slot
-           *mp-traffic-selected-authority-id*
+           previous-source
            selected-source
-           revision)
-      (mp-traffic-cleanup-authority-handoff!))
+           revision))
     (mp-traffic-copy-authority-map! *mp-traffic-authority-assignments* authority-map)
     (set! *mp-traffic-authority-revision* revision)
     (set! *mp-traffic-selected-authority-id* selected-source)
@@ -302,18 +297,17 @@
     (set! *mp-traffic-sync-active* (< selected-source (the uint MP_MAX_PLAYERS)))
     (set! *mp-traffic-suppressed* (not local-authoritative?))
     (set! *mp-traffic-drain-active* (not local-authoritative?))
-    (when source-changed?
+    (when (>= previous-source (the uint MP_MAX_PLAYERS))
       (if local-authoritative?
         (mp-traffic-refill-local-active-cells!)
-        (when (and *traffic-manager* (nonzero? *traffic-manager*))
-          (mp-traffic-force-clear-local-vehicles!)))))
+        (traffic-release-local!))))
   (none))
 
 (defun mp-traffic-reset-offline-authority! ()
   (let ((was-authoritative? *mp-traffic-local-authoritative?*)
         (had-source? (< *mp-traffic-selected-authority-id* (the uint MP_MAX_PLAYERS))))
     (when had-source?
-      (mp-traffic-cleanup-authority-handoff!))
+      (mp-traffic-cleanup-after-sync-exit!))
     (mp-traffic-clear-authority-map! *mp-traffic-authority-assignments*)
     (mp-traffic-clear-authority-map! *mp-traffic-working-authority-map*)
     (set! *mp-traffic-selected-authority-id* MP_INVALID_PLAYER_SLOT)

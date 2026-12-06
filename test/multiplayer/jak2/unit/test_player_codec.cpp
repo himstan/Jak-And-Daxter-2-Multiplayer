@@ -179,7 +179,7 @@ TEST(Jak2Protocol, RoundTripsPlayerVehicleAndTurretState) {
   vehicle.vehicle.net_id = 0x12345678;
   vehicle.vehicle.vehicle_type = 4;
   vehicle.vehicle.position = {1.0f, -2.0f, 3.0f};
-  vehicle.vehicle.quaternion = {0.0f, 0.0f, 0.5f, 0.5f};
+  vehicle.vehicle.quaternion = {0.0f, 0.0f, 0.6f, 0.8f};
   vehicle.vehicle.linear_velocity = {4.0f, 5.0f, 6.0f};
   vehicle.vehicle.angular_velocity = {-1.0f, -2.0f, -3.0f};
   vehicle.vehicle.rider_player_slots = {2, 3, multiplayer::jak2::core::kInvalidPlayerSlot,
@@ -200,7 +200,10 @@ TEST(Jak2Protocol, RoundTripsPlayerVehicleAndTurretState) {
     EXPECT_NEAR(decoded_vehicle.vehicle.position[axis], vehicle.vehicle.position[axis],
                 multiplayer::platform::wire::kVehiclePositionResolution / 2.0f);
   }
-  EXPECT_EQ(decoded_vehicle.vehicle.quaternion, vehicle.vehicle.quaternion);
+  for (size_t component = 0; component < vehicle.vehicle.quaternion.size(); ++component) {
+    EXPECT_NEAR(decoded_vehicle.vehicle.quaternion[component],
+                vehicle.vehicle.quaternion[component], 1e-4f);
+  }
   EXPECT_EQ(decoded_vehicle.vehicle.rider_player_slots, vehicle.vehicle.rider_player_slots);
 
   multiplayer::jak2::core::TurretState turret = {};

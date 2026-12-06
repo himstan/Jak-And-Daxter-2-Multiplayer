@@ -1,7 +1,10 @@
 #pragma once
 
+#include <algorithm>
 #include <array>
+#include <bit>
 #include <cmath>
+#include <cstdint>
 
 #include "game/multiplayer/platform/wire/serialize_codec.h"
 
@@ -160,17 +163,123 @@ bool serialize_vehicle_position_array(Stream& stream, std::array<float, Size>& v
   return true;
 }
 
-template <typename Stream>
-bool serialize_vehicle_quaternion(Stream& stream, float& value) {
-  return serialization::serialize_f32(stream, value);
+inline constexpr int32_t kPositionSteps =
+    static_cast<int32_t>((kPositionMax - kPositionMin) / kPositionResolution);
+inline constexpr int kPositionStepBits = std::bit_width(static_cast<uint32_t>(kPositionSteps));
+inline constexpr int kPositionOffsetWidthBits = 5;
+
+inline int32_t position_step(const float value) {
+  return static_cast<int32_t>(std::lround(std::clamp((value - kPositionMin) / kPositionResolution,
+                                                     0.0f, static_cast<float>(kPositionSteps))));
 }
 
-template <typename Stream, size_t Size>
-bool serialize_vehicle_quaternion_array(Stream& stream, std::array<float, Size>& values) {
-  for (float& value : values) {
-    if (!serialize_vehicle_quaternion(stream, value)) {
-      return false;
+inline float position_from_step(const int32_t step) {
+  return static_cast<float>(step) * kPositionResolution + kPositionMin;
+}
+
+struct PositionAnchor {
+  std::array<int32_t, 3> step = {};
+  std::array<uint32_t, 3> width = {};
+};
+
+template <typename Positions>
+PositionAnchor make_position_anchor(Positions&& positions) {
+  PositionAnchor anchor;
+  for (size_t axis = 0; axis < anchor.step.size(); ++axis) {
+    int32_t low = kPositionSteps;
+    int32_t high = 0;
+    for (const std::array<float, 3>& position : positions) {
+      low = std::min(low, position_step(position[axis]));
+      high = std::max(high, position_step(position[axis]));
     }
+    if (low > high)
+      continue;
+    anchor.step[axis] = low + (high - low) / 2;
+    anchor.width[axis] =
+        high == low ? 0 : std::bit_width(static_cast<uint32_t>(high - anchor.step[axis])) + 1;
+  }
+  return anchor;
+}
+
+template <typename Stream>
+bool serialize_position_anchor(Stream& stream, PositionAnchor& anchor) {
+  for (size_t axis = 0; axis < anchor.step.size(); ++axis) {
+    if (!serialize_uint_bits(stream, anchor.width[axis], kPositionOffsetWidthBits) ||
+        !serialize_uint_bits(stream, anchor.step[axis], kPositionStepBits) ||
+        anchor.width[axis] > static_cast<uint32_t>(kPositionStepBits) ||
+        anchor.step[axis] > kPositionSteps)
+      return false;
+  }
+  return true;
+}
+
+template <typename Stream>
+bool serialize_anchored_position(Stream& stream,
+                                 std::array<float, 3>& position,
+                                 const PositionAnchor& anchor) {
+  for (size_t axis = 0; axis < position.size(); ++axis) {
+    const uint32_t width = anchor.width[axis];
+    const int32_t bias = width == 0 ? 0 : 1 << (width - 1);
+    int64_t offset = position_step(position[axis]) - anchor.step[axis] + bias;
+    if constexpr (!Stream::IsReading) {
+      if (offset < 0 || offset >= (int64_t{1} << width))
+        return false;
+    }
+    uint32_t wire_offset = static_cast<uint32_t>(offset);
+    if (width != 0 && !serialize_uint_bits(stream, wire_offset, static_cast<int>(width)))
+      return false;
+    if constexpr (Stream::IsReading) {
+      const int64_t step = int64_t{anchor.step[axis]} + (width == 0 ? 0 : wire_offset) - bias;
+      if (step < 0 || step > kPositionSteps)
+        return false;
+      position[axis] = position_from_step(static_cast<int32_t>(step));
+    }
+  }
+  return true;
+}
+
+inline constexpr int kVehicleQuaternionComponentBits = 16;
+inline constexpr float kVehicleQuaternionComponentLimit = 0.70710678f;
+
+template <typename Stream>
+bool serialize_vehicle_quaternion_array(Stream& stream, std::array<float, 4>& values) {
+  constexpr uint32_t steps = (1u << kVehicleQuaternionComponentBits) - 2;
+  constexpr float limit = kVehicleQuaternionComponentLimit;
+  uint32_t largest = 3;
+  std::array<uint32_t, 3> quantized = {};
+  if constexpr (!Stream::IsReading) {
+    float length = 0.0f;
+    for (uint32_t axis = 0; axis < 4; ++axis) {
+      length += values[axis] * values[axis];
+      if (std::fabs(values[axis]) > std::fabs(values[largest]))
+        largest = axis;
+    }
+    const std::array<float, 4> identity = {0.0f, 0.0f, 0.0f, 1.0f};
+    const auto& source = length > 0.0f ? values : identity;
+    const float scale =
+        (source[largest] < 0.0f ? -1.0f : 1.0f) / (length > 0.0f ? std::sqrt(length) : 1.0f);
+    for (uint32_t axis = 0, slot = 0; axis < 4; ++axis) {
+      if (axis == largest)
+        continue;
+      const float unit = (std::clamp(source[axis] * scale, -limit, limit) + limit) / (2.0f * limit);
+      quantized[slot++] = static_cast<uint32_t>(std::lround(unit * steps));
+    }
+  }
+  if (!serialize_uint_bits(stream, largest, 2))
+    return false;
+  for (auto& component : quantized) {
+    if (!serialize_uint_bits(stream, component, kVehicleQuaternionComponentBits))
+      return false;
+  }
+  if constexpr (Stream::IsReading) {
+    float remainder = 1.0f;
+    for (uint32_t axis = 0, slot = 0; axis < 4; ++axis) {
+      if (axis == largest)
+        continue;
+      values[axis] = static_cast<float>(quantized[slot++]) / steps * 2.0f * limit - limit;
+      remainder -= values[axis] * values[axis];
+    }
+    values[largest] = std::sqrt(std::max(remainder, 0.0f));
   }
   return true;
 }

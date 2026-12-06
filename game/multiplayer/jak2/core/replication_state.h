@@ -3,6 +3,7 @@
 #include <array>
 #include <deque>
 #include <span>
+#include <unordered_map>
 
 #include "game/multiplayer/jak2/core/multiplayer_types.h"
 #include "game/multiplayer/platform/session/game_adapter.h"
@@ -44,37 +45,51 @@ class TrafficReplicationState {
   void expire(uint64_t now_ms, std::span<const PlayerVehicleState> player_vehicles);
   bool apply(const TrafficAuthority& authority, const ApplyContext& context);
   bool apply(const TrafficSnapshot& snapshot, const ApplyContext& context);
-  bool select_authority(PlayerSlot source_player_slot);
-  void clear();
+  bool apply(const TrafficSpawnBatch& batch, const ApplyContext& context);
+  void update_local(PlayerSlot selected_authority,
+                    const TrafficSnapshot& pedestrians,
+                    const TrafficSnapshot& vehicles);
   void clear_source(PlayerSlot source_player_slot);
-  void clear_source(PlayerSlot source_player_slot, TrafficSnapshot::Kind kind);
 
   const TrafficAuthority& authority() const { return authority_; }
   PlayerSlot selected_authority() const { return selected_authority_; }
-  const TrafficSnapshot& aggregate() const { return aggregate_; }
-  const TrafficSnapshot& selected_snapshot() const { return selected_; }
-  const TrafficSnapshot& pedestrian_snapshot(PlayerSlot source_player_slot) const {
-    return pedestrian_snapshots_[source_player_slot];
-  }
-  const TrafficSnapshot& vehicle_snapshot(PlayerSlot source_player_slot) const {
-    return vehicle_snapshots_[source_player_slot];
-  }
-  PlayerSlot vehicle_source(EntityId net_id) const;
+  const TrafficSnapshot& view() const { return view_; }
+  uint32_t view_generation() const { return view_generation_; }
+  uint8_t offer_mask(PlayerSlot source_player_slot) const;
 
  private:
   void prepare_level(PlayerSlot source_player_slot, uint32_t level_id);
-  void rebuild_aggregate();
-  void rebuild_selected();
+  void rebuild_view();
 
   TrafficAuthority authority_ = {};
   PlayerSlot selected_authority_ = kInvalidPlayerSlot;
-  TrafficSnapshot aggregate_ = {};
-  TrafficSnapshot selected_ = {};
+  std::vector<EntityId> local_offers_;
+  TrafficSnapshot view_ = {};
+  uint32_t view_generation_ = 0;
   std::array<Sequence, kMaxPlayers> pedestrian_sequences_ = {};
   std::array<Sequence, kMaxPlayers> vehicle_sequences_ = {};
   std::array<TrafficSnapshot, kMaxPlayers> pedestrian_snapshots_ = {};
   std::array<TrafficSnapshot, kMaxPlayers> vehicle_snapshots_ = {};
+  std::array<Sequence, kMaxPlayers> spawn_sequences_ = {};
+  std::unordered_map<EntityId, PedestrianSpawn> pedestrian_spawns_;
+  std::unordered_map<EntityId, VehicleSpawn> vehicle_spawns_;
 };
+
+class TrafficMotionSender {
+ public:
+  void mark_predicted(TrafficSnapshot& snapshot,
+                      std::span<const std::array<float, 3>> viewers,
+                      std::span<const PlayerSlot> targets);
+
+ private:
+  std::unordered_map<EntityId, PedestrianState> pedestrians_;
+  std::unordered_map<EntityId, VehicleState> vehicles_;
+  std::vector<PlayerSlot> targets_;
+};
+
+uint8_t traffic_offer_mask(const TrafficSnapshot& snapshot);
+TrafficSpawnBatch traffic_spawns(const TrafficSnapshot& pedestrians,
+                                 const TrafficSnapshot& vehicles);
 
 class WorldReplicationState {
  public:

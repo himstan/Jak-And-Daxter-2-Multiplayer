@@ -145,6 +145,13 @@ TEST(Jak2GoalBridge, PedestrianAppearanceLayoutMatchesGoal) {
   EXPECT_FALSE(parts.sign_extend);
   EXPECT_FALSE(width.sign_extend);
   EXPECT_FALSE(height.sign_extend);
+  load("multiplayer/system/traffic/traffic-handover-h.gc", "traffic-handover");
+  const auto owner = types.lookup_bitfield_info("traffic-handover", "owner");
+  const auto target = types.lookup_bitfield_info("traffic-handover", "target");
+  EXPECT_EQ(owner.offset, 0);
+  EXPECT_EQ(owner.size, 4);
+  EXPECT_EQ(target.offset, 4);
+  EXPECT_EQ(target.size, 4);
   load("multiplayer/system/traffic/mp-traffic-types.gc", "mp-pedestrian-flags");
   load("multiplayer/system/traffic/mp-traffic-types.gc", "mp-pedestrian-state");
   EXPECT_EQ(types.lookup_type("mp-pedestrian-state")->get_size_in_memory(), 60u);
@@ -569,14 +576,14 @@ TEST(Jak2GoalBridge, DirectionalAggregateHasCanonicalCompactAbi) {
   EXPECT_EQ(sizeof(MPReplicationPlayerGOAL), 576u);
   EXPECT_EQ(sizeof(MPReplicationEnemySetGOAL), 57360u);
   EXPECT_EQ(sizeof(MPReplicationPedestrianStateGOAL), 60u);
-  EXPECT_EQ(sizeof(MPReplicationTrafficSetGOAL), 13328u);
+  EXPECT_EQ(sizeof(MPReplicationTrafficSetGOAL), 13520u);
   EXPECT_EQ(sizeof(MPReplicationBootstrapStateGOAL), 16487u);
-  EXPECT_EQ(sizeof(MPReplicationFrameGOAL), 92768u);
-  EXPECT_EQ(sizeof(MPReplicationStateGOAL), 195840u);
+  EXPECT_EQ(sizeof(MPReplicationFrameGOAL), 92960u);
+  EXPECT_EQ(sizeof(MPReplicationStateGOAL), 196224u);
   EXPECT_EQ(offsetof(MPReplicationStateGOAL, local), 64u);
-  EXPECT_EQ(offsetof(MPReplicationStateGOAL, remote), 92832u);
-  EXPECT_EQ(offsetof(MPReplicationStateGOAL, outbound_events), 185600u);
-  EXPECT_EQ(offsetof(MPReplicationStateGOAL, inbound_events), 190720u);
+  EXPECT_EQ(offsetof(MPReplicationStateGOAL, remote), 93024u);
+  EXPECT_EQ(offsetof(MPReplicationStateGOAL, outbound_events), 185984u);
+  EXPECT_EQ(offsetof(MPReplicationStateGOAL, inbound_events), 191104u);
 }
 
 TEST(Jak2GoalBridge, PlayerActionLayoutMatchesGoal) {
@@ -857,6 +864,7 @@ TEST(Jak2GoalBridge, ExchangePublishesTargetsAndPreservesLocalHalf) {
   state.local.generation = 77;
   state.local.traffic.pedestrian_count = 1;
   state.local.traffic.pedestrians[0].value.appearance_mask = 0xff7ffeb1;
+  state.local.traffic.pedestrian_handovers[0] = 0x2f;
   auto remote = std::make_unique<multiplayer::jak2::application::RemoteReplicationFrame>();
   remote->generation = 9;
   remote->players[1].player_slot = 1;
@@ -866,9 +874,10 @@ TEST(Jak2GoalBridge, ExchangePublishesTargetsAndPreservesLocalHalf) {
   remote->player_targets[1].position = {1.0f, 2.0f, 3.0f};
   remote->player_targets[1].quaternion = {0.0f, 0.5f, 0.0f, 0.5f};
   remote->player_targets[1].velocity = {4.0f, 5.0f, 6.0f};
-  remote->selected_traffic.sequence = 3;
-  remote->selected_traffic.pedestrians.push_back(
-      {.net_id = 0x11000001, .appearance_mask = 0xffbfeddf});
+  remote->traffic.sequence = 3;
+  remote->traffic.pedestrians.push_back(
+      {.net_id = 0x11000001, .appearance_mask = 0xffbfeddf, .owner_player_slot = 1,
+       .handover_target = 3});
   multiplayer::jak2::application::ReplicationMailbox mailbox;
   mailbox.publish_remote_frame(std::move(remote));
   ASSERT_TRUE(multiplayer::jak2::bridge::exchange_state(0x12000, mailbox));
@@ -881,10 +890,12 @@ TEST(Jak2GoalBridge, ExchangePublishesTargetsAndPreservesLocalHalf) {
   ASSERT_EQ(state.remote.traffic.pedestrian_count, 1u);
   EXPECT_EQ(state.remote.traffic.pedestrians[0].value.net_id, 0x11000001u);
   EXPECT_EQ(state.remote.traffic.pedestrians[0].value.appearance_mask, 0xffbfeddfu);
+  EXPECT_EQ(state.remote.traffic.pedestrian_handovers[0], 0x31u);
   const auto local = mailbox.take_local_frame();
   ASSERT_TRUE(local);
   ASSERT_EQ(local->pedestrians.pedestrians.size(), 1u);
   EXPECT_EQ(local->pedestrians.pedestrians[0].appearance_mask, 0xff7ffeb1u);
+  EXPECT_EQ(local->pedestrians.pedestrians[0].handover_target, 2u);
 }
 
 TEST(Jak2GoalBridge, PedestrianAnimationSpeedUsesHorizontalPresentationVelocity) {
@@ -909,8 +920,8 @@ TEST(Jak2GoalBridge, PedestrianAnimationSpeedUsesHorizontalPresentationVelocity)
   };
   for (const auto& sample : samples) {
     auto frame = std::make_unique<RemoteReplicationFrame>();
-    frame->selected_traffic.sequence = 1;
-    frame->selected_traffic.pedestrians.push_back({.net_id = 1});
+    frame->traffic.sequence = 1;
+    frame->traffic.pedestrians.push_back({.net_id = 1});
     frame->pedestrian_targets.push_back({.velocity = sample.velocity, .valid = sample.valid});
     mailbox.publish_remote_frame(std::move(frame));
     ASSERT_TRUE(multiplayer::jak2::bridge::exchange_state(0x12000, mailbox));
@@ -1031,9 +1042,9 @@ TEST(Jak2GoalBridge, RepeatedRemoteExchangeClearsStaleDataAndPreservesLocalFrame
       remote->bootstrap.synchronized_aids.fill(123);
       remote->enemies.sequence = generation;
       remote->enemies.enemies.push_back({.actor_id = 101, .owner_player_slot = 1});
-      remote->selected_traffic.sequence = generation;
-      remote->selected_traffic.pedestrians.push_back({.net_id = 0x11000001});
-      remote->selected_traffic.vehicles.push_back({.net_id = 0x12000001});
+      remote->traffic.sequence = generation;
+      remote->traffic.pedestrians.push_back({.net_id = 0x11000001});
+      remote->traffic.vehicles.push_back({.net_id = 0x12000001});
     }
     mailbox.publish_remote_frame(std::move(remote));
     ASSERT_TRUE(multiplayer::jak2::bridge::exchange_state(0x12000, mailbox));

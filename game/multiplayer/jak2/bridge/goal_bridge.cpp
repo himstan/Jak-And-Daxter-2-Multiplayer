@@ -18,6 +18,7 @@
 #include "game/multiplayer/jak2/bridge/goal_preferences_types.h"
 #include "game/multiplayer/jak2/bridge/goal_replication_types.h"
 #include "game/multiplayer/jak2/core/validation.h"
+#include "game/multiplayer/jak2/wire/wire_policy.h"
 
 namespace multiplayer::jak2::bridge {
 namespace {
@@ -266,6 +267,16 @@ core::EnemyState read_enemy(const MPReplicationEnemyStateGOAL& source) {
   return result;
 }
 
+core::PlayerSlot handover_target(const uint8_t handover) {
+  return wire::from_wire_player(handover >> 4);
+}
+
+template <typename State>
+uint8_t handover_byte(const State& entity) {
+  return static_cast<uint8_t>(wire::to_wire_player(entity.owner_player_slot) |
+                              (wire::to_wire_player(entity.handover_target) << 4));
+}
+
 core::PedestrianState read_pedestrian(const MPReplicationPedestrianStateGOAL& source) {
   core::PedestrianState result = {};
   result.net_id = source.net_id;
@@ -361,11 +372,15 @@ bool capture_local(MPReplicationStateGOAL& state, application::ReplicationMailbo
     frame->enemies.enemies.push_back(read_enemy(state.local.enemies.enemies[i]));
   frame->pedestrians.kind = core::TrafficSnapshot::Kind::PEDESTRIANS;
   frame->vehicles.kind = core::TrafficSnapshot::Kind::VEHICLES;
-  for (uint8_t i = 0; i < state.local.traffic.pedestrian_count; ++i)
-    frame->pedestrians.pedestrians.push_back(
+  for (uint8_t i = 0; i < state.local.traffic.pedestrian_count; ++i) {
+    auto& pedestrian = frame->pedestrians.pedestrians.emplace_back(
         read_pedestrian(state.local.traffic.pedestrians[i].value));
-  for (uint8_t i = 0; i < state.local.traffic.vehicle_count; ++i)
-    frame->vehicles.vehicles.push_back(read_vehicle(state.local.traffic.vehicles[i]));
+    pedestrian.handover_target = handover_target(state.local.traffic.pedestrian_handovers[i]);
+  }
+  for (uint8_t i = 0; i < state.local.traffic.vehicle_count; ++i) {
+    auto& vehicle = frame->vehicles.vehicles.emplace_back(read_vehicle(state.local.traffic.vehicles[i]));
+    vehicle.handover_target = handover_target(state.local.traffic.vehicle_handovers[i]);
+  }
   frame->boss = read_boss(state.local.boss);
   frame->airlocks.sequence = state.local.airlocks.sequence;
   frame->airlocks.source_player_slot = state.local_player_slot;
@@ -689,20 +704,21 @@ bool publish_remote(MPReplicationStateGOAL& state, application::ReplicationMailb
       write_enemy(enemy, target, state.remote.enemies.enemies[enemy_count++]);
     }
     state.remote.enemies.count = enemy_count;
-    state.remote.traffic.valid = frame->selected_traffic.sequence != 0;
+    state.remote.traffic.valid = frame->traffic.sequence != 0;
     state.remote.traffic.generation = frame->traffic_generation;
     state.remote.traffic.pedestrian_count = static_cast<uint8_t>(std::min<size_t>(
-        frame->selected_traffic.pedestrians.size(), kMPReplicationPedestrianCapacity));
+        frame->traffic.pedestrians.size(), kMPReplicationPedestrianCapacity));
     state.remote.traffic.vehicle_count = static_cast<uint8_t>(
-        std::min<size_t>(frame->selected_traffic.vehicles.size(), kMPReplicationVehicleCapacity));
+        std::min<size_t>(frame->traffic.vehicles.size(), kMPReplicationVehicleCapacity));
     for (uint8_t i = 0; i < state.remote.traffic.pedestrian_count; ++i) {
       const auto target = i < frame->pedestrian_targets.size() ? frame->pedestrian_targets[i]
                                                                : application::PresentationTarget{};
-      write_pedestrian(frame->selected_traffic.pedestrians[i], target,
+      write_pedestrian(frame->traffic.pedestrians[i], target,
                        state.remote.traffic.pedestrians[i].value);
+      state.remote.traffic.pedestrian_handovers[i] = handover_byte(frame->traffic.pedestrians[i]);
     }
     for (uint8_t i = 0; i < state.remote.traffic.vehicle_count; ++i) {
-      auto vehicle = frame->selected_traffic.vehicles[i];
+      auto vehicle = frame->traffic.vehicles[i];
       const auto target = i < frame->ambient_vehicle_targets.size()
                               ? frame->ambient_vehicle_targets[i]
                               : application::PresentationTarget{};
@@ -712,6 +728,7 @@ bool publish_remote(MPReplicationStateGOAL& state, application::ReplicationMailb
         vehicle.linear_velocity = target.velocity;
       }
       write_vehicle(vehicle, state.remote.traffic.vehicles[i]);
+      state.remote.traffic.vehicle_handovers[i] = handover_byte(vehicle);
     }
     write_boss(frame->boss, frame->boss_target, state.remote.boss);
     state.remote.airlocks.valid = 0;

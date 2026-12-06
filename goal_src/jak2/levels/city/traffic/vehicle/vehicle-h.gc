@@ -276,6 +276,7 @@
   ((self                      vehicle                      :override)
    (info                      rigid-body-vehicle-constants :override)
    (net-id                    uint32)
+   (ownership                 traffic-ownership            :inline)
    (traffic-type              uint8)
    (pad-index                 uint8)
    (pad-bytes                 uint8 2)

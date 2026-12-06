@@ -10,6 +10,7 @@
   "mp-control-types.o" ;; added
   "mp-player-types.o" ;; added
   "mp-enemy-types.o" ;; added
+  "traffic-handover-h.o" ;; added
   "mp-traffic-types.o" ;; added
   "mp-boss-types.o" ;; added
   "mp-airlock-types.o" ;; added
@@ -653,6 +654,7 @@
   "mp-vehicle-seat-reservation.o" ;; added
   "mp-traffic-sync.o" ;; added
   "mp-traffic-authority.o" ;; added
+  "traffic-handover.o" ;; added
   "mp-traffic-debug.o" ;; added
   "passenger-mission.o" ;; added
   "left-behind-h.o" ;; added

@@ -101,8 +101,12 @@ class SnapshotTimeline {
     }
     last_present_time_ms_ = now_ms;
     const uint32_t target = presentation_time_ms_;
-    if (!newer(target, samples_.front().sample.sample_time_ms))
-      return smooth_output(from_sample(samples_.front().sample), now_ms, output_smoothing_rate);
+    const auto& oldest = samples_.front().sample;
+    if (!newer(target, oldest.sample_time_ms)) {
+      const uint32_t lag_ms = std::min(oldest.sample_time_ms - target, maximum_extrapolation_ms);
+      return smooth_output(extrapolate(oldest, -static_cast<float>(lag_ms) / 1000.0f), now_ms,
+                           output_smoothing_rate);
+    }
 
     for (size_t index = 1; index < samples_.size(); ++index) {
       const auto& left = samples_[index - 1].sample;
@@ -123,11 +127,8 @@ class SnapshotTimeline {
         newer(target, newest.sample_time_ms)
             ? std::min(target - newest.sample_time_ms, maximum_extrapolation_ms)
             : 0;
-    PresentedTransform result = from_sample(newest);
-    const float lead_seconds = static_cast<float>(lead_ms) / 1000.0f;
-    for (size_t axis = 0; axis < result.position.size(); ++axis)
-      result.position[axis] += result.velocity[axis] * lead_seconds;
-    return smooth_output(result, now_ms, output_smoothing_rate);
+    return smooth_output(extrapolate(newest, static_cast<float>(lead_ms) / 1000.0f), now_ms,
+                         output_smoothing_rate);
   }
 
   void reset() {
@@ -219,6 +220,13 @@ class SnapshotTimeline {
             .velocity = sample.velocity,
             .velocity_valid = sample.velocity_valid,
             .valid = true};
+  }
+
+  static PresentedTransform extrapolate(const TransformSample& sample, const float seconds) {
+    PresentedTransform result = from_sample(sample);
+    for (size_t axis = 0; axis < result.position.size(); ++axis)
+      result.position[axis] += result.velocity[axis] * seconds;
+    return result;
   }
 
   PresentedTransform smooth_output(PresentedTransform result,

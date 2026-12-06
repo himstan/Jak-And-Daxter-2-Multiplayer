@@ -56,28 +56,31 @@ TEST(Jak2Protocol, SourceSequencesMergeWithoutCrossPeerOverwrite) {
   multiplayer::jak2::core::TrafficSnapshot first = {};
   first.kind = multiplayer::jak2::core::TrafficSnapshot::Kind::VEHICLES;
   first.source_player_slot = 1;
-  first.authority_revision = authority.revision;
   first.vehicles.push_back({.net_id = 0x21000001u});
   ASSERT_TRUE(
       state.traffic().apply(first, {.sequence = 1, .source = {.authenticated_player_slot = 1}}));
+  ASSERT_TRUE(state.traffic().apply(multiplayer::jak2::core::traffic_spawns(first, first),
+                                    {.sequence = 1, .source = {.authenticated_player_slot = 1}}));
 
   multiplayer::jak2::core::TrafficSnapshot second = {};
   second.kind = multiplayer::jak2::core::TrafficSnapshot::Kind::VEHICLES;
   second.source_player_slot = 2;
-  second.authority_revision = authority.revision;
   second.vehicles.push_back({.net_id = 0x22000001u});
   ASSERT_TRUE(
       state.traffic().apply(second, {.sequence = 1, .source = {.authenticated_player_slot = 2}}));
+  ASSERT_TRUE(state.traffic().apply(multiplayer::jak2::core::traffic_spawns(second, second),
+                                    {.sequence = 1, .source = {.authenticated_player_slot = 2}}));
 
+  state.traffic().update_local(2, {}, {});
   first.sequence = 2;
   first.vehicles.clear();
   ASSERT_TRUE(
       state.traffic().apply(first, {.sequence = 2, .source = {.authenticated_player_slot = 1}}));
-  ASSERT_EQ(state.traffic().aggregate().vehicles.size(), 1u);
-  EXPECT_EQ(state.traffic().aggregate().vehicles[0].net_id, 0x22000001u);
+  ASSERT_EQ(state.traffic().view().vehicles.size(), 1u);
+  EXPECT_EQ(state.traffic().view().vehicles[0].net_id, 0x22000001u);
   state.traffic().clear_source(1);
-  ASSERT_EQ(state.traffic().aggregate().vehicles.size(), 1u);
-  EXPECT_EQ(state.traffic().aggregate().vehicles[0].net_id, 0x22000001u);
+  ASSERT_EQ(state.traffic().view().vehicles.size(), 1u);
+  EXPECT_EQ(state.traffic().view().vehicles[0].net_id, 0x22000001u);
 }
 
 TEST(Jak2Protocol, EnemyBatchesKeepIndependentAuthoritativeSources) {

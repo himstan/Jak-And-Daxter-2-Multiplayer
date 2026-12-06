@@ -10,7 +10,7 @@
 
 namespace multiplayer::jak2::application {
 
-inline constexpr float kGoalUnitsPerMeter = 4096.0f;
+using core::kGoalUnitsPerMeter;
 
 void advance_presentation(RemoteReplicationFrame& frame, uint64_t now_ms);
 
@@ -56,9 +56,6 @@ class PresentationRuntime {
   uint32_t enemy_generation_ = 0;
   uint32_t traffic_generation_ = 0;
   std::array<core::Sequence, core::kMaxPlayers> enemy_source_sequences_ = {};
-  core::PlayerSlot traffic_signature_source_ = core::kInvalidPlayerSlot;
-  core::Sequence pedestrian_signature_sequence_ = 0;
-  core::Sequence vehicle_signature_sequence_ = 0;
 };
 
 }  // namespace multiplayer::jak2::application

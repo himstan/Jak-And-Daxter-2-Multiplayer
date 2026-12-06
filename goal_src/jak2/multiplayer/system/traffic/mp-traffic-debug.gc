@@ -110,6 +110,12 @@
                     (the-as rgba 0)))
   (none))
 
+(defun traffic-debug-veh-owner? ((proc vehicle))
+  (let ((driver-record (mp-player-driver-record-by-vehicle-id (-> proc net-id))))
+    (if (nonnull? driver-record)
+      (= (-> driver-record identity player-slot) (mp-local-player-slot))
+      (traffic-owned-locally? proc))))
+
 (defun mp-format-generic-veh-info ((proc vehicle) (text-str string))
   (when (and proc (nonzero? proc))
     (let ((net-id (-> proc net-id)))
@@ -121,7 +127,7 @@
                (is-remote-driven (and driver-record (nonzero? driver-record) (is-record-remote-player? driver-record)))
                (type-str (symbol->string (-> proc type symbol)))
                (cur-state (if (-> proc state) (-> proc state name) 'none)))
-          (let ((is-owner (or is-local-driven (and (not is-remote-driven) *mp-traffic-local-authoritative?*))))
+          (let ((is-owner (traffic-debug-veh-owner? proc)))
             (let ((status-str (if is-owner "OWNER" "REPLICA"))
                   (pad-idx (if (and driver-record (nonzero? driver-record)) (-> driver-record runtime pad-index) (-> proc pad-index))))
               (if is-local-driven (set! status-str "LOCAL-DRIVEN"))
@@ -156,6 +162,10 @@
                       (cat-string<-string text-str tmp)
                       (clear tmp)
                       (format tmp "~%ZONE: ~S" (if (traffic-path-risk? proc) "UNLOADED-TOUCH" "LOADED"))
+                      (cat-string<-string text-str tmp)
+                      (clear tmp)
+                      (format tmp "~%HANDOVER: ~D -> ~D TRACKED: ~A"
+                              (-> proc ownership owner) (-> proc ownership target) (traffic-tracked? proc #f))
                       (cat-string<-string text-str tmp))
                     (let ((rec (get-traffic-record net-id)))
                       (let ((nudged-str (cond
@@ -180,6 +190,9 @@
                         (cat-string<-string text-str tmp)
                         (clear tmp)
                         (format tmp "~%ZONE: ~S" (if (traffic-path-risk? proc) "UNLOADED-TOUCH" "LOADED"))
+                        (cat-string<-string text-str tmp)
+                        (clear tmp)
+                        (format tmp "~%OWNER: ~D" (-> proc ownership owner))
                         (cat-string<-string text-str tmp))))))))))))
   (none))
 
@@ -192,18 +205,14 @@
             (let ((draw-pos (new 'stack-no-clear 'vector)))
               (vector-copy! draw-pos (-> proc root trans))
               (set! (-> draw-pos y) (+ (-> draw-pos y) (meters 2.0)))
-              (let* ((text-str *mp-veh-debug-text-str*)
-                     (driver-record (mp-player-driver-record-by-vehicle-id net-id))
-                     (is-remote-driven (and driver-record
-                                            (nonzero? driver-record)
-                                            (is-record-remote-player? driver-record)))
-                     (is-local-driven (and driver-record
-                                           (nonzero? driver-record)
-                                           (= (-> driver-record identity player-slot) (mp-local-player-slot))))
-                     (is-owner (or is-local-driven (and (not is-remote-driven) *mp-traffic-local-authoritative?*))))
+              (let ((text-str *mp-veh-debug-text-str*)
+                    (is-owner (traffic-debug-veh-owner? proc)))
                 (clear text-str)
                 (mp-format-generic-veh-info proc text-str)
-                (let ((color (if is-owner (font-color green) (font-color yellow))))
+                (let ((color (cond
+                               ((not is-owner) (font-color yellow))
+                               ((< (-> proc ownership target) MP_MAX_PLAYERS) (font-color orange))
+                               (else (font-color green)))))
                   (add-debug-text-3d #t (bucket-id debug-no-zbuf1) text-str draw-pos color (the-as vector2h #f)))
                 (when (not is-owner)
                   (let ((rec (get-traffic-record net-id))) (draw-traffic-veh-record-debug proc rec))))))))))

@@ -19,6 +19,7 @@
 #include "game/multiplayer/jak2/wire/packets/player_state_packet.h"
 #include "game/multiplayer/jak2/wire/packets/player_vehicle_state_packet.h"
 #include "game/multiplayer/jak2/wire/packets/traffic_authority_state_packet.h"
+#include "game/multiplayer/jak2/wire/packets/traffic_spawn_batch_packet.h"
 #include "game/multiplayer/jak2/wire/packets/turret_state_packet.h"
 #include "game/multiplayer/jak2/wire/packets/vehicle_state_batch_packet.h"
 #include "game/multiplayer/jak2/wire/packets/world_state_packet.h"
@@ -28,6 +29,9 @@ namespace multiplayer::jak2::application {
 namespace {
 
 using Handlers = std::vector<std::unique_ptr<platform::PacketHandler>>;
+constexpr uint8_t kCityWideLevelId = 4;
+constexpr float kTrafficInterestRadius = 500.0f * kGoalUnitsPerMeter;
+constexpr uint64_t kTrafficSpawnRefreshMs = 3000;
 using Ready = std::function<std::optional<bool>()>;
 using Relay =
     std::function<std::optional<std::vector<platform::PlayerSlot>>(const platform::GameplayMessage&,
@@ -312,13 +316,68 @@ void Jak2Adapter::add_entity_handlers(Handlers& handlers) {
       frame_ready(local_frame_));
 }
 
+uint8_t Jak2Adapter::traffic_offers(const core::PlayerSlot source,
+                                    const platform::SessionSnapshot& session) const {
+  if (source == session.state.local_player_slot)
+    return local_frame_ ? core::traffic_offer_mask(local_frame_->pedestrians) |
+                              core::traffic_offer_mask(local_frame_->vehicles)
+                        : 0;
+  return state_.traffic().offer_mask(source);
+}
+
+const core::PlayerState* Jak2Adapter::known_player(const core::PlayerSlot player_slot,
+                                                   const platform::SessionSnapshot& session) const {
+  if (player_slot == session.state.local_player_slot)
+    return local_frame_ ? &local_frame_->players[player_slot] : nullptr;
+  const auto& player = state_.players().players()[player_slot];
+  return player.state_ready ? &player : nullptr;
+}
+
 std::vector<core::PlayerSlot> Jak2Adapter::traffic_subscribers(
     const core::PlayerSlot source,
     const platform::SessionSnapshot& session) const {
   std::vector<core::PlayerSlot> targets;
   const auto& [revision, assignments] = state_.traffic().authority();
-  if (source >= core::kMaxPlayers || revision == 0 || assignments[source] != source)
+  if (source >= core::kMaxPlayers || revision == 0)
     return targets;
+  const auto bit = [](const core::PlayerSlot player_slot) -> uint8_t {
+    return player_slot < core::kMaxPlayers ? static_cast<uint8_t>(1u << player_slot) : 0;
+  };
+  const bool root = assignments[source] == source;
+  const uint8_t offers = traffic_offers(source, session);
+  const auto nearby = [](const core::PlayerState& left, const core::PlayerState& right) {
+    float distance_squared = 0.0f;
+    for (size_t axis = 0; axis < 3; ++axis) {
+      const float delta = left.position[axis] - right.position[axis];
+      distance_squared += delta * delta;
+    }
+    return distance_squared < kTrafficInterestRadius * kTrafficInterestRadius ||
+           std::ranges::any_of(left.levels, [&](const auto& level) {
+             return level.level_id != 0 && level.level_id != kCityWideLevelId &&
+                    std::ranges::find(right.levels, level.level_id,
+                                      &core::PlayerLevelSlot::level_id) != right.levels.end();
+           });
+  };
+  const auto in_group = [&](const core::PlayerSlot member, const core::PlayerSlot group_root) {
+    return member == group_root || assignments[member] == group_root;
+  };
+  const auto near_source_group = [&](const core::PlayerSlot player_slot) {
+    const auto player_root =
+        assignments[player_slot] < core::kMaxPlayers ? assignments[player_slot] : player_slot;
+    for (core::PlayerSlot member = 0; member < core::kMaxPlayers; ++member) {
+      if (!in_group(member, player_root))
+        continue;
+      const auto* player = known_player(member, session);
+      for (core::PlayerSlot other = 0; other < core::kMaxPlayers; ++other) {
+        if (!in_group(other, source))
+          continue;
+        const auto* source_player = known_player(other, session);
+        if (!player || !source_player || nearby(*player, *source_player))
+          return true;
+      }
+    }
+    return false;
+  };
   for (const auto& profile : session.players) {
     const auto player_slot = profile.player_slot;
     if (player_slot == source || player_slot >= session.state.player_limit ||
@@ -329,7 +388,9 @@ std::vector<core::PlayerSlot> Jak2Adapter::traffic_subscribers(
         player.state_ready ? player.selected_traffic_authority : core::kInvalidPlayerSlot;
     if (player_slot == session.state.local_player_slot && local_frame_)
       selected = local_frame_->selected_traffic_authority;
-    if (assignments[player_slot] == source || selected == source)
+    if ((root && (assignments[player_slot] == source || near_source_group(player_slot))) ||
+        (offers & (bit(assignments[player_slot]) | bit(selected))) != 0 ||
+        (traffic_offers(player_slot, session) & bit(source)) != 0)
       targets.push_back(player_slot);
   }
   return targets;
@@ -356,15 +417,28 @@ void Jak2Adapter::add_traffic_handlers(Handlers& handlers) {
     std::erase(targets, endpoint_->snapshot().state.local_player_slot);
     return targets;
   };
-  const auto produce = [this](auto& handler, auto& endpoint, uint64_t now_ms) {
+  const auto send = [](auto& handler, auto& endpoint, uint64_t now_ms, const auto& model,
+                       const std::vector<core::PlayerSlot>& targets) {
+    if (endpoint.snapshot().state.role == platform::SessionRole::CLIENT)
+      return handler.send(model, endpoint, now_ms).has_value();
+    bool applied = false;
+    for (const auto& connection : endpoint.snapshot().connections) {
+      if (std::ranges::find(targets, connection.player_slot) != targets.end())
+        applied |= handler
+                       .send(model, endpoint, now_ms, !applied,
+                             platform::Audience::one(connection.network.connection_id))
+                       .has_value();
+    }
+    return applied;
+  };
+  const auto produce = [this, send](auto& handler, auto& endpoint, uint64_t now_ms) {
     const auto& session = endpoint.snapshot().state;
-    const auto& [revision, assignments] = state_.traffic().authority();
     const auto targets = traffic_subscribers(session.local_player_slot, endpoint.snapshot());
     if (targets.empty())
       return;
-    auto snapshot = handler.policy().id == static_cast<uint8_t>(PacketType::PEDESTRIAN_STATE_BATCH)
-                        ? local_frame_->pedestrians
-                        : local_frame_->vehicles;
+    const bool pedestrians =
+        handler.policy().id == static_cast<uint8_t>(PacketType::PEDESTRIAN_STATE_BATCH);
+    auto snapshot = pedestrians ? local_frame_->pedestrians : local_frame_->vehicles;
     if (endpoint.severe_pressure_sustained(now_ms)) {
       prioritize_and_limit(
           snapshot.pedestrians, *local_frame_, core::kMaxPedestrians / 2,
@@ -379,21 +453,15 @@ void Jak2Adapter::add_traffic_handlers(Handlers& handlers) {
           [](const auto& vehicle) { return vehicle.net_id; });
     }
     snapshot.source_player_slot = session.local_player_slot;
-    snapshot.authority_revision = revision;
     snapshot.level_id = core::primary_level_id(local_frame_->players[session.local_player_slot]);
     snapshot.sample_time_ms = local_frame_->sample_time_ms;
-    if (session.role == platform::SessionRole::CLIENT) {
-      handler.send(snapshot, endpoint, now_ms);
-    } else {
-      bool applied = false;
-      for (const auto& connection : endpoint.snapshot().connections) {
-        if (std::ranges::find(targets, connection.player_slot) != targets.end())
-          applied |= handler
-                         .send(snapshot, endpoint, now_ms, !applied,
-                               platform::Audience::one(connection.network.connection_id))
-                         .has_value();
-      }
+    std::vector<std::array<float, 3>> viewers;
+    for (const auto target : targets) {
+      if (const auto* player = known_player(target, endpoint.snapshot()))
+        viewers.push_back(player->position);
     }
+    traffic_motion_senders_[pedestrians ? 0 : 1].mark_predicted(snapshot, viewers, targets);
+    send(handler, endpoint, now_ms, snapshot, targets);
   };
   const auto ready = [this]() -> std::optional<bool> {
     if (!local_frame_ || !endpoint_ ||
@@ -407,6 +475,41 @@ void Jak2Adapter::add_traffic_handlers(Handlers& handlers) {
   add_packet_handler<wire::VehicleStateBatchPacket>(handlers, wire::to_vehicle_state_batch_packet,
                                                     state_.traffic(), wire::canonicalize_snapshot,
                                                     produce, ready, relay);
+  add_packet_handler<wire::TrafficSpawnBatchPacket>(
+      handlers, wire::to_packet, state_.traffic(), wire::canonicalize_snapshot,
+      [this, send](auto& handler, auto& endpoint, uint64_t now_ms) {
+        const auto& session = endpoint.snapshot().state;
+        const auto targets = traffic_subscribers(session.local_player_slot, endpoint.snapshot());
+        auto& sender = traffic_spawn_sender_;
+        auto spawns = core::traffic_spawns(local_frame_->pedestrians, local_frame_->vehicles);
+        spawns.source_player_slot = session.local_player_slot;
+        const bool periodic = now_ms - sender.refreshed_ms >= kTrafficSpawnRefreshMs;
+        std::vector<core::PlayerSlot> full_targets;
+        std::vector<core::PlayerSlot> change_targets;
+        for (const auto target : targets) {
+          const bool joined = std::ranges::find(sender.targets, target) == sender.targets.end();
+          (periodic || joined ? full_targets : change_targets).push_back(target);
+        }
+        if (session.role == platform::SessionRole::CLIENT && !full_targets.empty())
+          change_targets.clear();
+        auto changes = spawns;
+        const auto unchanged = [](const auto& sent) {
+          return
+              [&sent](const auto& spawn) { return std::ranges::find(sent, spawn) != sent.end(); };
+        };
+        std::erase_if(changes.pedestrians, unchanged(sender.sent.pedestrians));
+        std::erase_if(changes.vehicles, unchanged(sender.sent.vehicles));
+        if (changes.pedestrians.empty() && changes.vehicles.empty())
+          change_targets.clear();
+        if ((!full_targets.empty() && !send(handler, endpoint, now_ms, spawns, full_targets)) ||
+            (!change_targets.empty() && !send(handler, endpoint, now_ms, changes, change_targets)))
+          return;
+        sender.sent = std::move(spawns);
+        sender.targets = targets;
+        if (periodic)
+          sender.refreshed_ms = now_ms;
+      },
+      ready, relay);
 }
 
 void Jak2Adapter::add_event_handler(Handlers& handlers) {

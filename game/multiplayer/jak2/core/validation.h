@@ -24,7 +24,7 @@ bool valid_player_vehicle_state(const VehicleState& vehicle);
 bool valid_pedestrian_state(const PedestrianState& pedestrian);
 bool valid_enemy_state(const EnemyState& enemy);
 bool valid_boss_state(const BossState& boss);
-bool valid_traffic_pedestrian_net_id(uint32_t net_id, PlayerSlot source_player_slot);
+bool valid_traffic_pedestrian_net_id(uint32_t net_id);
 bool valid_traffic_vehicle_net_id(uint32_t net_id);
 bool valid_traffic_vehicle_occupants(const VehicleState& vehicle);
 bool valid_traffic_authority(const TrafficAuthority& authority);

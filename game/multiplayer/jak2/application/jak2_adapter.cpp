@@ -49,6 +49,8 @@ void Jak2Adapter::session_started(const platform::SessionState&) {
   state_.reset();
   local_frame_.reset();
   last_traffic_authority_.reset();
+  traffic_spawn_sender_ = {};
+  traffic_motion_senders_ = {};
   last_player_rules_.reset();
   local_rules_.reset();
   player_rules_pending_ = false;
@@ -63,6 +65,8 @@ void Jak2Adapter::session_reset() {
   mailbox_.reset();
   local_frame_.reset();
   last_traffic_authority_.reset();
+  traffic_spawn_sender_ = {};
+  traffic_motion_senders_ = {};
   last_player_rules_.reset();
   local_rules_.reset();
   player_rules_pending_ = false;
@@ -180,7 +184,8 @@ void Jak2Adapter::tick(const uint64_t now_ms) {
     endpoint_->request_bootstrap();
 
   if (local_frame_ && session.role != platform::SessionRole::NONE)
-    state_.traffic().select_authority(local_frame_->selected_traffic_authority);
+    state_.traffic().update_local(local_frame_->selected_traffic_authority,
+                                  local_frame_->pedestrians, local_frame_->vehicles);
   if (const auto available = mailbox_.inbound_event_capacity(); available != 0)
     mailbox_.push_inbound_events(state_.events().take(available));
   if (!last_remote_publish_ms_ || now_ms - *last_remote_publish_ms_ >= kRemoteFrameIntervalMs) {
@@ -253,7 +258,7 @@ void Jak2Adapter::publish_remote_frame(const platform::SessionState& session,
     if (enemy.owner_player_slot != session.local_player_slot)
       frame->enemies.enemies.push_back(enemy);
   }
-  frame->selected_traffic = state_.traffic().selected_snapshot();
+  frame->traffic = state_.traffic().view();
   frame->boss = state_.entities().boss();
   frame->airlocks = state_.entities().airlocks();
   frame->traffic_authority = state_.traffic().authority();

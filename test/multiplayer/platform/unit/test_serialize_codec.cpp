@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "game/multiplayer/platform/wire/packet_codec.h"
+#include "game/multiplayer/platform/wire/quantization.h"
 #include "game/multiplayer/platform/wire/serialize_codec.h"
 #include "gtest/gtest.h"
 
@@ -104,6 +105,51 @@ TEST(PlatformSerialization, PrimitiveCodecUsesExplicitLittleEndianAndChecksBound
   EXPECT_EQ(reader.GetBitsProcessed(), static_cast<int64_t>(expected.size() * 8));
   uint32_t too_many = 0;
   EXPECT_FALSE(reader.SerializeBits(too_many, 8));
+}
+
+TEST(PlatformSerialization, AscendingIdsAndAnchoredPositionsRoundTrip) {
+  using namespace multiplayer::platform::wire;
+  const std::array<uint32_t, 6> ids = {0u, 0x20000001u, 0x20000002u, 0x20000002u, 0x20000009u,
+                                       0xffffffffu};
+  const std::array<std::array<float, 3>, 2> positions = {
+      {{-4096.0f, 50.0f, 123456.0f}, {4096.0f, 50.0f, 123520.0f}}};
+  auto anchor = make_position_anchor(positions);
+  EXPECT_EQ(anchor.width[1], 0u);
+  std::array<uint8_t, 64> bytes = {};
+  serialize::WriteStream writer(bytes.data(), bytes.size());
+  uint32_t previous = 0;
+  for (auto id : ids)
+    ASSERT_TRUE(serialize_ascending_id(writer, id, previous));
+  ASSERT_TRUE(serialize_position_anchor(writer, anchor));
+  for (auto position : positions)
+    ASSERT_TRUE(serialize_anchored_position(writer, position, anchor));
+  writer.Flush();
+
+  std::array<uint8_t, 64 + kSerializeReadPaddingBytes> padded = {};
+  serialize::ReadStream reader;
+  ASSERT_TRUE(reader.InitializePadded(padded.data(), padded.size(), bytes.data(),
+                                      static_cast<size_t>(writer.GetBytesProcessed())));
+  previous = 0;
+  for (const auto expected : ids) {
+    uint32_t id = 0;
+    ASSERT_TRUE(serialize_ascending_id(reader, id, previous));
+    EXPECT_EQ(id, expected);
+  }
+  PositionAnchor decoded_anchor;
+  ASSERT_TRUE(serialize_position_anchor(reader, decoded_anchor));
+  for (const auto& expected : positions) {
+    std::array<float, 3> position = {};
+    ASSERT_TRUE(serialize_anchored_position(reader, position, decoded_anchor));
+    for (size_t axis = 0; axis < position.size(); ++axis)
+      EXPECT_NEAR(position[axis], expected[axis], kPositionResolution / 2.0f);
+  }
+
+  serialize::WriteStream rejected(bytes.data(), bytes.size());
+  previous = 8;
+  uint32_t descending = 7;
+  EXPECT_FALSE(serialize_ascending_id(rejected, descending, previous));
+  std::array<float, 3> outside = {1000000.0f, 50.0f, 123456.0f};
+  EXPECT_FALSE(serialize_anchored_position(rejected, outside, anchor));
 }
 
 TEST(PlatformSerialization, FloatCodecPreservesRawIEEEBitPatterns) {
