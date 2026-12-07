@@ -1065,6 +1065,23 @@
   (set! *hit-ground-hard-mods* a0-79)
   )
 
+(defbehavior target-daxter-voice target ((voice string))
+  (set! (-> self control unknown-sound-id00)
+        (add-process *gui-control* self (gui-channel daxter) (gui-action play) voice -99.0 0))
+  (set-subtitle! *gui-control* (-> self control unknown-sound-id00) #f)
+  (set-falloff! *gui-control* (-> self control unknown-sound-id00) #t -1 100 2)
+  (none))
+
+(defbehavior target-daxter-hurt-voice target ((reason symbol))
+  (target-daxter-voice (if (= reason 'target-hit-ground-hard)
+                           "ds179"
+                           (case (rand-vu-int-count 4)
+                             ((0) "ds176")
+                             ((1) "ds177")
+                             ((2) "ds178")
+                             (else "ds179"))))
+  (none))
+
 (defstate target-hit-ground-hard (target)
   :event target-standard-event-handler
   :enter (behavior ((arg0 float))
@@ -1099,6 +1116,10 @@
        (go target-death 'target-hit-ground-hard)
        )
       (else
+        (when (mp-target-daxter? self)
+          (logior! (-> self skel effect flags) (effect-control-flag ecf2))
+          (target-daxter-hurt-voice 'target-hit-ground-hard)
+          )
         (rumble-local-controller self 1 255 (seconds 0.1))
         (ja-channel-push! 1 1)
         (ja :group! jakb-painful-land-ja :num! min)

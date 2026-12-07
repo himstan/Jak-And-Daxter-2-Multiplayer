@@ -583,28 +583,7 @@
          (rumble-local-controller self 0 255 (seconds 0.5))
          (mp-target-daxter? self)
          )
-       (let* ((v1-14 (rand-vu-int-count 4))
-              (t0-1 (cond
-                      ((zero? v1-14)
-                       "ds176"
-                       )
-                      ((= v1-14 1)
-                       "ds177"
-                       )
-                      ((= v1-14 2)
-                       "ds178"
-                       )
-                      (else
-                        "ds179"
-                        )
-                      )
-                    )
-              )
-         (set! (-> self control unknown-sound-id00)
-               (add-process *gui-control* self (gui-channel daxter) (gui-action play) t0-1 -99.0 0)
-               )
-         )
-       (set-falloff! *gui-control* (-> self control unknown-sound-id00) #t -1 100 2)
+       (target-daxter-hurt-voice (-> arg0 mode))
        )
       (else
         (case (-> arg0 angle)

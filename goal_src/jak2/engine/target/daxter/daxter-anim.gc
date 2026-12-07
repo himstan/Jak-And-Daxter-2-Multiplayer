@@ -122,6 +122,8 @@
       ("hit-from-front-alt1" "indax-hit-front")
       ("hit-from-back" "indax-hit-back")
       ("trip" "indax-trip")
+      ("painful-land" "indax-trip-land")
+      ("painful-land-end" "indax-jump-forward-hands-land")
       ("gun-stance" "indax-stance")
       ("gun-stance-blue" "indax-stance")
       ("gun-stance-dark" "indax-stance")
