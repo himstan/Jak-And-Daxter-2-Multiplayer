@@ -1,5 +1,6 @@
 #include "spustreams.h"
 
+#include <algorithm>
 #include <cstring>
 
 #include "common/common_types.h"
@@ -23,6 +24,42 @@ void StopVagStream(VagCmd* cmd, int suspend_irq);
 s32 StreamsThread = 0;
 void spusstreams_init_globals() {
   StreamsThread = 0;
+}
+
+int VagChunkSize(const VagCmd* cmd) {
+  return cmd->stereo_sibling ? 0x4000 : 0x2000;
+}
+
+bool StartVagSeek(VagCmd* cmd) {
+  const int chunk = VagChunkSize(cmd);
+  const s64 channel_bytes = (s64)cmd->seek_position * cmd->sample_rate / 0x700;
+  const int chunks = (int)std::min<s64>(channel_bytes / 0x2000, cmd->xfer_size / chunk - 2);
+  cmd->seek_position = 0;
+  if (chunks <= 0) {
+    return false;
+  }
+  cmd->seek_skip_bytes = chunks * chunk;
+  cmd->seek_offset_bytes = chunks * 0x2000;
+  if (cmd->stereo_sibling) {
+    cmd->stereo_sibling->seek_offset_bytes = cmd->seek_offset_bytes;
+  }
+  return true;
+}
+
+void DropSeekedVagChunk(VagCmd* cmd, Buffer* buffer) {
+  const int chunk = VagChunkSize(cmd);
+  buffer->decomp_buffer += chunk;
+  buffer->decompressed_size -= chunk;
+  cmd->xfer_size -= chunk;
+  cmd->seek_skip_bytes -= chunk;
+}
+
+u32 VagStreamPosition(const VagCmd* cmd) {
+  if (cmd->sample_rate == 0) {
+    return 0;
+  }
+  const u64 played_bytes = (u32)(cmd->unk_188 + cmd->seek_offset_bytes);
+  return (u32)(played_bytes * 0x1c0 / (u32)cmd->sample_rate) << 2;
 }
 
 int ProcessVAGData(CmdHeader* param_1_in, Buffer* param_2) {
@@ -74,6 +111,13 @@ int ProcessVAGData(CmdHeader* param_1_in, Buffer* param_2) {
   }
   uVar3 = param_1->num_processed_chunks;
   if (uVar3 == 0) {
+    if (param_1->seek_skip_bytes > 0) {
+      DropSeekedVagChunk(param_1, param_2);
+      goto LAB_0000fecc;
+    }
+    if (param_1->seek_offset_bytes != 0) {
+      goto LAB_seeked_first_chunk;
+    }
     piVar6 = (int*)param_2->decomp_buffer;
     if ((*piVar6 != 0x70474156) && (*piVar6 != 0x56414770)) {
       param_1->unk_260 = 1;
@@ -120,6 +164,11 @@ int ProcessVAGData(CmdHeader* param_1_in, Buffer* param_2) {
         pRVar7->unk_264 = param_1->unk_264;
       }
     }
+    if (param_1->seek_position > 0 && StartVagSeek(param_1)) {
+      DropSeekedVagChunk(param_1, param_2);
+      goto LAB_0000fecc;
+    }
+  LAB_seeked_first_chunk:
     iVar2 = DMA_SendToSPUAndSync(param_2->decomp_buffer, 0x2000, param_1->spu_stream_dma_mem_addr,
                                  param_1, 0);
     if (iVar2 == 0)
@@ -256,8 +305,6 @@ int GetVAGStreamPos(VagCmd* param_1) {
   int iVar6;
   VagCmd* pRVar7;
   u32 secondary_dma_offset;
-  u32 uVar9;
-  u32 uVar10;
 
   pRVar7 = param_1->stereo_sibling;
   if (param_1->id == 0) {
@@ -548,31 +595,11 @@ int GetVAGStreamPos(VagCmd* param_1) {
         pRVar7->unk_188 = pRVar7->unk_188 + -0x2000;
       }
     }
-    uVar9 = param_1->sample_rate;
-    if (uVar9 == 0) {
-      uVar10 = 0;
-    } else {
-      uVar10 = (u32)(param_1->unk_188 * 0x1c0) / uVar9;
-      if (uVar9 == 0) {
-        // trap(0x1c00);
-        ASSERT_NOT_REACHED();
-      }
-    }
-    param_1->unk_180 = uVar10 << 2;
-    param_1->unk_200 = uVar10 << 2;
+    param_1->unk_180 = VagStreamPosition(param_1);
+    param_1->unk_200 = param_1->unk_180;
     param_1->unk_196 = primary_dma_offset;
-    uVar9 = pRVar7->sample_rate;
-    if (uVar9 == 0) {
-      uVar10 = 0;
-    } else {
-      uVar10 = (u32)(pRVar7->unk_188 * 0x1c0) / uVar9;
-      if (uVar9 == 0) {
-        // trap(0x1c00);
-        ASSERT_NOT_REACHED();
-      }
-    }
-    pRVar7->unk_180 = uVar10 << 2;
-    pRVar7->unk_200 = uVar10 << 2;
+    pRVar7->unk_180 = VagStreamPosition(pRVar7);
+    pRVar7->unk_200 = pRVar7->unk_180;
     pRVar7->unk_196 = secondary_dma_offset;
     return 0;
   }
@@ -722,18 +749,8 @@ switchD_000108fc_caseD_1:
       param_1->unk_188 = iVar6 + -0x2000;
     }
   }
-  secondary_dma_offset = param_1->sample_rate;
-  if (secondary_dma_offset == 0) {
-    uVar9 = 0;
-  } else {
-    uVar9 = (u32)(param_1->unk_188 * 0x1c0) / secondary_dma_offset;
-    if (secondary_dma_offset == 0) {
-      // trap(0x1c00);
-      ASSERT_NOT_REACHED();
-    }
-  }
-  param_1->unk_180 = uVar9 << 2;
-  param_1->unk_200 = uVar9 << 2;
+  param_1->unk_180 = VagStreamPosition(param_1);
+  param_1->unk_200 = param_1->unk_180;
   param_1->unk_196 = primary_dma_offset;
   return 0;
 }

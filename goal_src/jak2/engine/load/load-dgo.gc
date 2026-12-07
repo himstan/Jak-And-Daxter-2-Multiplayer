@@ -144,6 +144,14 @@
   (none)
   )
 
+(defun str-play-seek ((name string) (position int))
+  (set! *que-str-lock* #t)
+  (let ((msg (the-as play-chunk-msg (add-element *play-str-rpc*))))
+    (copyn-charp<-string (the-as (pointer uint8) (-> msg basename)) name 48)
+    (set! (-> msg section) (the-as uint position))
+    (set! (-> msg result) (the-as uint 3)))
+  (none))
+
 (defun str-play-queue ((arg0 string) (arg1 string) (arg2 string) (arg3 string) (arg4 (pointer uint32)) (arg5 pointer))
   (when (and (not (check-busy *play-str-rpc*)) (not *load-str-lock*) (not *que-str-lock*))
     (let ((s4-0 (the-as play-chunk-msg (add-element *play-str-rpc*))))

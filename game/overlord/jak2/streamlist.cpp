@@ -179,6 +179,8 @@ void QueueNewStreamsFromList(List* list) {
         goto LAB_0000ef9c;
       InsertVagStreamInList(pVVar5, &NewStreamsList);
       uVar6 = uVar6 + 1;
+    } else if (VagSeekPending(pRVar3->name)) {
+      uVar6 = uVar6 + 1;
     } else {
       pRVar3->sb_scanned = '\x01';
       if (pRVar3->stereo_sibling != 0x0) {

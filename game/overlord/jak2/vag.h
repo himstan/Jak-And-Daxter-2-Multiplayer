@@ -100,6 +100,9 @@ struct VagCmd {
   int fo_min;                // 312 (init to 5)
   int fo_max;                // 316 (init to 316)
   int fo_curve;              // 320 (init to 1)
+  int seek_position;         // requested start, in stream position units (1/1024 s)
+  int seek_skip_bytes;       // file bytes still to drop before the first chunk plays
+  int seek_offset_bytes;     // per-channel bytes dropped, added to the reported position
 };
 
 struct VagCmdPriListEntry {
@@ -142,4 +145,7 @@ VagCmd* FindVagStreamId(int id);
 void SetVAGVol(VagCmd* cmd, int param_2);
 void SetAllVagsVol(int vol);
 void SetVagStreamsNotScanned();
+void SetPendingVagSeek(const char* name, int position);
+bool VagSeekPending(const char* name);
+int TakePendingVagSeek(const char* name);
 }  // namespace jak2

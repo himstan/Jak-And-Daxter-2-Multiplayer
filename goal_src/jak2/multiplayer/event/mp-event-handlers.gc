@@ -639,9 +639,23 @@
   (mp-complete-active-host-scene-skip-if-ready!)
   (none))
 
+(defun scene-credits-seek-from-host! ((ev mp-scene-event))
+  (when (and (= (-> ev source-player-slot) (mp-host-player-slot))
+             (not *mp-scene-coordinator-finalized?*)
+             (mp-scene-coordinator-name-matches? *mp-scene-name-scratch*))
+    (scene-skip-votes-reset!)
+    (let ((scene-proc (if (nonnull? *scene-player*)
+                          (the-as scene-player (ppointer->process *scene-player*))
+                          (the-as scene-player #f))))
+      (when (and (nonnull? scene-proc) (scene-player-credits-ahead? scene-proc))
+        (log 'debug "[MP-Event-Handlers] Host skipped to the credits. Seeking locally.")
+        (scene-player-seek-credits! scene-proc))))
+  (none))
+
 (defun mp-event-handler-scene-skipped ((ev mp-scene-event))
-  (if (mp-scene-coordinator-accept-host-skip! (-> ev source-player-slot) *mp-scene-name-scratch*)
-    (begin
+  (cond
+    ((nonzero? (-> ev payload load-continue 0)) (scene-credits-seek-from-host! ev))
+    ((mp-scene-coordinator-accept-host-skip! (-> ev source-player-slot) *mp-scene-name-scratch*)
       (when (or (mp-pending-scene-name-matches? *mp-scene-name-scratch*)
                 (and (mp-intro-chain-scene? *mp-scene-name-scratch*)
                      (mp-intro-chain-scene? *mp-pending-scene-sync-name*)))
@@ -655,10 +669,11 @@
             (mp-abort-local-scene! scene-proc)))
         (mp-clear-client-presentation-blackout!))
       (mp-arm-intro-skip-bootstrap! *mp-scene-name-scratch*))
-    (log 'debug
-         "[MP-Event-Handlers] Ignoring invalid scene-finalize from player ~D for ~S.~%"
-         (-> ev source-player-slot)
-         *mp-scene-name-scratch*))
+    (else
+     (log 'debug
+          "[MP-Event-Handlers] Ignoring invalid scene-finalize from player ~D for ~S."
+          (-> ev source-player-slot)
+          *mp-scene-name-scratch*)))
   (none))
 
 (defun mp-event-handler-change-mode-darkjak ((source-player-slot uint))

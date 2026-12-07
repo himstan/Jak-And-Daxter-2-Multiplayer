@@ -154,7 +154,9 @@ void* RPC_PLAY([[maybe_unused]] unsigned int fno, void* _cmd, int size) {
     // printf("RPC_PLAY message %d\n", i);
     auto cmd_result = cmd_iter->result;
 
-    if (cmd_result == 1) {
+    if (cmd_result == 3) {
+      SetPendingVagSeek(cmd_iter->names[0].chars, cmd_iter->section);
+    } else if (cmd_result == 1) {
       for (int s = 0; s < 4; s++) {
         if (cmd_iter->names[s].chars[0]) {
           if (StopCustomAudioStream(cmd_iter->names[s].chars, cmd_iter->id[s])) {

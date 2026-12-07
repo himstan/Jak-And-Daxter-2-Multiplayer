@@ -99,6 +99,8 @@
    (subtitle-change-time  time-frame)
    (user-sound            sound-id    4)
    (movie?                symbol)
+   (seek-index            int32)
+   (seek-frame            float)
    )
   (:state-methods
     (wait symbol)

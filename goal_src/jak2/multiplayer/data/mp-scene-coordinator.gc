@@ -279,6 +279,10 @@
     (mp-scene-coordinator-clear-record-latches!))
   (none))
 
+(defun scene-skip-votes-reset! ()
+  (set! *mp-scene-coordinator-vote-mask* (the uint 0))
+  (none))
+
 (defun mp-scene-coordinator-accept-host-skip! ((source-player-slot uint) (scene-name string))
   (when (or *mp-scene-coordinator-finalized?* (!= source-player-slot (mp-host-player-slot)))
     (return #f))

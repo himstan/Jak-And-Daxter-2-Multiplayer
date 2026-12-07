@@ -251,6 +251,7 @@ void IsoQueueVagStream(VagCmd* cmd, int param_2) {
     new_cmd->vec3.y = cmd->vec3.y;
     new_cmd->vec3.z = cmd->vec3.z;
     InitVAGCmd(new_cmd, 1);
+    new_cmd->seek_position = TakePendingVagSeek(new_cmd->name);
     new_cmd->sb_scanned = true;
 
     // check for stereo

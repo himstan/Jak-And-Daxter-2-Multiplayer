@@ -24,6 +24,8 @@ int StreamVoice[N_VAG_CMDS];
 VagCmdPriListEntry VagCmdsPriList[11];
 int VagCmdsPriCounter[11];
 int ActiveVagStreams;
+char PendingSeekName[48];
+int PendingSeekPosition;
 
 void CalculateVAGVolumes(VagCmd* cmd, u32* l_out, u32* r_out);
 void StopVAG(VagCmd* cmd, int /*param_2*/);
@@ -45,6 +47,26 @@ void vag_init_globals() {
     x = 0x400;  // check!!!
   }
   ActiveVagStreams = 0;
+  PendingSeekName[0] = '\0';
+  PendingSeekPosition = 0;
+}
+
+void SetPendingVagSeek(const char* name, int position) {
+  strncpy(PendingSeekName, name, sizeof(PendingSeekName));
+  PendingSeekPosition = position;
+}
+
+bool VagSeekPending(const char* name) {
+  return PendingSeekPosition > 0 && strncmp(PendingSeekName, name, sizeof(PendingSeekName)) == 0;
+}
+
+int TakePendingVagSeek(const char* name) {
+  if (!VagSeekPending(name)) {
+    return 0;
+  }
+  const int position = PendingSeekPosition;
+  PendingSeekPosition = 0;
+  return position;
 }
 
 void InitVagCmds() {
@@ -481,6 +503,9 @@ void InitVAGCmd(VagCmd* param_1, int param_2) {
   param_1->sample_rate = 0;
   param_1->unk_260 = 0;
   param_1->unk_268 = 0;
+  param_1->seek_position = 0;
+  param_1->seek_skip_bytes = 0;
+  param_1->seek_offset_bytes = 0;
   (param_1->header).callback_buffer = nullptr;
   (param_1->header).ready_for_data = 1;
   (param_1->header).lse = nullptr;
@@ -631,6 +656,9 @@ void FreeVagCmd(VagCmd* cmd, int /*param_2*/) {
   cmd->sample_rate = 0;
   cmd->unk_260 = 0;
   cmd->unk_268 = 0;
+  cmd->seek_position = 0;
+  cmd->seek_skip_bytes = 0;
+  cmd->seek_offset_bytes = 0;
   cmd->vol_multiplier = 0;
   cmd->unk_256_pitch2 = 0;
   cmd->id = 0;

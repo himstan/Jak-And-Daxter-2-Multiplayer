@@ -37,7 +37,7 @@
       (set! s3-0 #f)
       )
     (cond
-      ((and (< (the-as uint 3895) (the-as uint s5-0)) (cpad-pressed? 0 triangle circle x))
+      ((and (< (the-as uint 3895) (the-as uint s5-0)) (not (mp-session-in-game?)) (cpad-pressed? 0 triangle circle x))
        #t
        )
       ((and (= s5-0 4272) (< f30-0 (- f28-0)))
