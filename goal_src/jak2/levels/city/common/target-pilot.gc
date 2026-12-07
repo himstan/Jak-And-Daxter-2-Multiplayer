@@ -352,7 +352,6 @@
     (let ((s4-1 (handle->process (-> s5-0 vehicle))))
       (when (and s4-1 (nonzero? s4-1))
         (set! (-> s5-0 entity) (-> s4-1 entity))
-        (set! (-> s5-0 gun?) (logtest? (-> (the-as vehicle s4-1) info flags) 32))
         (set! (-> s5-0 enable-cam-side-shift) (logtest? (-> (the-as vehicle s4-1) info flags) 128))
         (send-event
           (ppointer->process (-> (the-as vehicle s4-1) parent))
@@ -391,6 +390,7 @@
               )
             )
           )
+        (set! (-> s5-0 gun?) (vehicle-seat-allows-gun? (the-as vehicle s4-1) (-> s5-0 seat-index)))
 
         (let ((a0-20 (get-rider-in-seat (the-as vehicle s4-1) (-> s5-0 seat-index))))
           (when (and a0-20 (or (type-type? (-> a0-20 type) citizen-norm-rider) (type-type? (-> a0-20 type) crimson-guard-rider)))

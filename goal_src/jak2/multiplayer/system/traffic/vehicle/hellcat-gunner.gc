@@ -18,6 +18,14 @@
       #t
       #f)))
 
+(defun vehicle-seat-allows-gun? ((veh vehicle) (seat int))
+  (cond
+    ((logtest? (-> veh info flags) 32) #t)
+    ((not (type? veh vehicle-guard)) #f)
+    ((zero? seat) #f)
+    ((type? veh hellcat) (!= seat HELLCAT_GUNNER_SEAT))
+    (else #t)))
+
 (defun hellcat-remote-gunner-record ((veh hellcat))
   (let ((record (mp-remote-vehicle-seat-claimant veh HELLCAT_GUNNER_SEAT)))
     (if (and (nonnull? record) (nonzero? (-> record vehicle turret-active?)))
