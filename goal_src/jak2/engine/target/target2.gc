@@ -296,6 +296,11 @@
     )
   )
 
+(defun movie-scene-playing? ()
+  (when (nonnull? *scene-player*)
+    (let ((scene-proc (the-as scene-player (ppointer->process *scene-player*))))
+      (and (nonnull? scene-proc) (-> scene-proc movie?)))))
+
 (defstate target-grab (target)
   :event (behavior ((proc process) (argc int) (message symbol) (block event-message-block))
     (cond
@@ -500,11 +505,16 @@
     #f
     )
   :post (behavior ()
-    (if (logtest? (-> self control status) (collide-status on-surface))
-        (set! (-> self control transv quad) (the-as uint128 0))
-        )
-    (set! (-> self game kiosk-timeout) (the-as uint (-> *display* game-clock frame-counter)))
-    (target-no-stick-post)
+    (let ((held? (movie-scene-playing?)))
+      (if (or held? (logtest? (-> self control status) (collide-status on-surface)))
+          (set! (-> self control transv quad) (the-as uint128 0))
+          )
+      (set! (-> self game kiosk-timeout) (the-as uint (-> *display* game-clock frame-counter)))
+      (if held?
+          (target-no-move-post)
+          (target-no-stick-post)
+          )
+      )
     )
   )
 
