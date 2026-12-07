@@ -1,7 +1,7 @@
 ;;-*-Lisp-*-
 (in-package goal)
 
-(defconstant CHAIN_REST_LENGTH (meters 7))
+(defconstant CHAIN_REST_LENGTH (meters 10))
 (defconstant CHAIN_STRETCH_LIMIT (meters 1))
 (defconstant CHAIN_SPRING_RATE 10.0)
 (defconstant CHAIN_MAX_PULL_SPEED (meters 20))
