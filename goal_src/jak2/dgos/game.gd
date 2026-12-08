@@ -62,6 +62,7 @@
   "file-io.o"
   "loader-h.o"
   "texture-h.o"
+  "custom-texture-h.o" ;; added
   "texture-anim-h.o"
   "lights-h.o"
   "mood-h.o"
@@ -84,6 +85,7 @@
   "capture.o"
   "memory-usage-h.o"
   "blit-displays-h.o"
+  "custom-texture.o" ;; added
   "texture.o"
   "main-h.o"
   "mspace-h.o"

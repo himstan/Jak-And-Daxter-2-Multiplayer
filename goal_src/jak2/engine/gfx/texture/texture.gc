@@ -2282,6 +2282,8 @@ additionally, some texture pages have a chunk system that allows more specific c
 (defun lookup-texture-by-id ((arg0 texture-id))
   "Get a texture for the given texture-id.
    This will do a load that only succeeds on development hardware if it doesn't exist."
+  (if (= (-> arg0 page) custom)
+      (return (lookup-custom-texture (-> arg0 index))))
   (let ((a0-2 (texture-page-login arg0 texture-page-default-allocate loading-level))
         (v1-0 (the-as texture-page #f))
         )
@@ -2293,6 +2295,8 @@ additionally, some texture pages have a chunk system that allows more specific c
 
 (defun lookup-texture-by-id-fast ((arg0 texture-id))
   "Get a texture for the given id. return #f if it doesn't exist."
+  (if (= (-> arg0 page) custom)
+      (return (lookup-custom-texture (-> arg0 index))))
   (let ((a1-2 (if (and (nonzero? (-> arg0 page)) (< (-> arg0 page) (the-as uint (-> *texture-page-dir* length))))
                   (-> *texture-page-dir* entries (-> arg0 page))
                   )

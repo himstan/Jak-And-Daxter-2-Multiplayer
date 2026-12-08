@@ -96,6 +96,7 @@ set(RUNTIME_SOURCE
         graphics/opengl_renderer/Warp.cpp
         graphics/pipelines/opengl.cpp
         graphics/sceGraphicsInterface.cpp
+        graphics/texture/CustomTextures.cpp
         graphics/texture/jak1_tpage_dir.cpp
         graphics/texture/jak2_tpage_dir.cpp
         graphics/texture/jak3_tpage_dir.cpp

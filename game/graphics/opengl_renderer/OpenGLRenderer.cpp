@@ -26,6 +26,7 @@
 #include "game/graphics/opengl_renderer/ocean/OceanNear.h"
 #include "game/graphics/opengl_renderer/sprite/Sprite3.h"
 #include "game/graphics/pipelines/opengl.h"
+#include "game/graphics/texture/CustomTextures.h"
 
 #include "third-party/imgui/imgui.h"
 #include "third-party/imgui/imgui_stdlib.h"
@@ -1011,6 +1012,7 @@ void OpenGLRenderer::render(DmaFollower dma, const RenderOptions& settings) {
     } else {
       m_render_state.loader->update(*m_render_state.texture_pool);
     }
+    custom_textures::upload_pending(*m_render_state.texture_pool, m_version);
   }
 
   // render the buckets!

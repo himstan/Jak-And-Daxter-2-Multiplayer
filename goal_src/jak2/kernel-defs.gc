@@ -287,6 +287,8 @@
 (define-extern pc-set-brightness-contrast (function int int none))
 (define-extern pc-set-msaa (function int none))
 (define-extern pc-set-gfx-hack (function pc-gfx-hack symbol none))
+(declare-type texture basic)
+(define-extern pc-load-custom-texture (function string texture symbol))
 (define-extern pc-get-unix-timestamp (function int))
 (define-extern pc-get-local-timestamp (function string))
 (define-extern pc-text-input-shortcut (function symbol symbol))

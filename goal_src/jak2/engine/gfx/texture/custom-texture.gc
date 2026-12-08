@@ -1,0 +1,9 @@
+;;-*-Lisp-*-
+(in-package goal)
+
+(defun lookup-custom-texture ((index uint))
+  (when (< index (-> *custom-textures* length))
+    (let ((tex (-> *custom-textures* index)))
+      (when (and (zero? (-> tex w)) (not (pc-load-custom-texture (-> tex name) tex)))
+        (set! (-> tex w) -1))
+      (if (> (-> tex w) 0) tex))))

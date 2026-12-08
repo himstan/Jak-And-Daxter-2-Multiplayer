@@ -1,0 +1,13 @@
+;;-*-Lisp-*-
+(in-package goal)
+
+(defconstant custom #xfff)
+
+(defmacro def-custom-textures (&rest names)
+  `(begin
+     ,@(apply-i (lambda (name index) `(def-tex ,name custom ,index)) names)
+     (define *custom-textures*
+       (new 'static 'boxed-array :type texture
+            ,@(apply (lambda (name) `(new 'static 'texture :name ,(symbol->string name))) names)))))
+
+(define-extern lookup-custom-texture (function uint texture))

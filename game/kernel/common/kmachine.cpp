@@ -27,6 +27,7 @@
 #include "game/graphics/display.h"
 #include "game/graphics/gfx.h"
 #include "game/graphics/screenshot.h"
+#include "game/graphics/texture/CustomTextures.h"
 #include "game/kernel/common/Ptr.h"
 #include "game/kernel/common/kernel_types.h"
 #include "game/kernel/common/kprint.h"
@@ -1198,6 +1199,11 @@ u64 pc_filepath_exists(u32 filepath) {
   return bool_to_symbol(fs::exists(filepath_str));
 }
 
+u64 pc_load_custom_texture(u32 name, u32 texture) {
+  return bool_to_symbol(
+      custom_textures::load(g_game_version, Ptr<String>(name).c()->data(), Ptr<u8>(texture).c()));
+}
+
 u64 pc_mkdir_filepath(u32 filepath) {
   auto filepath_str = std::string(Ptr<String>(filepath).c()->data());
   return bool_to_symbol(file_util::create_dir_if_needed_for_file(filepath_str));
@@ -1513,6 +1519,7 @@ void init_common_pc_port_functions(
   make_func_symbol_func("pc-set-collision-wireframe", (void*)pc_set_collision_wireframe);
   make_func_symbol_func("pc-set-collision", (void*)pc_set_collision);
   make_func_symbol_func("pc-set-gfx-hack", (void*)pc_set_gfx_hack);
+  make_func_symbol_func("pc-load-custom-texture", (void*)pc_load_custom_texture);
 
   // -- OTHER --
   // Return the current OS as a symbol. Actually returns what it was compiled for!

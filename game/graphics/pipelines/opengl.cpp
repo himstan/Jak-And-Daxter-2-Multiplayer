@@ -24,6 +24,7 @@
 #include "game/graphics/opengl_renderer/OpenGLRenderer.h"
 #include "game/graphics/opengl_renderer/debug_gui.h"
 #include "game/graphics/screenshot.h"
+#include "game/graphics/texture/CustomTextures.h"
 #include "game/graphics/texture/TexturePool.h"
 #include "game/runtime.h"
 #include "game/sce/libscf.h"
@@ -148,6 +149,7 @@ static int gl_init(GfxGlobalSettings& settings) {
 
 static void gl_exit() {
   g_gfx_data.reset();
+  custom_textures::clear();
   gl_inited = false;
 }
 
