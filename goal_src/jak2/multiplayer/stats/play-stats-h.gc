@@ -1,0 +1,35 @@
+;;-*-Lisp-*-
+(in-package goal)
+
+(defenum play-stat
+  :type uint8
+  (deaths)
+  (kills)
+  (orbs)
+  (gems)
+  (shots)
+  (citizens-killed)
+  (powerup-seconds))
+
+(defconstant PLAY_STAT_COUNT 7)
+(defconstant CREDITS_STAT_WINNERS 3)
+(defconstant CREDITS_FIRST_TEXT_ID 3840)
+(defconstant CREDITS_STAT_HEADER_LINES 4)
+(defconstant CREDITS_STAT_FOOTER_LINES 1)
+
+(deftype saved-player (structure)
+  ((stats uint32 7)
+   (color uint32)
+   (name  uint8 16))
+  :size-assert 48)
+
+(deftype credits-stats (structure)
+  ((winners credits-stat-event-data 21 :inline)
+   (counts  uint8 7)))
+
+(define-extern note-play-stat-event! (function mp-event int none))
+(define-extern announce-credits-stats! (function none))
+(define-extern forget-powerup! (function int none))
+(define-extern mp-local-player-slot (function uint))
+(define-extern pc-multi-add-player-stat (function uint uint uint none))
+(define-extern pc-multi-saved-player (function uint saved-player int))

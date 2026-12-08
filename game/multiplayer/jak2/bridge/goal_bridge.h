@@ -11,6 +11,10 @@
 
 struct MultiplayerPreferences;
 
+namespace multiplayer::jak2 {
+struct SavedPlayer;
+}
+
 namespace multiplayer::jak2::application {
 class ReplicationMailbox;
 }
@@ -25,5 +29,6 @@ bool write_preferences(uint32_t address, const MultiplayerPreferences& preferenc
 bool read_skin(uint32_t address, MPPlayerSkin& skin);
 std::optional<wire::LobbySummary> read_lobby_summary(uint32_t address);
 bool write_lobby_summary(uint32_t address, const wire::LobbySummary& summary);
+bool write_saved_player(uint32_t address, const SavedPlayer& player);
 
 }  // namespace multiplayer::jak2::bridge

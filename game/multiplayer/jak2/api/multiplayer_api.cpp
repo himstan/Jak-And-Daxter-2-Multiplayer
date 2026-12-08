@@ -404,6 +404,30 @@ static u64 pc_multi_saved_local_dead() {
   return multiplayer::jak2::application::jak2_adapter().saved_player_dead(local_profile().player_id) ? 1 : 0;
 }
 
+static void pc_multi_add_player_stat(const u32 player_slot, const u32 stat, const u32 amount) {
+  const auto session = runtime().snapshot().session;
+  if (session.state.role != multiplayer::platform::SessionRole::HOST)
+    return;
+  for (const auto& player : session.players) {
+    if (player.player_slot != player_slot)
+      continue;
+    MPPlayerSkin skin = {};
+    if (player.game_extension.size() == sizeof(skin))
+      std::memcpy(&skin, player.game_extension.data(), sizeof(skin));
+    multiplayer::jak2::application::jak2_adapter().add_player_stat(
+        player.player_id, player.display_name, skin.colors[0], stat, amount);
+    return;
+  }
+}
+
+static int pc_multi_saved_player(const u32 index, const u32 destination) {
+  const auto players = multiplayer::jak2::application::jak2_adapter().saved_players();
+  return index < players.size() &&
+                 multiplayer::jak2::bridge::write_saved_player(destination, players[index])
+             ? 1
+             : 0;
+}
+
 static void pc_multi_request_bootstrap() {
   runtime().enqueue<multiplayer::platform::RequestBootstrapCommand>();
 }
@@ -799,6 +823,8 @@ void init_jak2_bridge() {
   register_symbol("pc-multi-game-data-save", &pc_multi_game_data_save);
   register_symbol("pc-multi-saved-modifiers", &pc_multi_saved_modifiers);
   register_symbol("pc-multi-saved-local-dead", &pc_multi_saved_local_dead);
+  register_symbol("pc-multi-add-player-stat", &pc_multi_add_player_stat);
+  register_symbol("pc-multi-saved-player", &pc_multi_saved_player);
   register_symbol("pc-multi-stop-search", &pc_multi_stop_search);
   register_symbol("pc-multi-connect-found-host", &pc_multi_connect_found_host);
   register_symbol("pc-multi-get-host-access-kind", &pc_multi_get_host_access_kind);

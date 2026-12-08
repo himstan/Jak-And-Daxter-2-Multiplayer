@@ -35,6 +35,12 @@ class Jak2Adapter final : public platform::GameAdapter {
   std::optional<uint32_t> saved_modifiers(uint8_t save_slot);
   void store_local_player_data(const platform::PlayerId& player_id);
   bool saved_player_dead(const platform::PlayerId& player_id);
+  void add_player_stat(const platform::PlayerId& player_id,
+                       std::string_view name,
+                       uint32_t color,
+                       size_t stat,
+                       uint32_t amount);
+  std::vector<SavedPlayer> saved_players();
   bool apply_bootstrap(uint32_t generation, std::span<const uint8_t> payload) override;
   void player_profile_changed(const platform::PlayerProfile& profile) override;
   void player_departed(

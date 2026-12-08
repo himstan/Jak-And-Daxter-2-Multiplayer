@@ -11,6 +11,7 @@
 
 #include "game/kernel/common/Ptr.h"
 #include "game/kernel/common/kscheme.h"
+#include "game/multiplayer/jak2/api/game_data_store.h"
 #include "game/multiplayer/jak2/api/preferences.h"
 #include "game/multiplayer/jak2/application/presentation_runtime.h"
 #include "game/multiplayer/jak2/application/replication_mailbox.h"
@@ -907,6 +908,17 @@ bool write_lobby_summary(const uint32_t address, const wire::LobbySummary& summa
     destination->player_names[index][core::kPlayerNameSize - 1] = 0;
     destination->player_characters[index] = summary.players[index].character;
   }
+  return true;
+}
+
+bool write_saved_player(const uint32_t address, const SavedPlayer& player) {
+  auto* destination = goal_ptr<SavedPlayerGOAL>(address);
+  if (!destination)
+    return false;
+  *destination = {.color = player.color};
+  std::ranges::copy(player.stats, destination->stats);
+  const auto name_size = std::min(player.name.size(), sizeof(destination->name) - 1);
+  std::memcpy(destination->name, player.name.data(), name_size);
   return true;
 }
 

@@ -1766,6 +1766,8 @@
           )
       )
     )
+  (if (>= (scene-player-credits-index self) 0)
+      (announce-credits-stats!))
   (cond
     ((= (-> self scene-list (-> self scene-index) type) scene)
      (set! (-> self scene) (-> self scene-list (-> self scene-index)))

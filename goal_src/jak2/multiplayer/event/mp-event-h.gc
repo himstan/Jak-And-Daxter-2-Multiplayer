@@ -408,6 +408,25 @@
 (deftype mp-name-event-data (structure)
   ((name uint8 32)))
 
+(deftype credits-stat-event-data (structure)
+  ((value uint32)
+   (color uint32)
+   (name  uint8 16)
+   (stat  uint8)
+   (rank  uint8)))
+
+(deftype credits-stat-event (mp-event)
+  ((payload credits-stat-event-data :inline :overlay-at (-> data 0)))
+  :size-assert 80)
+
+(deftype play-stat-event-data (structure)
+  ((stat        uint8)
+   (player-slot uint8)))
+
+(deftype play-stat-event (mp-event)
+  ((payload play-stat-event-data :inline :overlay-at (-> data 0)))
+  :size-assert 80)
+
 (deftype mp-actor-name-event (mp-event)
   ((payload mp-name-event-data :inline :overlay-at (-> data 0)))
   :size-assert 80)

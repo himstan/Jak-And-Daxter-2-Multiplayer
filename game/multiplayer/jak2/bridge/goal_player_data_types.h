@@ -10,3 +10,10 @@ struct PlayerDataGOAL {
   uint32_t unlocked_cosmetic_secrets;
 };
 static_assert(sizeof(PlayerDataGOAL) == 32);
+
+struct SavedPlayerGOAL {
+  uint32_t stats[7];
+  uint32_t color;
+  char name[16];
+};
+static_assert(sizeof(SavedPlayerGOAL) == 48);

@@ -1,9 +1,12 @@
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <map>
 #include <optional>
 #include <string>
+#include <string_view>
+#include <vector>
 
 #include "common/util/FileUtil.h"
 #include "common/util/json_util.h"
@@ -16,6 +19,16 @@ namespace multiplayer::jak2 {
 
 enum class GameDataSaveAction : uint8_t { CAPTURE, COMMIT, LOAD };
 
+inline constexpr std::array<std::string_view, 7> kPlayStatNames = {
+    "deaths", "kills", "orbs", "gems", "shots", "citizens_killed", "powerup_seconds"};
+
+struct SavedPlayer {
+  std::string name;
+  uint32_t color = 0;
+  std::array<uint32_t, kPlayStatNames.size()> stats = {};
+  bool operator==(const SavedPlayer&) const = default;
+};
+
 class GameDataStore {
  public:
   explicit GameDataStore(fs::path directory = {});
@@ -25,6 +38,12 @@ class GameDataStore {
   std::optional<uint32_t> saved_modifiers(uint8_t save_slot) const;
   std::optional<core::PlayerData> get(const platform::PlayerId& player_id) const;
   void update(const platform::PlayerId& player_id, const core::PlayerData& player_data);
+  void add_stat(const platform::PlayerId& player_id,
+                std::string_view name,
+                uint32_t color,
+                size_t stat,
+                uint32_t amount);
+  std::vector<SavedPlayer> saved_players() const;
 
  private:
   using Players = std::map<std::string, json>;

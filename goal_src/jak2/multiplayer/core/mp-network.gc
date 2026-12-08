@@ -114,6 +114,7 @@
                                 ((= reason (player-departure-reason kicked)) (text-id notification-player-kicked))
                                 (else (text-id notification-player-left)))))
             (reassign-player-owned-enemies previous-player-slot)
+            (forget-powerup! (the int previous-player-slot))
             (mp-player-controller-release-slot! *mp-player-controller* previous-player-slot))
           (reset-player-replica-state! destination)))
       (set! (-> destination connection lifecycle-generation) (-> source lifecycle-generation)))

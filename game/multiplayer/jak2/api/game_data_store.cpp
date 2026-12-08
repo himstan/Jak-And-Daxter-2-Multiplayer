@@ -1,5 +1,7 @@
 #include "game/multiplayer/jak2/api/game_data_store.h"
 
+#include <algorithm>
+
 #include "common/log/log.h"
 
 #include "game/multiplayer/jak2/api/player_data_json.h"
@@ -8,6 +10,13 @@ namespace multiplayer::jak2 {
 namespace {
 
 constexpr const char* kModifiersKey = "modifiers";
+constexpr const char* kStatsKey = "stats";
+
+uint32_t clamped_u32(const json& value) {
+  return value.is_number_unsigned()
+             ? static_cast<uint32_t>(std::min<uint64_t>(value.get<uint64_t>(), UINT32_MAX))
+             : 0;
+}
 
 }  // namespace
 
@@ -97,6 +106,41 @@ void GameDataStore::update(const platform::PlayerId& player_id,
                              const core::PlayerData& player_data) {
   if (player_id.valid() && core::valid_player_data(player_data))
     merge_player_data(players_[player_id.to_string()], player_data);
+}
+
+void GameDataStore::add_stat(const platform::PlayerId& player_id,
+                             const std::string_view name,
+                             const uint32_t color,
+                             const size_t stat,
+                             const uint32_t amount) {
+  if (!player_id.valid() || stat >= kPlayStatNames.size())
+    return;
+  auto& entry = players_[player_id.to_string()];
+  entry["name"] = name;
+  entry["color"] = color;
+  if (!entry[kStatsKey].is_object())
+    entry[kStatsKey] = json::object();
+  auto& value = entry[kStatsKey][std::string(kPlayStatNames[stat])];
+  value = std::min<uint64_t>(uint64_t{clamped_u32(value)} + amount, UINT32_MAX);
+}
+
+std::vector<SavedPlayer> GameDataStore::saved_players() const {
+  std::vector<SavedPlayer> players;
+  for (const auto& [id, entry] : players_) {
+    const auto stats = entry.find(kStatsKey);
+    if (stats == entry.end() || !stats->is_object())
+      continue;
+    SavedPlayer& player = players.emplace_back();
+    if (const auto name = entry.find("name"); name != entry.end() && name->is_string())
+      player.name = name->get<std::string>();
+    if (const auto color = entry.find("color"); color != entry.end())
+      player.color = clamped_u32(*color);
+    for (size_t stat = 0; stat < kPlayStatNames.size(); ++stat) {
+      if (const auto value = stats->find(std::string(kPlayStatNames[stat])); value != stats->end())
+        player.stats[stat] = clamped_u32(*value);
+    }
+  }
+  return players;
 }
 
 }  // namespace multiplayer::jak2

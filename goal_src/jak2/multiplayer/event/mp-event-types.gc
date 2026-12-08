@@ -233,4 +233,10 @@
                   (MP_EVENT_MECH_BLOCK_GRAB 81
                                             mech-block-grab-event-data
                                             (receive-mech-block-grab! (the-as mech-block-grab-event evt)
-                                                                      (mp-player-record-target source-record))))
+                                                                      (mp-player-record-target source-record)))
+                  (MP_EVENT_CREDITS_STAT 82
+                                         credits-stat-event-data
+                                         (receive-credits-stat! (-> (the-as credits-stat-event evt) payload)))
+                  (MP_EVENT_PLAY_STAT 83
+                                      play-stat-event-data
+                                      (receive-play-stat! (-> (the-as play-stat-event evt) payload))))

@@ -20,6 +20,7 @@
   "mp-api-h.o" ;; added
   "mp-event-h.o" ;; added
   "mp-event-types.o" ;; added
+  "play-stats-h.o" ;; added
   "mp-event-enqueuers-h.o" ;; added
   "logging.o" ;; added
   "mp-event-queue.o" ;; added
@@ -707,6 +708,7 @@
   "mp-waypoint-sync.o" ;; added
   "warp-gate-sync-h.o"
   "mp-warp-gate-sync.o" ;; added
+  "play-stats.o" ;; added
   "mp-event-handlers.o" ;; added
   "mp-events.o" ;; added
   "mp-player-snapshot.o" ;; added

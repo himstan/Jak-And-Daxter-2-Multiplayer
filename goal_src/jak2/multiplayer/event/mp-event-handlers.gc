@@ -1326,6 +1326,7 @@
       (else
        (set! *mp-processing-remote-event* #t)
        (set! *mp-current-event-source-player-slot* (-> evt source-player-slot))
+       (note-play-stat-event! evt (the int (-> evt source-player-slot)))
        (let ((source-record (mp-player-controller-record *mp-player-controller* (-> evt source-player-slot))))
          (mp-event-route! evt source-record))))
     (set! *mp-processing-remote-event* saved-remote-context)

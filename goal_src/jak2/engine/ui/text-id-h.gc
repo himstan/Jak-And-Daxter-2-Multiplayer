@@ -1087,6 +1087,16 @@
   (progress-game-info-confirm #x100152)
   (progress-multiplayer-hoverless #x100153)
   (progress-modifier-chained-together #x100154)
+  (credits-most-deaths #x100155)
+  (credits-most-kills #x100156)
+  (credits-most-orbs #x100157)
+  (credits-most-gems #x100158)
+  (credits-most-shots #x100159)
+  (credits-most-citizens-killed #x10015a)
+  (credits-most-powerup-time #x10015b)
+  (credits-stat-winner #x10015c)
+  (credits-fun-facts #x10015d)
+  (credits-thank-you #x10015e)
   )
 
 ;; ---text-id

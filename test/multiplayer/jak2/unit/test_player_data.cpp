@@ -92,6 +92,28 @@ TEST_F(PlayerDataTest, ModifiersPersistPerSlotAndOldFilesLoadWithout) {
   EXPECT_FALSE(malformed.saved_modifiers(3));
 }
 
+TEST_F(PlayerDataTest, StatsKeepLastKnownNameAndColorThroughSaves) {
+  jak2::GameDataStore store(directory);
+  store.add_stat(first, "Alice", 0xff0000, 0, 2);
+  store.add_stat(first, "Alicia", 0x00ff00, 0, 3);
+  store.add_stat(first, "Alicia", 0x00ff00, 6, 40);
+  store.update(first, player_data);
+  store.update(second, player_data);
+  store.add_stat({}, "Nobody", 0, 0, 1);
+  store.add_stat(first, "Alicia", 0, jak2::kPlayStatNames.size(), 1);
+  const jak2::SavedPlayer alice = {.name = "Alicia", .color = 0x00ff00, .stats = {5, 0, 0, 0, 0, 0, 40}};
+  EXPECT_EQ(store.saved_players(), std::vector{alice});
+  EXPECT_EQ(store.get(first), player_data);
+  ASSERT_TRUE(store.stage_save(0, {}));
+  ASSERT_TRUE(store.commit_save(0));
+
+  jak2::GameDataStore restarted(directory);
+  restarted.load(0);
+  EXPECT_EQ(restarted.saved_players(), std::vector{alice});
+  restarted.load(0xff);
+  EXPECT_TRUE(restarted.saved_players().empty());
+}
+
 TEST_F(PlayerDataTest, InvalidDataDoesNotReplaceLiveData) {
   jak2::GameDataStore store;
   store.update(first, player_data);

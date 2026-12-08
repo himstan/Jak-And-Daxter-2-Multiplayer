@@ -20,6 +20,7 @@
 #include "common/util/json_util.h"
 
 #include "game/kernel/common/kscheme.h"
+#include "game/multiplayer/jak2/api/game_data_store.h"
 #include "game/multiplayer/jak2/api/preferences.h"
 #include "game/multiplayer/jak2/application/presentation_runtime.h"
 #include "game/multiplayer/jak2/application/replication_mailbox.h"
@@ -542,7 +543,8 @@ TEST(Jak2GoalBridge, PlayerDataLayoutAndCosmeticFlagsMatchGoal) {
   TypeSystem types;
   types.add_builtin_types(GameVersion::Jak2);
   goos::Reader reader;
-  for (const auto* path : {"engine/game/game-info-h.gc", "multiplayer/player/player-data-h.gc"}) {
+  for (const auto* path : {"engine/game/game-info-h.gc", "multiplayer/player/player-data-h.gc",
+                           "multiplayer/stats/play-stats-h.gc"}) {
     const auto source =
         reader.read_from_file({std::string(MP_SOURCE_ROOT) + "/goal_src/jak2/" + path});
     goos::for_each_in_list(source.as_pair()->cdr, [&](const goos::Object& form) {
@@ -553,7 +555,8 @@ TEST(Jak2GoalBridge, PlayerDataLayoutAndCosmeticFlagsMatchGoal) {
           definition.as_pair()->car.is_symbol("game-secrets"))
         parse_defenum(definition, &types, nullptr);
       if (form.as_pair()->car.is_symbol("deftype") &&
-          definition.as_pair()->car.is_symbol("player-data"))
+          (definition.as_pair()->car.is_symbol("player-data") ||
+           definition.as_pair()->car.is_symbol("saved-player")))
         parse_deftype(definition, &types);
     });
   }
@@ -562,6 +565,13 @@ TEST(Jak2GoalBridge, PlayerDataLayoutAndCosmeticFlagsMatchGoal) {
             offsetof(PlayerDataGOAL, cosmetic_secrets));
   EXPECT_EQ(types.lookup_field_info("player-data", "unlocked-cosmetic-secrets").field.offset(),
             offsetof(PlayerDataGOAL, unlocked_cosmetic_secrets));
+  EXPECT_EQ(types.lookup_type("saved-player")->get_size_in_memory(), sizeof(SavedPlayerGOAL));
+  EXPECT_EQ(types.lookup_field_info("saved-player", "stats").field.array_size(),
+            multiplayer::jak2::kPlayStatNames.size());
+  EXPECT_EQ(types.lookup_field_info("saved-player", "color").field.offset(),
+            offsetof(SavedPlayerGOAL, color));
+  EXPECT_EQ(types.lookup_field_info("saved-player", "name").field.offset(),
+            offsetof(SavedPlayerGOAL, name));
   const auto* secrets = types.try_enum_lookup("game-secrets");
   ASSERT_NE(secrets, nullptr);
   uint32_t mask = 0;

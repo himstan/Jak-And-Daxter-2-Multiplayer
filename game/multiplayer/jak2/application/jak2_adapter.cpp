@@ -236,6 +236,20 @@ bool Jak2Adapter::saved_player_dead(const platform::PlayerId& player_id) {
   return data && data->health <= 0.0f;
 }
 
+void Jak2Adapter::add_player_stat(const platform::PlayerId& player_id,
+                                  const std::string_view name,
+                                  const uint32_t color,
+                                  const size_t stat,
+                                  const uint32_t amount) {
+  std::lock_guard lock(player_data_mutex_);
+  game_data_store_.add_stat(player_id, name, color, stat, amount);
+}
+
+std::vector<SavedPlayer> Jak2Adapter::saved_players() {
+  std::lock_guard lock(player_data_mutex_);
+  return game_data_store_.saved_players();
+}
+
 void Jak2Adapter::publish_remote_frame(const platform::SessionState& session,
                                        const uint64_t now_ms) {
   auto profile = scoped_prof("multiplayer::jak2::publish_remote_frame");
