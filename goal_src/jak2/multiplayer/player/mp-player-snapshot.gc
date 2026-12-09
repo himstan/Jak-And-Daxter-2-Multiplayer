@@ -5,18 +5,10 @@
   (mp-player-controller-reset! *mp-player-controller*)
   (none))
 
-(defun mp-pickup-type->equipped-weapon ((gun-type uint))
-  (case (the-as pickup-type gun-type)
-    (((pickup-type eco-yellow)) (mp-equipped-weapon yellow))
-    (((pickup-type eco-red)) (mp-equipped-weapon red))
-    (((pickup-type eco-blue)) (mp-equipped-weapon blue))
-    (((pickup-type eco-dark)) (mp-equipped-weapon dark))
-    (else (mp-equipped-weapon none))))
-
 (defun mp-equipped-weapon->pickup-type ((weapon uint))
   (the uint
        (case (the-as mp-equipped-weapon (the int weapon))
-         (((mp-equipped-weapon yellow)) (the uint (pickup-type eco-yellow)))
+         (((mp-equipped-weapon yellow) (mp-equipped-weapon spec-ops-blaster-mod)) (the uint (pickup-type eco-yellow)))
          (((mp-equipped-weapon red)) (the uint (pickup-type eco-red)))
          (((mp-equipped-weapon blue)) (the uint (pickup-type eco-blue)))
          (((mp-equipped-weapon dark)) (the uint (pickup-type eco-dark)))
@@ -32,15 +24,14 @@
     (let ((cam-mat (-> *math-camera* inv-camera-rot))) (atan (-> cam-mat vector 2 x) (-> cam-mat vector 2 z)))
     0.0))
 
-(defun mp-player-queue-gun-shot! ((gun-type uint))
+(defun mp-player-queue-gun-shot! ((weapon uint))
   (if (or (not (mp-session-in-game?)) *mp-processing-remote-event*) (return #f))
-  (let ((weapon (mp-pickup-type->equipped-weapon gun-type)))
-    (when (not (zero? weapon))
-      (+! *mp-local-gun-shot-seq* 1)
-      (mp-event-enqueue-player-gun-shot! MP_EVENT_PLAYER_GUN_SHOT
-                                         (the-as uint weapon)
-                                         *mp-local-gun-shot-seq*
-                                         (mp-current-camera-angle-y))))
+  (when (nonzero? weapon)
+    (+! *mp-local-gun-shot-seq* 1)
+    (mp-event-enqueue-player-gun-shot! MP_EVENT_PLAYER_GUN_SHOT
+                                       weapon
+                                       *mp-local-gun-shot-seq*
+                                       (mp-current-camera-angle-y)))
   (none))
 
 (defun mp-player-queue-gun-release! ()
@@ -445,7 +436,7 @@
     (set! (-> (mp-local-player-record) input equipped-weapon) (the uint8 0))
     (when (and *target* (nonzero? *target*) (-> *target* gun) (nonzero? (-> *target* gun)) (using-gun? *target*))
       (set! (-> (mp-local-player-record) input equipped-weapon)
-            (the-as uint (mp-pickup-type->equipped-weapon (the-as uint (-> *target* gun gun-type)))))))
+            (the-as uint (gun-equipped-weapon (-> *target* gun))))))
   (none))
 
 (defun mp-extract-local-data ()

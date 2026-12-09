@@ -343,6 +343,7 @@
   "target-util.o"
   "target-part.o"
   "gun-part.o"
+  "spec-ops-blaster-mod-part.o" ;; added
   "collide-reaction-target.o"
   "logic-target.o"
   "mp-player-visibility.o" ;; added
@@ -364,6 +365,7 @@
   "target-carry.o"
   "target-darkjak.o"
   "target-death.o"
+  "spec-ops-blaster-mod.o" ;; added
   "target-gun.o"
   "gun-util.o"
   "gun-blue-shot.o"

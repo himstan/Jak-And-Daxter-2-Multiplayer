@@ -152,6 +152,8 @@
    (charge-start-time       time-frame)
    (charge-inc-time         time-frame)
    (charge-active?          handle)
+   (spec-ops-blaster-mod?            symbol)
+   (down-press-time         time-frame)
    )
   (:methods
     (gun-info-method-9 (_type_) (inline-array vector))

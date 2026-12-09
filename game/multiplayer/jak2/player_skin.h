@@ -1,5 +1,6 @@
 #pragma once
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstdint>
@@ -21,6 +22,8 @@ enum class MPPlayerSkinGroup : uint32_t {
   JAK_POUCH = 7,
   JAK_STRAPS = 8,
   JAK_GLOVES = 9,
+  GUN_BODY = 10,
+  GUN_GLOW = 11,
   DAXTER_HAT = 16,
   DAXTER_FUR = 17,
   INVALID = 0xffffffffu,
@@ -178,6 +181,34 @@ inline constexpr auto kMPPlayerTextureGroups = std::to_array<MPPlayerTextureGrou
      .textures = kMPDaxterFurTextures},
 });
 
+inline constexpr std::array<std::string_view, 9> kMPGunBodyTextures = {
+    "gun-backslit", "gun-barrel-alt", "gun-cover", "gun-dark-mag", "gun-magport",
+    "gun-main",     "gun-pump",       "gun-red-mag", "gun-tip",
+};
+inline constexpr std::array<std::string_view, 1> kMPGunGlowTextures = {
+    "gun-yellow-glow",
+};
+
+inline constexpr auto kMPGunTextureGroups = std::to_array<MPPlayerTextureGroupDefinition>({
+    {.group = MPPlayerSkinGroup::GUN_BODY,
+     .name = "Gun",
+     .preference_key = {},
+     .character = PlayerCharacter::UNKNOWN,
+     .tint_policy = MPPlayerTintPolicy::GRAYSCALE_DETAIL,
+     .textures = kMPGunBodyTextures},
+    {.group = MPPlayerSkinGroup::GUN_GLOW,
+     .name = "Gun Glow",
+     .preference_key = {},
+     .character = PlayerCharacter::UNKNOWN,
+     .tint_policy = MPPlayerTintPolicy::GRAYSCALE_DETAIL,
+     .textures = kMPGunGlowTextures},
+});
+
+inline constexpr std::array<std::span<const MPPlayerTextureGroupDefinition>, 2> kMPTintTextureGroups = {
+    kMPPlayerTextureGroups,
+    kMPGunTextureGroups,
+};
+
 constexpr size_t player_skin_group_index(MPPlayerSkinGroup group) {
   return static_cast<size_t>(group);
 }
@@ -188,9 +219,11 @@ constexpr bool is_player_character_valid(const PlayerCharacter character) {
 
 inline const MPPlayerTextureGroupDefinition* get_player_texture_group_definition(
     const MPPlayerSkinGroup group) {
-  for (const auto& definition : kMPPlayerTextureGroups) {
-    if (definition.group == group) {
-      return &definition;
+  for (const auto groups : kMPTintTextureGroups) {
+    for (const auto& definition : groups) {
+      if (definition.group == group) {
+        return &definition;
+      }
     }
   }
   return nullptr;
@@ -209,9 +242,9 @@ inline bool is_player_skin_slot_registered(const size_t slot) {
 }
 
 inline MPPlayerSkinGroup get_player_texture_group_for_name(const std::string_view texture_name) {
-  for (const auto& definition : kMPPlayerTextureGroups) {
-    for (const auto candidate : definition.textures) {
-      if (candidate == texture_name) {
+  for (const auto groups : kMPTintTextureGroups) {
+    for (const auto& definition : groups) {
+      if (std::ranges::find(definition.textures, texture_name) != definition.textures.end()) {
         return definition.group;
       }
     }

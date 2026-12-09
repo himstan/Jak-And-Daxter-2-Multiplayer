@@ -3709,7 +3709,7 @@
             :info #f
             :borrow '()
             :open? #f
-            :on-close #f
+            :on-close '(apply unlock-spec-ops-blaster-mod!)
             )
           (new 'static 'game-task-node-info
             :level 'drill
@@ -12402,6 +12402,24 @@
             :open? #f
             :on-close #f
             :description (text-id progress-missions-mountain-gear)
+            )
+          (new 'static 'game-task-node-info
+            :level 'city
+            :task (game-task city-yellow-gun-training)
+            :name "city-yellow-gun-training-spec-ops-blaster-mod"
+            :when-open #f
+            :flags (game-task-node-flag save-on-life)
+            :parent-node (new 'static 'array game-task-node 4
+              (game-task-node city-yellow-gun-training-gold)
+              (game-task-node none)
+              (game-task-node none)
+              (game-task-node none)
+              )
+            :on-open #f
+            :info #f
+            :borrow '()
+            :open? #f
+            :on-close '(apply show-spec-ops-blaster-mod-unlock!)
             )
           )
         )

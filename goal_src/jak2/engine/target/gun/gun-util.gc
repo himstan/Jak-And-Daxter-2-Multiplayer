@@ -340,6 +340,7 @@
       (set! (-> self draw color-emissive quad) v1-30)
       )
     (set! (-> self draw force-fade) (-> (the-as target gp-0) draw force-fade))
+    (apply-spec-ops-blaster-mod-gun-tint! (-> self draw) (-> (the-as target gp-0) gun))
     (set! (-> self draw death-vertex-skip) (-> (the-as target (-> self parent 0)) draw death-vertex-skip))
     (set! (-> self draw death-effect) (-> (the-as target (-> self parent 0)) draw death-effect))
     (set! (-> self draw death-timer) (-> (the-as target (-> self parent 0)) draw death-timer))

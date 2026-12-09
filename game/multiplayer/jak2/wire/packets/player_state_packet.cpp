@@ -10,7 +10,7 @@ bool validate_packet(const PlayerStatePacket& packet) {
          platform::wire::valid_angle(packet.angle) &&
          platform::wire::valid_linear_velocity_array(packet.velocity) && packet.state_id <= 0xffu &&
          core::valid_player_level_state(packet.levels, packet.primary_level_slot) && packet.vehicle_seat <= 3u &&
-         packet.equipped_weapon <= 4u &&
+         packet.equipped_weapon <= 5u &&
          packet.ride_aim_pitch >= -8192 && packet.ride_aim_pitch <= 8192 &&
          platform::wire::valid_angle(packet.camera_angle_y) && packet.action_sequence <= 0xffu &&
          packet.action_state_id <= 0xffu &&

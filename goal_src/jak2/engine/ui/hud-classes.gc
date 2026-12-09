@@ -928,6 +928,9 @@
   (none)
   )
 
+(defun hud-gun-shell-y ((shells int) (offset int))
+  (+ (if (= shells 20) 98 73) offset (if (spec-ops-blaster-mod-unlocked?) 10 0)))
+
 (defmethod draw ((this hud-gun))
   (local-vars (s3-0 int))
   (let ((s4-0 0)
@@ -936,9 +939,19 @@
     0
     (let ((s2-0 20))
       (cond
-        ((= (-> this values 0 current) 1)
-         (set! (-> this sprites 0 tex) (get-texture hud-gun-yellow-01 level-default-minimap))
-         (set! (-> this sprites 6 tex) (get-texture hud-gun-yellow-shell-01 level-default-minimap))
+        ((or (= (-> this values 0 current) 1) (= (-> this values 0 current) (mp-equipped-weapon spec-ops-blaster-mod)))
+         (let ((spec-ops-blaster-mod? (= (-> this values 0 current) (mp-equipped-weapon spec-ops-blaster-mod))))
+           (set! (-> this sprites 0 tex) (if spec-ops-blaster-mod?
+                                             (get-texture spec-ops-blaster-mod-hud-gun custom)
+                                             (get-texture hud-gun-yellow-01 level-default-minimap)
+                                             )
+                 )
+           (set! (-> this sprites 6 tex) (if spec-ops-blaster-mod?
+                                             (get-texture spec-ops-blaster-mod-hud-shell custom)
+                                             (get-texture hud-gun-yellow-shell-01 level-default-minimap)
+                                             )
+                 )
+           )
          (set! (-> this sprites 0 scale-x) 1.1)
          (set! (-> this sprites 0 scale-y) 1.5)
          (set! (-> this sprites 1 scale-x) 0.0)
@@ -1002,13 +1015,7 @@
               (+ s4-0 -70)
               (+ s5-0 18)
               )
-            (set-as-offset-from! (-> this sprites 6) (-> this sprites 0 pos) (+ s4-0 -68) (+ (if (= s2-0 20)
-                                                                                                 98
-                                                                                                 73
-                                                                                                 )
-                                                                                             s5-0
-                                                                                             )
-                                 )
+            (set-as-offset-from! (-> this sprites 6) (-> this sprites 0 pos) (+ s4-0 -68) (hud-gun-shell-y s2-0 s5-0))
             (set! (-> this sprites 6 scale-x) 1.0)
             (let ((s0-0 (mod (-> this values 1 current) s2-0)))
               (if (and (zero? s0-0) (nonzero? (-> this values 1 current)))
@@ -1025,13 +1032,7 @@
                     (draw (-> this sprites 6) sv-32 (-> this level))
                     (+! (-> this sprites 6 pos y) -5)
                     (if (= sv-16 (+ (/ s2-0 2) -1))
-                        (set-as-offset-from! (-> this sprites 6) (-> this sprites 0 pos) (+ s4-0 -83) (+ (if (= s2-0 20)
-                                                                                                             98
-                                                                                                             73
-                                                                                                             )
-                                                                                                         s5-0
-                                                                                                         )
-                                             )
+                        (set-as-offset-from! (-> this sprites 6) (-> this sprites 0 pos) (+ s4-0 -83) (hud-gun-shell-y s2-0 s5-0))
                         )
                     (+! sv-16 1)
                     )
@@ -1102,6 +1103,11 @@
                   0.0
                   )
               )
+        (set! (-> this sprites 7 scale-x) (if (spec-ops-blaster-mod-unlocked?)
+                                                (-> this sprites 5 scale-x)
+                                                0.0
+                                                )
+              )
         )
       )
     (format (clear (-> this strings 0 text)) "~D/~D" (-> this values 1 current) s3-0)
@@ -1109,6 +1115,7 @@
     (set-as-offset-from! (-> this sprites 3) (-> this sprites 0 pos) (+ s4-0 -36) (+ s5-0 19))
     (set-as-offset-from! (-> this sprites 4) (-> this sprites 0 pos) (+ s4-0 -78) (+ s5-0 7))
     (set-as-offset-from! (-> this sprites 5) (-> this sprites 0 pos) (+ s4-0 -78) (+ s5-0 37))
+    (set-as-offset-from! (-> this sprites 7) (-> this sprites 0 pos) (+ s4-0 -78) (+ s5-0 47))
     )
   ((method-of-type hud draw) this)
   0
@@ -1118,7 +1125,7 @@
 (defmethod update-values ((this hud-gun))
   (cond
     ((focus-test? *target* gun)
-     (set! (-> this values 0 target) (the-as int (-> *target* gun gun-type)))
+     (set! (-> this values 0 target) (the-as int (gun-equipped-weapon (-> *target* gun))))
      (set! (-> this values 1 target) (the int (get-gun-ammo (-> *target* fact))))
      (logclear! (-> this flags) (hud-flags disable))
      (logior! (-> this flags) (hud-flags show))
@@ -1143,6 +1150,7 @@
   (set! (-> this sprites 3 tex) (get-texture hud-arrow-right-01 level-default-minimap))
   (set! (-> this sprites 4 tex) (get-texture hud-arrow-top-01 level-default-minimap))
   (set! (-> this sprites 5 tex) (get-texture hud-arrow-down-01 level-default-minimap))
+  (set! (-> this sprites 7 tex) (get-texture spec-ops-blaster-mod-hud-arrow-down custom))
   (alloc-string-if-needed this 0)
   (set! (-> this strings 0 flags) (font-flags kerning middle large))
   (set! (-> this strings 0 scale) 0.5)

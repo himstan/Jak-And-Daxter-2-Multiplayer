@@ -20,6 +20,8 @@
   (jak-pouch 7)
   (jak-straps 8)
   (jak-gloves 9)
+  (gun-body 10)
+  (gun-glow 11)
   (daxter-hat 16)
   (daxter-fur 17))
 
@@ -151,7 +153,8 @@
   (yellow 1)
   (red 2)
   (blue 3)
-  (dark 4))
+  (dark 4)
+  (spec-ops-blaster-mod 5))
 
 (define-extern mp-enemy-sync-idle (state enemy))
 (define-extern mp-target-get-state-from-id (function uint symbol))
@@ -160,7 +163,6 @@
 (define-extern player-replica-apply-record-correction! (function target none))
 (define-extern get-player-replica (function target))
 (define-extern mp-prepare-remote-spectate-target! (function process-focusable))
-(define-extern mp-pickup-type->equipped-weapon (function uint mp-equipped-weapon))
 (define-extern mp-equipped-weapon->pickup-type (function uint uint))
 (define-extern mp-target-death-state? (function symbol symbol))
 (define-extern mp-trigger-death-taunt! (function target none))

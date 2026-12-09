@@ -92,6 +92,23 @@
       (&+! (-> this gungame-remote-targets) offset))
     (the-as training-manager (call-parent-method this offset))))
 
+(defun release-gungame-message! ((this training-manager))
+  (when (nonzero? (-> this gui-id))
+    (set-action!
+      *gui-control*
+      (gui-action stop)
+      (-> this gui-id)
+      (gui-channel none)
+      (gui-action none)
+      (the-as string #f)
+      (the-as (function gui-connection symbol) #f)
+      (the-as process #f)
+      )
+    (set! (-> this gui-id) (new 'static 'sound-id))
+    )
+  (none)
+  )
+
 (defmethod training-manager-method-32 ((this training-manager))
   (when (handle->process (-> this voicebox))
     (if (= (get-status *gui-control* (-> this last-sound-id)) (gui-status unknown))
@@ -108,20 +125,7 @@
          )
      )
     (else
-      (when (nonzero? (-> this gui-id))
-        (set-action!
-          *gui-control*
-          (gui-action stop)
-          (-> this gui-id)
-          (gui-channel none)
-          (gui-action none)
-          (the-as string #f)
-          (the-as (function gui-connection symbol) #f)
-          (the-as process #f)
-          )
-        (set! (-> this gui-id) (new 'static 'sound-id))
-        0
-        )
+      (release-gungame-message! this)
       )
     )
   (none)
@@ -1976,6 +1980,7 @@
       )
     )
   :enter (behavior ()
+    (release-gungame-message! self)
     (if (not (handle->process (-> self voicebox)))
         (set! (-> self voicebox) (ppointer->handle (voicebox-spawn *target* (target-pos 0))))
         )
@@ -2523,6 +2528,8 @@
   (set! (-> this egg-count) 0)
   (set! (-> this medal) 0)
   (set! (-> this voicebox) (the-as handle #f))
+  (set! (-> this hud-score) (the-as handle #f))
+  (set! (-> this hud-goal) (the-as handle #f))
   (set! (-> this gui-id) (new 'static 'sound-id))
   (dotimes (v1-10 32)
     (set! (-> this entrance-crates v1-10) (the-as handle #f))

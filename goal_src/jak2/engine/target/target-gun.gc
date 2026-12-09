@@ -757,6 +757,7 @@
   )
 
 (defbehavior target-gun-type-set! target ((arg0 pickup-type))
+  (set! (-> self gun spec-ops-blaster-mod?) #f)
   (if (= arg0 (pickup-type none))
       (set! arg0 (-> self gun-type))
       )
@@ -1322,6 +1323,7 @@
     (let ((selected-gun-type (the-as uint (-> this gun using-gun-type))))
       (cond
         ((cpad-pressed? (-> this control cpad number) down)
+         (press-blaster-down! this)
          (set! selected-gun-type (the-as uint 1))
          )
         ((cpad-pressed? (-> this control cpad number) up)
@@ -2386,8 +2388,11 @@
                     (let ((v1-75 (-> self gun gun-type)))
                       (or (and (not-player-replica? self) (cond
                                  ((= v1-75 (pickup-type eco-yellow))
-                                  ;; og:preserve-this - High FPS Fix - https://github.com/open-goal/jak-project/pull/3178
-                                  (recently-pressed? down)
+                                  (if (spec-ops-blaster-mod-unlocked?)
+                                      (blaster-down-held? self)
+                                      ;; og:preserve-this - High FPS Fix - https://github.com/open-goal/jak-project/pull/3178
+                                      (recently-pressed? down)
+                                      )
                                   )
                                  ((= v1-75 (pickup-type eco-red))
                                   ;; og:preserve-this - High FPS Fix - https://github.com/open-goal/jak-project/pull/3178
@@ -2676,7 +2681,7 @@
             )
            )
         (when (not *mp-processing-remote-event*)
-          (mp-player-queue-gun-shot! (the-as uint arg0))
+          (mp-player-queue-gun-shot! (the-as uint (gun-equipped-weapon gp-0)))
           )
         (set-time! (-> gp-0 fire-time))
         #t
@@ -2737,9 +2742,11 @@
       (if (cpad-pressed? (-> self control cpad number) r1)
           (set-time! (-> gp-0 fire-start-time))
           )
+      (when (not-player-replica? self)
+        (drop-locked-spec-ops-blaster-mod! self))
       (case (-> gp-0 gun-control)
         ((1)
-         (when (and (cpad-pressed? (-> self control cpad number) r1)
+         (when (and (gun-trigger-pulled? self)
                     (< (the-as time-frame (+ (-> gp-0 fire-delay) -30)) (- (current-time) (-> gp-0 fire-time))))
            (set-time! (-> gp-0 fire-pending-time))
            (if (zero? (-> self gun fire-pending))

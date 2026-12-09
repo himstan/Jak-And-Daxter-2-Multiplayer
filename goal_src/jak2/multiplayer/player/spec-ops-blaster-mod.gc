@@ -1,0 +1,149 @@
+;;-*-Lisp-*-
+(in-package goal)
+
+(define-extern mp-projectile-owner (function process-drawable target))
+(define-extern use-pilot-gun-animations? (function target object))
+
+(defconstant BLASTER_FIRE_DELAY 96)
+
+(defconstant SPEC_OPS_BLASTER_MOD_FIRE_DELAY 50)
+
+(defconstant SPEC_OPS_BLASTER_MOD_SHOT_SPEED 1819200.0)
+
+(defconstant SPEC_OPS_BLASTER_MOD_HOLSTER_HOLD (seconds 0.8))
+
+(defun skin-group-eligible-spec-ops? ((skin mp-player-skin) (group mp-player-skin-group))
+  (and (zero? (logand (-> skin colors group) #xffffff))
+       (>= (-> skin strengths group) 1.0)))
+
+(defun spec-ops-jak-skin? ((skin mp-player-skin))
+  (dotimes (slot MP_PLAYER_SKIN_SLOT_COUNT)
+    (let ((group (the-as mp-player-skin-group slot)))
+      (when (and (!= group (mp-player-skin-group primary))
+                 (mp-player-skin-group-for-character? group (mp-player-character jak))
+                 (not (skin-group-eligible-spec-ops? skin group)))
+        (return #f))))
+  #t)
+
+(defun any-jak-spec-ops? ()
+  (dotimes (slot MP_MAX_PLAYERS)
+    (let ((record (mp-player-color-record-by-slot slot)))
+      (when (and (nonnull? record)
+                 (= (-> record identity character) (mp-player-character jak))
+                 (spec-ops-jak-skin? (-> record identity skin)))
+        (return #t))))
+  #f)
+
+(defun spec-ops-blaster-mod-unlocked? ()
+  (and (nonnull? *game-info* (-> *game-info* sub-task-list))
+       (task-node-closed? (game-task-node city-yellow-gun-training-spec-ops-blaster-mod))))
+
+;; I can't believe you'd cheat and not figure it out by yourself >:(
+(defun unlock-spec-ops-blaster-mod! ()
+  (when (and (task-node-open? (game-task-node city-yellow-gun-training-spec-ops-blaster-mod))
+             (any-jak-spec-ops?))
+    (task-node-close! (game-task-node city-yellow-gun-training-spec-ops-blaster-mod)))
+  (none))
+
+(define *spec-ops-blaster-mod-unlock-speech*
+  (new 'static 'talker-speech-class
+    :name "miss012"
+    :channel (gui-channel alert)
+    :flags #x40
+    :speech 465
+    :text-message (text-id spec-ops-blaster-mod-acquired)
+    :text-duration #x5dc
+    :delay (seconds 3)
+    :neg #x1
+    :on-close #f))
+
+(defun show-spec-ops-blaster-mod-unlock! ()
+  (talker-spawn-func *spec-ops-blaster-mod-unlock-speech* *entity-pool* (target-pos 0) (the-as region #f))
+  (none))
+
+(defun spec-ops-blaster-mod-active? ((gun gun-info))
+  (and (= (-> gun gun-type) (pickup-type eco-yellow)) (-> gun spec-ops-blaster-mod?)))
+
+(defun set-spec-ops-blaster-mod! ((gun gun-info) (enabled? symbol))
+  (set! (-> gun spec-ops-blaster-mod?) enabled?)
+  (when (= (-> gun gun-type) (pickup-type eco-yellow))
+    (set! (-> gun fire-delay) (the uint (if enabled? SPEC_OPS_BLASTER_MOD_FIRE_DELAY BLASTER_FIRE_DELAY))))
+  (none))
+
+(defun gun-equipped-weapon ((gun gun-info))
+  (case (-> gun gun-type)
+    (((pickup-type eco-yellow)) (if (-> gun spec-ops-blaster-mod?) (mp-equipped-weapon spec-ops-blaster-mod) (mp-equipped-weapon yellow)))
+    (((pickup-type eco-red)) (mp-equipped-weapon red))
+    (((pickup-type eco-blue)) (mp-equipped-weapon blue))
+    (((pickup-type eco-dark)) (mp-equipped-weapon dark))
+    (else (mp-equipped-weapon none))))
+
+(defun play-spec-ops-blaster-mod-switch-anim! ((self target))
+  (if (use-pilot-gun-animations? self)
+      (push-anim-to-targ (-> self skel top-anim)
+                         (the-as art-joint-anim (pilot-gun-anim red-yellow))
+                         0.0 30 19 1.0 2.0
+                         (the-as symbol (static-sound-spec "gun-trans-1")))
+      (push-anim-to-targ (-> self skel top-anim)
+                         (the-as art-joint-anim jakb-gun-transformation-twirl-ja)
+                         0.0 19 19 1.0 2.0
+                         (the-as symbol (static-sound-spec "gun-trans-2"))))
+  (set! (-> self skel top-anim frame-push-time) (-> self clock frame-counter))
+  (none))
+
+(defun switch-spec-ops-blaster-mod! ((player target) (enabled? symbol))
+  (let ((gun (-> player gun)))
+    (when (!= enabled? (-> gun spec-ops-blaster-mod?))
+      (set-spec-ops-blaster-mod! gun enabled?)
+      (when (and (= (-> gun gun-type) (pickup-type eco-yellow)) (using-gun? player) (nonnull? (-> player skel) (-> player skel top-anim)))
+        (play-spec-ops-blaster-mod-switch-anim! player))))
+  (none))
+
+(defun press-blaster-down! ((player target))
+  (let ((gun (-> player gun)))
+    (when (nonnull? gun (-> player clock))
+      (set! (-> gun down-press-time) (-> player clock frame-counter))
+      (when (and (= (-> gun gun-type) (pickup-type eco-yellow)) (using-gun? player) (spec-ops-blaster-mod-unlocked?))
+        (switch-spec-ops-blaster-mod! player (not (-> gun spec-ops-blaster-mod?))))))
+  (none))
+
+(defun blaster-down-held? ((player target))
+  (and (nonnull? (-> player control) (-> player gun) (-> player clock))
+       (cpad-hold? (-> player control cpad number) down)
+       (>= (- (-> player clock frame-counter) (-> player gun down-press-time)) SPEC_OPS_BLASTER_MOD_HOLSTER_HOLD)))
+
+(defun gun-trigger-pulled? ((player target))
+  (if (and (nonnull? (-> player gun)) (spec-ops-blaster-mod-active? (-> player gun)))
+      (cpad-hold? (-> player control cpad number) r1)
+      (cpad-pressed? (-> player control cpad number) r1)))
+
+(defun drop-locked-spec-ops-blaster-mod! ((player target))
+  (when (and (nonnull? (-> player gun)) (-> player gun spec-ops-blaster-mod?) (not (spec-ops-blaster-mod-unlocked?)))
+    (set-spec-ops-blaster-mod! (-> player gun) #f))
+  (none))
+
+(defun apply-spec-ops-blaster-mod-gun-tint! ((draw draw-control) (gun gun-info))
+  (let ((strength (if (spec-ops-blaster-mod-active? gun) 1.0 0.0)))
+    (set! (-> draw pc-player-tint-colors (mp-player-skin-group gun-body)) (the uint 0))
+    (set! (-> draw pc-player-tint-strengths (mp-player-skin-group gun-body)) strength)
+    (set! (-> draw pc-player-tint-colors (mp-player-skin-group gun-glow)) (the uint #xb4b4b4))
+    (set! (-> draw pc-player-tint-strengths (mp-player-skin-group gun-glow)) strength))
+  (none))
+
+(defun spec-ops-blaster-mod-shot? ((shot projectile))
+  (let ((owner (mp-projectile-owner shot)))
+    (the symbol (and (nonnull? owner) (type? owner target) (nonnull? (-> owner gun)) (spec-ops-blaster-mod-active? (-> owner gun))))))
+
+(defun spec-ops-blaster-mod-shot-volume ((shot process-drawable))
+  (if (not (nonnull? *setting-control* (-> shot root)))
+      (return 0))
+  (let ((falloff (if (mp-local-projectile-owner? shot)
+                     1.0
+                     (lerp-scale 1.0 0.0 (vector-vector-distance (math-camera-pos) (-> shot root trans)) (meters 10) (meters 80)))))
+    (the int (fmin 100.0 (* 160.0 falloff (square (-> *setting-control* user-current sfx-volume)))))))
+
+(defun play-spec-ops-blaster-mod-shot-sound! ((shot process-drawable))
+  (let ((volume (spec-ops-blaster-mod-shot-volume shot)))
+    (when (> volume 0)
+      (play-sound-file "jad2mp/spec-ops-blaster-mod-shot.mp3" volume)))
+  (none))

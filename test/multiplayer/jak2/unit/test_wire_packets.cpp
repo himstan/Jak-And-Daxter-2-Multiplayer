@@ -428,7 +428,7 @@ TEST(Jak2Protocol, PlayerRideAnchorIsOptionalAndRoundTrips) {
   state.position = {8192.0f, 4096.0f, -8192.0f};
   state.anchor_id = 0x12345;
   state.anchor_offset = {128.0f, -64.0f, 4096.0f};
-  state.equipped_weapon = 1;
+  state.equipped_weapon = 5;
   state.riding_along_player_slot = 2;
   const auto encoded =
       multiplayer::platform::wire::encode_packet(multiplayer::jak2::wire::to_packet(state));
@@ -444,6 +444,10 @@ TEST(Jak2Protocol, PlayerRideAnchorIsOptionalAndRoundTrips) {
   EXPECT_EQ(decoded.anchor_id, state.anchor_id);
   EXPECT_EQ(decoded.anchor_offset, state.anchor_offset);
   EXPECT_EQ(decoded.position, state.position);
+  EXPECT_EQ(decoded.equipped_weapon, 5u);
+  auto invalid = multiplayer::jak2::wire::to_packet(state);
+  invalid.equipped_weapon = 6;
+  EXPECT_FALSE(multiplayer::platform::wire::encode_packet(invalid));
 }
 
 TEST(Jak2Protocol, QuantizationRejectsNonFiniteAndOutOfRangeValues) {

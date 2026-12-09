@@ -784,15 +784,15 @@ void Merc2::init_shader_common(Shader& shader, Uniforms* uniforms, bool include_
     uniforms->darkjak_texture = glGetUniformLocation(id, "tex_T1");
     glUniform1i(uniforms->darkjak_texture, 1);
     glUniform1f(uniforms->darkjak_interp, -1.f);
-    uniforms->player_tint_color = glGetUniformLocation(id, "player_tint_color");
-    uniforms->player_tint_enabled = glGetUniformLocation(id, "player_tint_enabled");
-    uniforms->player_tint_strength = glGetUniformLocation(id, "player_tint_strength");
-    uniforms->player_tint_white_base = glGetUniformLocation(id, "player_tint_white_base");
-    glUniform1f(uniforms->player_tint_strength, 0.f);
-    glUniform3f(uniforms->player_tint_color, 1.f, 0.f, 0.f);
-    glUniform1i(uniforms->player_tint_enabled, 0);
-    glUniform1i(uniforms->player_tint_white_base, 0);
   }
+  uniforms->player_tint_color = glGetUniformLocation(id, "player_tint_color");
+  uniforms->player_tint_enabled = glGetUniformLocation(id, "player_tint_enabled");
+  uniforms->player_tint_strength = glGetUniformLocation(id, "player_tint_strength");
+  uniforms->player_tint_white_base = glGetUniformLocation(id, "player_tint_white_base");
+  glUniform1f(uniforms->player_tint_strength, 0.f);
+  glUniform3f(uniforms->player_tint_color, 1.f, 0.f, 0.f);
+  glUniform1i(uniforms->player_tint_enabled, 0);
+  glUniform1i(uniforms->player_tint_white_base, 0);
 }
 
 void Merc2::switch_to_merc2(SharedRenderState* render_state) {
@@ -1125,6 +1125,9 @@ Merc2::Draw* Merc2::try_alloc_envmap_draw(const tfrag3::MercDraw& mdraw,
     draw->mode.disable_depth_write();
   }
   draw->texture = envmap_texture;
+  draw->player_tint_color = 0;
+  draw->player_tint_strength = 0.f;
+  apply_player_tint(draw, envmap_texture, args);
   draw->first_bone = args.first_bone;
   draw->light_idx = args.lights;
   draw->num_triangles = mdraw.num_triangles;
@@ -1133,6 +1136,28 @@ Merc2::Draw* Merc2::try_alloc_envmap_draw(const tfrag3::MercDraw& mdraw,
     draw->fade[i] = args.fade[i];
   }
   return draw;
+}
+
+void Merc2::apply_player_tint(Draw* draw, s32 texture, const DrawArgs& args) {
+  if (!args.player_tint_texture_groups || texture < 0 ||
+      static_cast<size_t>(texture) >= args.player_tint_texture_groups->size()) {
+    return;
+  }
+  const u8 group_id = (*args.player_tint_texture_groups)[texture];
+  if (group_id >= kMPPlayerSkinSlotCount) {
+    return;
+  }
+  const auto* definition = get_player_texture_group_definition(static_cast<MPPlayerSkinGroup>(group_id));
+  if (!definition || definition->character != static_cast<PlayerCharacter>(args.player_tint_character) ||
+      args.player_tint_strengths[group_id] <= 0.f) {
+    return;
+  }
+  draw->player_tint_color = args.player_tint_colors[group_id];
+  draw->player_tint_strength = args.player_tint_strengths[group_id];
+  draw->flags |= PLAYER_TINT_TEXTURE;
+  if (definition->tint_policy == MPPlayerTintPolicy::WHITE_BASE) {
+    draw->flags |= PLAYER_TINT_WHITE_BASE;
+  }
 }
 
 const std::vector<u8>& Merc2::get_player_tint_texture_groups(const LevelData* level) {
@@ -1177,21 +1202,8 @@ Merc2::Draw* Merc2::alloc_normal_draw(const tfrag3::MercDraw& mdraw, const DrawA
   }
 
   draw->texture = mdraw.eye_id == 0xff ? mdraw.tree_tex_id : (0xefffff00 | mdraw.eye_id);
-  if (args.player_tint_texture_groups && mdraw.eye_id == 0xff && mdraw.tree_tex_id >= 0 &&
-      static_cast<size_t>(mdraw.tree_tex_id) < args.player_tint_texture_groups->size()) {
-    if (const u8 group_id = (*args.player_tint_texture_groups)[mdraw.tree_tex_id]; group_id < kMPPlayerSkinSlotCount) {
-      const auto group = static_cast<MPPlayerSkinGroup>(group_id);
-      const auto* definition = get_player_texture_group_definition(group);
-      if (const auto character = static_cast<PlayerCharacter>(args.player_tint_character); 
-        definition && definition->character == character && args.player_tint_strengths[group_id] > 0.f) {
-        draw->player_tint_color = args.player_tint_colors[group_id];
-        draw->player_tint_strength = args.player_tint_strengths[group_id];
-        draw->flags |= PLAYER_TINT_TEXTURE;
-        if (definition->tint_policy == MPPlayerTintPolicy::WHITE_BASE) {
-          draw->flags |= PLAYER_TINT_WHITE_BASE;
-        }
-      }
-    }
+  if (mdraw.eye_id == 0xff) {
+    apply_player_tint(draw, mdraw.tree_tex_id, args);
   }
   draw->first_bone = args.first_bone;
   draw->light_idx = args.lights;
@@ -1343,22 +1355,20 @@ void Merc2::do_draws(const Draw* draw_array,
     }
     glUniform1i(uniforms.ignore_alpha, draw.flags & DrawFlags::IGNORE_ALPHA);
 
-    if (!set_fade) {
-      const bool use_player_tint = (draw.flags & PLAYER_TINT_TEXTURE) && draw.player_tint_strength > 0.f;
-      const bool use_player_tint_white_base = use_player_tint && (draw.flags & PLAYER_TINT_WHITE_BASE);
-      glUniform1i(uniforms.player_tint_enabled, use_player_tint ? 1 : 0);
-      glUniform1i(uniforms.player_tint_white_base, use_player_tint_white_base ? 1 : 0);
-    
-      glUniform1f(uniforms.player_tint_strength, 
-        use_player_tint ? std::clamp(draw.player_tint_strength, 0.f, 1.f) : 0.f);
-    
-      if (use_player_tint) {
-        const u32 packed = draw.player_tint_color;
-        const float r = ((packed >> 16) & 0xff) / 255.f;
-        const float g = ((packed >> 8) & 0xff) / 255.f;
-        const float b = (packed & 0xff) / 255.f;
-        glUniform3f(uniforms.player_tint_color, r, g, b);
-      }
+    const bool use_player_tint = (draw.flags & PLAYER_TINT_TEXTURE) && draw.player_tint_strength > 0.f;
+    const bool use_player_tint_white_base = use_player_tint && (draw.flags & PLAYER_TINT_WHITE_BASE);
+    glUniform1i(uniforms.player_tint_enabled, use_player_tint ? 1 : 0);
+    glUniform1i(uniforms.player_tint_white_base, use_player_tint_white_base ? 1 : 0);
+
+    glUniform1f(uniforms.player_tint_strength,
+      use_player_tint ? std::clamp(draw.player_tint_strength, 0.f, 1.f) : 0.f);
+
+    if (use_player_tint) {
+      const u32 packed = draw.player_tint_color;
+      const float r = ((packed >> 16) & 0xff) / 255.f;
+      const float g = ((packed >> 8) & 0xff) / 255.f;
+      const float b = (packed & 0xff) / 255.f;
+      glUniform3f(uniforms.player_tint_color, r, g, b);
     }
 
     if (fog_on && !draw.mode.get_fog_enable()) {

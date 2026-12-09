@@ -10,4 +10,12 @@
        (new 'static 'boxed-array :type texture
             ,@(apply (lambda (name) `(new 'static 'texture :name ,(symbol->string name))) names)))))
 
+(def-custom-textures
+  spec-ops-blaster-mod-hud-gun
+  spec-ops-blaster-mod-hud-shell
+  spec-ops-blaster-mod-hud-arrow-down
+  spec-ops-blaster-mod-beam
+  spec-ops-blaster-mod-muzzleflash
+  spec-ops-blaster-mod-part)
+
 (define-extern lookup-custom-texture (function uint texture))

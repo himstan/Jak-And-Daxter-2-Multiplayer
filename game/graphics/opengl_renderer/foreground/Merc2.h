@@ -255,6 +255,7 @@ class Merc2 {
   };
   
   const std::vector<u8>& get_player_tint_texture_groups(const LevelData* level);
+  void apply_player_tint(Draw* draw, s32 texture, const DrawArgs& args);
 
   Draw* alloc_normal_draw(const tfrag3::MercDraw& mdraw, const DrawArgs& args);
 
