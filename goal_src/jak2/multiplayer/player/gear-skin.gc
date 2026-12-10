@@ -44,6 +44,8 @@
 
 (define *board-hover-parts* (new 'static 'boxed-array :type int32 433 434))
 
+(define *board-spin-attack-parts* (new 'static 'boxed-array :type int32 436 437 438))
+
 (defun draw-skin-tinted? ((draw draw-control) (group mp-player-skin-group))
   (and (nonnull? draw) (< 0.0 (-> draw pc-player-tint-strengths group))))
 
@@ -81,3 +83,12 @@
 
 (defun tint-board-hover! ((player target))
   (tint-draw-particles! (-> player draw) (mp-player-skin-group board-glow) *board-hover-parts* 2))
+
+(defun spawn-tinted-board-spin-attack ((tracker part-tracker))
+  (let ((player (as-type (handle->process (-> tracker target)) process-drawable)))
+    (when (and player (nonzero? (-> player node-list)))
+      (tint-draw-particles! (-> player draw) (mp-player-skin-group board-glow) *board-spin-attack-parts* 2)
+      (spawn-with-cspace (-> tracker part) (-> player node-list data (-> tracker target-joint)))
+      (restore-tinted-particles!)))
+  (set! (-> tracker callback) #f)
+  (the-as vector #f))
