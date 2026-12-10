@@ -52,6 +52,7 @@
       (set! (-> self draw color-emissive quad) a0-12)
       )
     (set! (-> self draw force-fade) (-> v1-0 draw force-fade))
+    (mp-copy-render-skin! (-> self draw) (-> v1-0 draw))
     (set! (-> self draw death-vertex-skip) (-> (the-as target (-> self parent 0)) draw death-vertex-skip))
     (set! (-> self draw death-effect) (-> (the-as target (-> self parent 0)) draw death-effect))
     (set! (-> self draw death-timer) (-> (the-as target (-> self parent 0)) draw death-timer))

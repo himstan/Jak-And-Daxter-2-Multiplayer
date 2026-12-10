@@ -1,0 +1,74 @@
+;;-*-Lisp-*-
+(in-package goal)
+
+(defconstant PARTICLE_TINT_MAX_PARTS 5)
+(defconstant PARTICLE_TINT_FIELDS 6)
+(defconstant PARTICLE_TINT_CHANNELS 3)
+
+(define *particle-tint-saved*
+  (the-as (inline-array sp-field-init-spec)
+          (malloc 'global (* PARTICLE_TINT_MAX_PARTS PARTICLE_TINT_FIELDS (size-of sp-field-init-spec)))))
+
+(define *tinted-particles* (the-as (array int32) #f))
+
+(defun particle-tint-spec ((part int) (field int))
+  (get-field-spec-by-id (-> *part-id-table* part)
+                        (the-as sp-field-id (if (< field PARTICLE_TINT_CHANNELS)
+                                                (+ (sp-field-id spt-r) field)
+                                                (+ (sp-field-id spt-fade-r) (- field PARTICLE_TINT_CHANNELS))))))
+
+(defun particle-tint-saved ((index int) (field int))
+  (-> *particle-tint-saved* (+ (* index PARTICLE_TINT_FIELDS) field)))
+
+(defun copy-particle-tint-specs! ((parts (array int32)) (save? symbol))
+  (dotimes (index (-> parts length))
+    (dotimes (field PARTICLE_TINT_FIELDS)
+      (let ((live (particle-tint-spec (-> parts index) field))
+            (saved (particle-tint-saved index field)))
+        (when live
+          (if save?
+              (mem-copy! (the-as pointer saved) (the-as pointer live) (size-of sp-field-init-spec))
+              (mem-copy! (the-as pointer live) (the-as pointer saved) (size-of sp-field-init-spec)))))))
+  (none))
+
+(defun particle-tint-weight ((color uint) (strength float) (primary int) (channel int))
+  (lerp (if (= channel primary) 1.0 0.0)
+        (/ (the float (logand (shr color (* 8 (- 2 channel))) #xff)) 255.0)
+        strength))
+
+(defun set-particle-tint-value! ((spec sp-field-init-spec) (source sp-field-init-spec) (value float) (range float))
+  (set! (-> spec flags) (sp-flag float))
+  (set! (-> spec initial-valuef) value)
+  (set! (-> spec random-rangef) range)
+  (set! (-> spec random-multf) (-> source random-multf))
+  (none))
+
+(defun tint-particle-channel! ((part int) (index int) (primary int) (channel int) (weight float))
+  (let ((main (particle-tint-saved index primary))
+        (white (particle-tint-saved index (if (zero? primary) 1 0)))
+        (fade (particle-tint-spec part (+ channel PARTICLE_TINT_CHANNELS)))
+        (vanilla-fade (particle-tint-saved index (+ channel PARTICLE_TINT_CHANNELS))))
+    (set-particle-tint-value! (particle-tint-spec part channel)
+                              main
+                              (lerp (-> white initial-valuef) (-> main initial-valuef) weight)
+                              (lerp (-> white random-rangef) (-> main random-rangef) weight))
+    (when (and fade (!= channel primary) (= (-> vanilla-fade flags) (sp-flag float)))
+      (set-particle-tint-value! fade
+                                vanilla-fade
+                                (* (-> vanilla-fade initial-valuef) (- 1.0 weight))
+                                (* (-> vanilla-fade random-rangef) (- 1.0 weight)))))
+  (none))
+
+(defun tint-particles! ((parts (array int32)) (primary int) (color uint) (strength float))
+  (copy-particle-tint-specs! parts #t)
+  (set! *tinted-particles* parts)
+  (dotimes (index (-> parts length))
+    (dotimes (channel PARTICLE_TINT_CHANNELS)
+      (tint-particle-channel! (-> parts index) index primary channel (particle-tint-weight color strength primary channel))))
+  (none))
+
+(defun restore-tinted-particles! ()
+  (when *tinted-particles*
+    (copy-particle-tint-specs! *tinted-particles* #f)
+    (set! *tinted-particles* #f))
+  (none))

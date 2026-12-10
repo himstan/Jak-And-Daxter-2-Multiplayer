@@ -240,9 +240,7 @@
             (if (nonnull? skin-record)
                 (mp-apply-render-skin! draw (-> skin-record identity skin))
                 (mp-clear-render-skin! draw)))
-          (dotimes (skin-slot MP_PLAYER_SKIN_SLOT_COUNT)
-            (set! (-> draw pc-player-tint-colors skin-slot) (-> parent-target draw pc-player-tint-colors skin-slot))
-            (set! (-> draw pc-player-tint-strengths skin-slot) (-> parent-target draw pc-player-tint-strengths skin-slot))))
+          (mp-copy-render-skin! draw (-> parent-target draw)))
       (light-daxter-apply-draw! draw (if (nonnull? rider) rider parent-target))))
   (none))
 

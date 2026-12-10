@@ -149,7 +149,8 @@ class Merc2 {
     GLuint player_tint_color;
     GLuint player_tint_enabled;
     GLuint player_tint_strength;
-    GLuint player_tint_white_base;
+    GLuint player_tint_policy;
+    GLuint player_tint_reference;
     
     GLuint fade;
   };
@@ -197,7 +198,6 @@ class Merc2 {
     MOD_VTX = 2,
     NO_TEXTURE = 4,
     PLAYER_TINT_TEXTURE = 8,
-    PLAYER_TINT_WHITE_BASE = 16,
   };
 
   struct Draw {
@@ -220,6 +220,8 @@ class Merc2 {
     u32 eye_instance_id = UINT32_MAX;
     u32 player_tint_color = 0;
     float player_tint_strength = 0.f;
+    float player_tint_reference = 0.5f;
+    u8 player_tint_policy = 0;
   };
 
   struct LevelDrawBucket {
@@ -251,10 +253,10 @@ class Merc2 {
     std::array<u32, kMPPlayerSkinSlotCount> player_tint_colors = {};
     std::array<float, kMPPlayerSkinSlotCount> player_tint_strengths = {};
     u32 player_tint_character = 0;
-    const std::vector<u8>* player_tint_texture_groups = nullptr;
+    const std::vector<PlayerTintTexture>* player_tint_textures = nullptr;
   };
   
-  const std::vector<u8>& get_player_tint_texture_groups(const LevelData* level);
+  const std::vector<PlayerTintTexture>& get_player_tint_textures(const LevelData* level);
   void apply_player_tint(Draw* draw, s32 texture, const DrawArgs& args);
 
   Draw* alloc_normal_draw(const tfrag3::MercDraw& mdraw, const DrawArgs& args);

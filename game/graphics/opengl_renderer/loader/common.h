@@ -8,10 +8,16 @@
 
 #include "third-party/glad/include/glad/glad.h"
 
+struct PlayerTintTexture {
+  u8 group = 0xff;
+  u8 gear_group = 0xff;
+  float reference_luminance = 0.5f;
+};
+
 struct LevelData {
   std::unique_ptr<tfrag3::Level> level;
   std::vector<GLuint> textures;
-  mutable std::vector<u8> player_tint_texture_groups;
+  mutable std::vector<PlayerTintTexture> player_tint_textures;
   u64 load_id = UINT64_MAX;
 
   struct TieOpenGL {

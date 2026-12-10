@@ -652,7 +652,7 @@ void Merc2::handle_pc_model(const DmaTransfer& setup,
   std::ranges::copy(flags->player_tint_colors, args.player_tint_colors.begin());
   std::ranges::copy(flags->player_tint_strengths, args.player_tint_strengths.begin());
   args.player_tint_character = static_cast<u32>(get_player_model_character(model->name));
-  args.player_tint_texture_groups = &get_player_tint_texture_groups(lev);
+  args.player_tint_textures = &get_player_tint_textures(lev);
   args.darkjak_interp = model_uses_darkjak_instance_morph ? flags->darkjak_interp : -1.f;
 
   // loop over effects, creating draws for each
@@ -788,11 +788,13 @@ void Merc2::init_shader_common(Shader& shader, Uniforms* uniforms, bool include_
   uniforms->player_tint_color = glGetUniformLocation(id, "player_tint_color");
   uniforms->player_tint_enabled = glGetUniformLocation(id, "player_tint_enabled");
   uniforms->player_tint_strength = glGetUniformLocation(id, "player_tint_strength");
-  uniforms->player_tint_white_base = glGetUniformLocation(id, "player_tint_white_base");
+  uniforms->player_tint_policy = glGetUniformLocation(id, "player_tint_policy");
+  uniforms->player_tint_reference = glGetUniformLocation(id, "player_tint_reference");
   glUniform1f(uniforms->player_tint_strength, 0.f);
   glUniform3f(uniforms->player_tint_color, 1.f, 0.f, 0.f);
   glUniform1i(uniforms->player_tint_enabled, 0);
-  glUniform1i(uniforms->player_tint_white_base, 0);
+  glUniform1i(uniforms->player_tint_policy, 0);
+  glUniform1f(uniforms->player_tint_reference, 0.5f);
 }
 
 void Merc2::switch_to_merc2(SharedRenderState* render_state) {
@@ -1139,11 +1141,13 @@ Merc2::Draw* Merc2::try_alloc_envmap_draw(const tfrag3::MercDraw& mdraw,
 }
 
 void Merc2::apply_player_tint(Draw* draw, s32 texture, const DrawArgs& args) {
-  if (!args.player_tint_texture_groups || texture < 0 ||
-      static_cast<size_t>(texture) >= args.player_tint_texture_groups->size()) {
+  if (!args.player_tint_textures || texture < 0 ||
+      static_cast<size_t>(texture) >= args.player_tint_textures->size()) {
     return;
   }
-  const u8 group_id = (*args.player_tint_texture_groups)[texture];
+  const auto& tint_texture = (*args.player_tint_textures)[texture];
+  const bool gear = !is_player_character_valid(static_cast<PlayerCharacter>(args.player_tint_character));
+  const u8 group_id = gear ? tint_texture.gear_group : tint_texture.group;
   if (group_id >= kMPPlayerSkinSlotCount) {
     return;
   }
@@ -1155,25 +1159,74 @@ void Merc2::apply_player_tint(Draw* draw, s32 texture, const DrawArgs& args) {
   draw->player_tint_color = args.player_tint_colors[group_id];
   draw->player_tint_strength = args.player_tint_strengths[group_id];
   draw->flags |= PLAYER_TINT_TEXTURE;
-  if (definition->tint_policy == MPPlayerTintPolicy::WHITE_BASE) {
-    draw->flags |= PLAYER_TINT_WHITE_BASE;
-  }
+  draw->player_tint_policy = static_cast<u8>(definition->tint_policy);
+  constexpr float kPs2TextureWhite = 0.5f;
+  draw->player_tint_reference = definition->tint_policy == MPPlayerTintPolicy::KEEP_BRIGHTNESS
+                                    ? kPs2TextureWhite
+                                    : gear ? tint_texture.gear_reference
+                                           : tint_texture.reference;
 }
 
-const std::vector<u8>& Merc2::get_player_tint_texture_groups(const LevelData* level) {
-  ASSERT(level && level->level);
-  auto& groups = level->player_tint_texture_groups;
-  const auto& textures = level->level->textures;
-  if (groups.size() == textures.size()) {
-    return groups;
+namespace {
+struct LuminanceSum {
+  double luminance = 0.0;
+  double coverage = 0.0;
+
+  void operator+=(const LuminanceSum& other) {
+    luminance += other.luminance;
+    coverage += other.coverage;
   }
-  groups.assign(textures.size(), 0xff);
+  float mean() const { return coverage > 0.0 ? static_cast<float>(luminance / coverage) : 0.5f; }
+};
+
+LuminanceSum texture_luminance(const tfrag3::Texture& texture) {
+  LuminanceSum sum;
+  for (const u32 texel : texture.data) {
+    const double alpha = (texel >> 24) / 255.0;
+    sum.luminance += alpha * (0.2126 * (texel & 0xff) + 0.7152 * ((texel >> 8) & 0xff) +
+                              0.0722 * ((texel >> 16) & 0xff)) / 255.0;
+    sum.coverage += alpha;
+  }
+  return sum;
+}
+}  // namespace
+
+const std::vector<PlayerTintTexture>& Merc2::get_player_tint_textures(const LevelData* level) {
+  ASSERT(level && level->level);
+  auto& tint_textures = level->player_tint_textures;
+  const auto& textures = level->level->textures;
+  if (tint_textures.size() == textures.size()) {
+    return tint_textures;
+  }
+  tint_textures.assign(textures.size(), {});
+  std::array<LuminanceSum, kMPPlayerSkinSlotCount> group_sums{};
+  std::array<LuminanceSum, kMPPlayerSkinSlotCount> gear_sums{};
   for (size_t i = 0; i < textures.size(); ++i) {
-    if (const auto group = get_player_texture_group_for_name(textures[i].debug_name); group != MPPlayerSkinGroup::INVALID) {
-      groups[i] = static_cast<u8>(player_skin_group_index(group));
+    const auto group = get_player_texture_group_for_name(textures[i].debug_name, false);
+    const auto gear_group = get_player_texture_group_for_name(textures[i].debug_name, true);
+    if (group == MPPlayerSkinGroup::INVALID && gear_group == MPPlayerSkinGroup::INVALID) {
+      continue;
+    }
+    auto& tint = tint_textures[i];
+    tint.group = static_cast<u8>(player_skin_group_index(group));
+    tint.gear_group = static_cast<u8>(player_skin_group_index(gear_group));
+    const auto sum = texture_luminance(textures[i]);
+    if (tint.group < kMPPlayerSkinSlotCount) {
+      group_sums[tint.group] += sum;
+    }
+    if (tint.gear_group < kMPPlayerSkinSlotCount) {
+      gear_sums[tint.gear_group] += sum;
     }
   }
-  return groups;
+  for (auto& tint : tint_textures) {
+    if (tint.group < kMPPlayerSkinSlotCount) {
+      tint.reference = group_sums[tint.group].mean();
+    }
+    if (tint.gear_group < kMPPlayerSkinSlotCount) {
+      tint.gear_reference = gear_sums[tint.gear_group].mean();
+    }
+  }
+  return tint_textures;
 }
 
 Merc2::Draw* Merc2::alloc_normal_draw(const tfrag3::MercDraw& mdraw, const DrawArgs& args) {
@@ -1356,9 +1409,9 @@ void Merc2::do_draws(const Draw* draw_array,
     glUniform1i(uniforms.ignore_alpha, draw.flags & DrawFlags::IGNORE_ALPHA);
 
     const bool use_player_tint = (draw.flags & PLAYER_TINT_TEXTURE) && draw.player_tint_strength > 0.f;
-    const bool use_player_tint_white_base = use_player_tint && (draw.flags & PLAYER_TINT_WHITE_BASE);
     glUniform1i(uniforms.player_tint_enabled, use_player_tint ? 1 : 0);
-    glUniform1i(uniforms.player_tint_white_base, use_player_tint_white_base ? 1 : 0);
+    glUniform1i(uniforms.player_tint_policy, use_player_tint ? draw.player_tint_policy : 0);
+    glUniform1f(uniforms.player_tint_reference, draw.player_tint_reference);
 
     glUniform1f(uniforms.player_tint_strength,
       use_player_tint ? std::clamp(draw.player_tint_strength, 0.f, 1.f) : 0.f);

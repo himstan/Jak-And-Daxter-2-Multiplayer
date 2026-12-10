@@ -16,6 +16,7 @@
   spec-ops-blaster-mod-hud-arrow-down
   spec-ops-blaster-mod-beam
   spec-ops-blaster-mod-muzzleflash
-  spec-ops-blaster-mod-part)
+  spec-ops-blaster-mod-part
+  laser-sight-beam)
 
 (define-extern lookup-custom-texture (function uint texture))

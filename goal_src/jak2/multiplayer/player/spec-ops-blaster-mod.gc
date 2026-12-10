@@ -122,14 +122,6 @@
     (set-spec-ops-blaster-mod! (-> player gun) #f))
   (none))
 
-(defun apply-spec-ops-blaster-mod-gun-tint! ((draw draw-control) (gun gun-info))
-  (let ((strength (if (spec-ops-blaster-mod-active? gun) 1.0 0.0)))
-    (set! (-> draw pc-player-tint-colors (mp-player-skin-group gun-body)) (the uint 0))
-    (set! (-> draw pc-player-tint-strengths (mp-player-skin-group gun-body)) strength)
-    (set! (-> draw pc-player-tint-colors (mp-player-skin-group gun-glow)) (the uint #xb4b4b4))
-    (set! (-> draw pc-player-tint-strengths (mp-player-skin-group gun-glow)) strength))
-  (none))
-
 (defun spec-ops-blaster-mod-shot? ((shot projectile))
   (let ((owner (mp-projectile-owner shot)))
     (the symbol (and (nonnull? owner) (type? owner target) (nonnull? (-> owner gun)) (spec-ops-blaster-mod-active? (-> owner gun))))))

@@ -366,6 +366,8 @@
   "target-darkjak.o"
   "target-death.o"
   "spec-ops-blaster-mod.o" ;; added
+  "particle-tint.o" ;; added
+  "gear-skin.o" ;; added
   "target-gun.o"
   "gun-util.o"
   "gun-blue-shot.o"

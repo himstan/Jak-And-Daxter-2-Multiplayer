@@ -1,0 +1,83 @@
+;;-*-Lisp-*-
+(in-package goal)
+
+(defconstant VANILLA_LASER_SIGHT_BEAM_PART 181)
+(defconstant LASER_SIGHT_BEAM_PART 5724)
+
+(defpart 5724
+  :init-specs ((:texture (laser-sight-beam custom))
+    (:birth-func 'birth-func-laser-pointer)
+    (:num 1.0)
+    (:scale-x (meters 0.075) (meters 0.05))
+    (:scale-y (meters 40))
+    (:r 255.0)
+    (:g 255.0)
+    (:b 255.0)
+    (:a 16.0 8.0)
+    (:fade-a -1.6)
+    (:timer (seconds 0.05))
+    (:flags (sp-cpuinfo-flag-2 sp-cpuinfo-flag-3 sp-cpuinfo-flag-14 left-multiply-quat))
+    )
+  )
+
+(defun set-draw-skin-tint! ((draw draw-control) (group mp-player-skin-group) (color uint) (strength float))
+  (set! (-> draw pc-player-tint-colors group) color)
+  (set! (-> draw pc-player-tint-strengths group) strength)
+  (none))
+
+(defun spec-ops-gun-tint-strength ((group mp-player-skin-group))
+  (case group
+    (((mp-player-skin-group gun-grip) (mp-player-skin-group gun-lower-barrel) (mp-player-skin-group gun-laser)) 0.0)
+    (else 1.0)))
+
+(defun apply-gun-skin! ((draw draw-control) (owner-draw draw-control) (gun gun-info))
+  (mp-copy-render-skin! draw owner-draw)
+  (when (spec-ops-blaster-mod-active? gun)
+    (dotimes (slot MP_PLAYER_SKIN_SLOT_COUNT)
+      (let ((group (the-as mp-player-skin-group slot)))
+        (when (gun-skin-group? group)
+          (set-draw-skin-tint! draw group (the uint 0) (spec-ops-gun-tint-strength group)))))
+    (set-draw-skin-tint! draw (mp-player-skin-group spec-ops-gun-glow) (the uint #xb4b4b4) 1.0))
+  (none))
+
+(define *laser-sight-glow-parts* (new 'static 'boxed-array :type int32 182 183 184 185 186))
+
+(define *board-hover-parts* (new 'static 'boxed-array :type int32 433 434))
+
+(defun draw-skin-tinted? ((draw draw-control) (group mp-player-skin-group))
+  (and (nonnull? draw) (< 0.0 (-> draw pc-player-tint-strengths group))))
+
+(defun tint-draw-particles! ((draw draw-control) (group mp-player-skin-group) (parts (array int32)) (primary int))
+  (when (draw-skin-tinted? draw group)
+    (tint-particles! parts primary (-> draw pc-player-tint-colors group) (-> draw pc-player-tint-strengths group)))
+  (none))
+
+(defun gun-draw ((gun gun-info))
+  (if (nonnull? (-> gun gun)) (-> gun gun 0 draw)))
+
+(defun tint-laser-sight-beam! ((draw draw-control))
+  (dotimes (channel PARTICLE_TINT_CHANNELS)
+    (set-particle-tint-value! (particle-tint-spec LASER_SIGHT_BEAM_PART channel)
+                              (particle-tint-spec LASER_SIGHT_BEAM_PART channel)
+                              (* 255.0
+                                 (particle-tint-weight (-> draw pc-player-tint-colors (mp-player-skin-group gun-laser))
+                                                       (-> draw pc-player-tint-strengths (mp-player-skin-group gun-laser))
+                                                       0
+                                                       channel))
+                              0.0))
+  (none))
+
+(defun tint-gun-laser-sight! ((gun gun-info))
+  (let ((draw (gun-draw gun)))
+    (when (draw-skin-tinted? draw (mp-player-skin-group gun-laser))
+      (tint-laser-sight-beam! draw)
+      (tint-draw-particles! draw (mp-player-skin-group gun-laser) *laser-sight-glow-parts* 0)))
+  (none))
+
+(defun laser-sight-beam-part ((gun gun-info))
+  (-> *part-id-table* (if (draw-skin-tinted? (gun-draw gun) (mp-player-skin-group gun-laser))
+                          LASER_SIGHT_BEAM_PART
+                          VANILLA_LASER_SIGHT_BEAM_PART)))
+
+(defun tint-board-hover! ((player target))
+  (tint-draw-particles! (-> player draw) (mp-player-skin-group board-glow) *board-hover-parts* 2))
