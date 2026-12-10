@@ -5,6 +5,7 @@
 #include <limits>
 #include <random>
 #include <stdexcept>
+#include <thread>
 
 #include "common/log/log.h"
 #include "common/util/FileUtil.h"
@@ -75,11 +76,13 @@ bool command_line_room_code(std::string& output) {
 }
 
 void save_after_edit() {
-  try {
-    save_multiplayer_preferences();
-  } catch (const std::exception& error) {
-    lg::error("[Multiplayer] Could not save multiplayer settings: {}", error.what());
-  }
+  std::thread([] {
+    try {
+      save_multiplayer_preferences();
+    } catch (const std::exception& error) {
+      lg::error("[Multiplayer] Could not save multiplayer settings: {}", error.what());
+    }
+  }).join();
 }
 
 int hex_digit(const char value) {
@@ -206,6 +209,95 @@ bool parse_texture_group(const json& group, uint32_t& color, float& strength) {
   return std::isfinite(strength) && strength >= 0.0f && strength <= 1.0f;
 }
 
+bool parse_skin(const json& object, MPPlayerSkin& skin) {
+  uint32_t primary_color = kInvalidMultiplayerPlayerColor;
+  if (object.contains("player_color") && object.at("player_color").is_string()) {
+    parse_player_color(object.at("player_color").get<std::string>(), primary_color);
+  }
+  skin = get_default_player_skin(primary_color);
+  if (!object.contains("player_texture_groups") || !object.at("player_texture_groups").is_object()) {
+    return false;
+  }
+  bool complete = true;
+  const auto& texture_groups = object.at("player_texture_groups");
+  for (const auto& definition : kMPPlayerTextureGroups) {
+    const std::string key(definition.preference_key);
+    uint32_t group_color = 0;
+    float group_strength = 0.0f;
+    if (!texture_groups.contains(key) ||
+        !parse_texture_group(texture_groups.at(key), group_color, group_strength)) {
+      complete = false;
+      continue;
+    }
+    const size_t slot = player_skin_group_index(definition.group);
+    skin.colors[slot] = group_color;
+    skin.strengths[slot] = group_strength;
+  }
+  return complete;
+}
+
+void write_skin(json& object, const MPPlayerSkin& skin) {
+  const auto& [colors, strengths] = skin;
+  object["player_color"] =
+      format_player_color(colors[player_skin_group_index(MPPlayerSkinGroup::PRIMARY)]);
+  json texture_groups = json::object();
+  for (const auto& definition : kMPPlayerTextureGroups) {
+    const size_t slot = player_skin_group_index(definition.group);
+    texture_groups[std::string(definition.preference_key)] = {
+        {"color", format_player_color(colors[slot])},
+        {"tint_strength", strengths[slot]},
+    };
+  }
+  object["player_texture_groups"] = std::move(texture_groups);
+}
+
+bool repair_skin(MPPlayerSkin& skin) {
+  auto& [colors, strengths] = skin;
+  constexpr size_t primary_slot = player_skin_group_index(MPPlayerSkinGroup::PRIMARY);
+  bool repaired = false;
+  for (const auto& definition : kMPPlayerTextureGroups) {
+    if (const size_t slot = player_skin_group_index(definition.group);
+        (colors[slot] & 0xff000000u) != 0 || !std::isfinite(strengths[slot]) ||
+        strengths[slot] < 0.0f || strengths[slot] > 1.0f) {
+      colors[slot] = colors[primary_slot];
+      strengths[slot] = definition.group == MPPlayerSkinGroup::JAK_JACKET ||
+                                definition.group == MPPlayerSkinGroup::DAXTER_HAT
+                            ? 1.0f
+                            : 0.0f;
+      repaired = true;
+    }
+  }
+  for (size_t slot = 0; slot < kMPPlayerSkinSlotCount; ++slot) {
+    if (!is_player_skin_slot_registered(slot) &&
+        (colors[slot] != colors[primary_slot] || strengths[slot] != 0.0f)) {
+      colors[slot] = colors[primary_slot];
+      strengths[slot] = 0.0f;
+      repaired = true;
+    }
+  }
+  strengths[primary_slot] = 0.0f;
+  return repaired;
+}
+
+void parse_skin_presets(const json& root, MultiplayerPreferences& parsed) {
+  if (!root.contains("skin_presets") || !root.at("skin_presets").is_array()) {
+    return;
+  }
+  const auto& presets = root.at("skin_presets");
+  for (size_t index = 0; index < (std::min)(presets.size(), kSkinPresetCount); ++index) {
+    if (!presets[index].is_object()) {
+      continue;
+    }
+    MPPlayerSkin skin;
+    parse_skin(presets[index], skin);
+    if ((skin.colors[player_skin_group_index(MPPlayerSkinGroup::PRIMARY)] & 0xff000000u) != 0) {
+      continue;
+    }
+    repair_skin(skin);
+    parsed.skin_presets[index] = skin;
+  }
+}
+
 void parse_preferences_root(const json& root, MultiplayerPreferences& parsed, bool& needs_save) {
   needs_save |= root.contains("session_characters");
   try {
@@ -225,32 +317,8 @@ void parse_preferences_root(const json& root, MultiplayerPreferences& parsed, bo
         root.at("tutorials_seen") <= kAllTutorials) {
       parsed.tutorials_seen = root.at("tutorials_seen").get<uint8_t>();
     }
-    uint32_t primary_color = kInvalidMultiplayerPlayerColor;
-    if (root.contains("player_color") && root.at("player_color").is_string()) {
-      parse_player_color(root.at("player_color").get<std::string>(), primary_color);
-    }
-    parsed.player_skin = get_default_player_skin(primary_color);
-    if (!root.contains("player_texture_groups") || !root.at("player_texture_groups").is_object()) {
-      needs_save = true;
-    } else {
-      const auto& texture_groups = root.at("player_texture_groups");
-      for (const auto& definition : kMPPlayerTextureGroups) {
-        const std::string key(definition.preference_key);
-        if (!texture_groups.contains(key)) {
-          needs_save = true;
-          continue;
-        }
-        uint32_t group_color = 0;
-        float group_strength = 0.0f;
-        if (!parse_texture_group(texture_groups.at(key), group_color, group_strength)) {
-          needs_save = true;
-          continue;
-        }
-        const size_t slot = player_skin_group_index(definition.group);
-        parsed.player_skin.colors[slot] = group_color;
-        parsed.player_skin.strengths[slot] = group_strength;
-      }
-    }
+    needs_save |= !parse_skin(root, parsed.player_skin);
+    parse_skin_presets(root, parsed);
     if (root.contains("automatic_port_mapping") && root.at("automatic_port_mapping").is_boolean()) {
       parsed.automatic_port_mapping = root.at("automatic_port_mapping").get<bool>();
     }
@@ -345,33 +413,13 @@ void load_multiplayer_preferences() {
     g_preferences = {};
     lg::error("[Multiplayer] Could not load multiplayer settings: {}", error.what());
   }
-  auto& [colors, strengths] = g_preferences.player_skin;
-  constexpr size_t primary_slot = player_skin_group_index(MPPlayerSkinGroup::PRIMARY);
-  if ((colors[primary_slot] & 0xff000000u) != 0) {
-    colors[primary_slot] = generate_player_color();
+  auto& primary_color =
+      g_preferences.player_skin.colors[player_skin_group_index(MPPlayerSkinGroup::PRIMARY)];
+  if ((primary_color & 0xff000000u) != 0) {
+    primary_color = generate_player_color();
     needs_save = true;
   }
-  for (const auto& definition : kMPPlayerTextureGroups) {
-    if (const size_t slot = player_skin_group_index(definition.group);
-        (colors[slot] & 0xff000000u) != 0 || !std::isfinite(strengths[slot]) ||
-        strengths[slot] < 0.0f || strengths[slot] > 1.0f) {
-      colors[slot] = colors[primary_slot];
-      strengths[slot] = definition.group == MPPlayerSkinGroup::JAK_JACKET ||
-                                definition.group == MPPlayerSkinGroup::DAXTER_HAT
-                            ? 1.0f
-                            : 0.0f;
-      needs_save = true;
-    }
-  }
-  for (size_t slot = 0; slot < kMPPlayerSkinSlotCount; ++slot) {
-    if (!is_player_skin_slot_registered(slot) &&
-        (colors[slot] != colors[primary_slot] || strengths[slot] != 0.0f)) {
-      colors[slot] = colors[primary_slot];
-      strengths[slot] = 0.0f;
-      needs_save = true;
-    }
-  }
-  strengths[primary_slot] = 0.0f;
+  needs_save |= repair_skin(g_preferences.player_skin);
   if (needs_save) {
     save_after_edit();
   }
@@ -382,18 +430,16 @@ void save_multiplayer_preferences() {
   json root;
   root["network_port"] = g_preferences.network_port;
   root["room_code"] = g_preferences.room_code;
-  const auto& [colors, strengths] = g_preferences.player_skin;
-  root["player_color"] =
-      format_player_color(colors[player_skin_group_index(MPPlayerSkinGroup::PRIMARY)]);
-  json texture_groups = json::object();
-  for (const auto& definition : kMPPlayerTextureGroups) {
-    const size_t slot = player_skin_group_index(definition.group);
-    texture_groups[std::string(definition.preference_key)] = {
-        {"color", format_player_color(colors[slot])},
-        {"tint_strength", strengths[slot]},
-    };
+  write_skin(root, g_preferences.player_skin);
+  json presets = json::array();
+  for (const auto& preset : g_preferences.skin_presets) {
+    json entry;
+    if (preset) {
+      write_skin(entry, *preset);
+    }
+    presets.push_back(std::move(entry));
   }
-  root["player_texture_groups"] = std::move(texture_groups);
+  root["skin_presets"] = std::move(presets);
   root["player_collision"] = g_preferences.player_collision;
   root["friendly_fire"] = g_preferences.friendly_fire;
   root["hoverless"] = g_preferences.hoverless;
@@ -427,10 +473,12 @@ void set_multiplayer_preferences_root(fs::path root) {
 void reset_multiplayer_preferences() {
   const std::string player_name = g_preferences.player_name;
   const MPPlayerSkin player_skin = g_preferences.player_skin;
+  const auto skin_presets = g_preferences.skin_presets;
   const uint8_t tutorials_seen = g_preferences.tutorials_seen;
   g_preferences = {};
   g_preferences.player_name = player_name;
   g_preferences.player_skin = player_skin;
+  g_preferences.skin_presets = skin_presets;
   g_preferences.tutorials_seen = tutorials_seen;
   save_after_edit();
 }
@@ -538,6 +586,7 @@ bool set_multiplayer_preferences(MultiplayerPreferences preferences) {
   preferences.player_name = std::move(name);
   preferences.room_code = std::move(room_code);
   preferences.tutorials_seen = g_preferences.tutorials_seen;
+  preferences.skin_presets = g_preferences.skin_presets;
   g_preferences = std::move(preferences);
   save_after_edit();
   return true;
@@ -552,6 +601,15 @@ bool set_player_skin(const MPPlayerSkin& skin) {
     return true;
   }
   g_preferences.player_skin = skin;
+  save_after_edit();
+  return true;
+}
+
+bool set_skin_preset(const size_t index, const MPPlayerSkin& skin) {
+  if (index >= kSkinPresetCount || !is_player_skin_valid(skin)) {
+    return false;
+  }
+  g_preferences.skin_presets[index] = skin;
   save_after_edit();
   return true;
 }

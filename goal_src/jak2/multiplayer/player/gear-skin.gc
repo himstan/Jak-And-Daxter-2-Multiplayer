@@ -37,7 +37,7 @@
       (let ((group (the-as mp-player-skin-group slot)))
         (when (gun-skin-group? group)
           (set-draw-skin-tint! draw group (the uint 0) (spec-ops-gun-tint-strength group)))))
-    (set-draw-skin-tint! draw (mp-player-skin-group spec-ops-gun-glow) (the uint #xb4b4b4) 1.0))
+    (set-draw-skin-tint! draw (mp-player-skin-group spec-ops-gun-glow) (the uint #xffffff) 1.0))
   (none))
 
 (define *laser-sight-glow-parts* (new 'static 'boxed-array :type int32 182 183 184 185 186))

@@ -11,7 +11,8 @@
 struct PlayerTintTexture {
   u8 group = 0xff;
   u8 gear_group = 0xff;
-  float reference_luminance = 0.5f;
+  float reference = 0.5f;
+  float gear_reference = 0.5f;
 };
 
 struct LevelData {

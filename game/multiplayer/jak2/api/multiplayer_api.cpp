@@ -698,6 +698,19 @@ static int pc_multi_lobby_set_skin(const u32 skin_ptr) {
   return runtime().enqueue<multiplayer::platform::SetProfileCommand>(std::move(profile)) ? 1 : 0;
 }
 
+static int pc_multi_get_skin_preset(const u32 index, const u32 skin_ptr) {
+  if (index >= kSkinPresetCount)
+    return 0;
+  const auto& preset = multiplayer_preferences().skin_presets[index];
+  return preset && multiplayer::jak2::bridge::write_skin(skin_ptr, *preset) ? 1 : 0;
+}
+
+static int pc_multi_set_skin_preset(const u32 index, const u32 skin_ptr) {
+  MPPlayerSkin skin = {};
+  return multiplayer::jak2::bridge::read_skin(skin_ptr, skin) && set_skin_preset(index, skin) ? 1
+                                                                                             : 0;
+}
+
 static int pc_multi_get_host_lifecycle() {
   return static_cast<int>(runtime().snapshot().host.lifecycle);
 }
@@ -868,6 +881,8 @@ void init_jak2_bridge() {
                   &pc_multi_lobby_get_countdown_remaining_ms);
   register_symbol("pc-multi-lobby-is-countdown", &pc_multi_lobby_is_countdown);
   register_symbol("pc-multi-lobby-set-skin", &pc_multi_lobby_set_skin);
+  register_symbol("pc-multi-get-skin-preset", &pc_multi_get_skin_preset);
+  register_symbol("pc-multi-set-skin-preset", &pc_multi_set_skin_preset);
   register_symbol("pc-multi-get-host-lifecycle", &pc_multi_get_host_lifecycle);
   register_symbol("pc-multi-get-host-mapping-state", &pc_multi_get_host_mapping_state);
   register_symbol("pc-multi-get-host-port", &pc_multi_get_host_port);

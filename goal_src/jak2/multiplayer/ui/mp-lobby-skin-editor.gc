@@ -3,13 +3,17 @@
 
 (define-extern mp-reset-multiplayer-options-selection! (function none))
 
+(defconstant SKIN_PRESET_COUNT 6)
+(defconstant SKIN_TEXT_WIDTH 220)
+(defconstant SKIN_PRESET_OVERWRITE_TIME (seconds 3))
+
 (deftype mp-player-color-progress-state (structure)
   ((active?              symbol)
    (lobby-source?        symbol)
    (selected-slider      int32)
-   (red                  int32)
-   (green                int32)
-   (blue                 int32)
+   (hue                  int32)
+   (saturation           int32)
+   (brightness           int32)
    (tint-percent         int32)
    (last-adjust-time     time-frame)
    (last-navigation-time time-frame)
@@ -20,7 +24,13 @@
    (gun-form             int32)
    (gun-form-time        time-frame)
    (draft-skin           mp-player-skin :inline)
-   (original-skin        mp-player-skin :inline)))
+   (original-skin        mp-player-skin :inline)
+   (presets-open?        symbol)
+   (selected-preset      int32)
+   (overwrite-preset     int32)
+   (overwrite-time       time-frame)
+   (filled-presets       uint8)
+   (preset-skins         mp-player-skin SKIN_PRESET_COUNT :inline)))
 
 (deftype menu-mp-player-color-option (menu-option) ())
 
@@ -82,14 +92,42 @@
 (defun mp-player-color-progress-slider-count ()
   (if (mp-player-color-progress-texture-group?) 4 3))
 
+(defun hsb-channel ((hue int) (saturation int) (brightness int) (offset float))
+  (let* ((position (+ offset (/ (the float hue) 60.0)))
+         (sector (if (>= position 6.0) (- position 6.0) position))
+         (value (* 2.55 (the float brightness)))
+         (chroma (* value (* 0.01 (the float saturation)))))
+    (the uint (+ 0.5 (- value (* chroma (fminmax (fmin sector (- 4.0 sector)) 0.0 1.0)))))))
+
+(defun hsb->rgb ((hue int) (saturation int) (brightness int))
+  (logior (ash (hsb-channel hue saturation brightness 5.0) 16)
+          (ash (hsb-channel hue saturation brightness 3.0) 8)
+          (hsb-channel hue saturation brightness 1.0)))
+
+(defun rgb-hue ((red int) (green int) (blue int) (high int) (delta float))
+  (let ((hue (cond
+               ((= high red) (* 60.0 (/ (the float (- green blue)) delta)))
+               ((= high green) (+ 120.0 (* 60.0 (/ (the float (- blue red)) delta))))
+               (else (+ 240.0 (* 60.0 (/ (the float (- red green)) delta)))))))
+    (mod (the int (+ 0.5 (if (< hue 0.0) (+ hue 360.0) hue))) 360)))
+
+(defun load-hsb-from-rgb! ((state mp-player-color-progress-state) (color uint))
+  (let* ((red (the int (logand (ash color -16) #xff)))
+         (green (the int (logand (ash color -8) #xff)))
+         (blue (the int (logand color #xff)))
+         (high (max red (max green blue)))
+         (delta (- high (min red (min green blue)))))
+    (set! (-> state brightness) (the int (+ 0.5 (/ (* 100.0 (the float high)) 255.0))))
+    (set! (-> state saturation) (if (zero? delta) 0 (the int (+ 0.5 (/ (* 100.0 (the float delta)) (the float high))))))
+    (when (nonzero? delta)
+      (set! (-> state hue) (rgb-hue red green blue high (the float delta)))))
+  (none))
+
 (defun mp-player-color-progress-load-selected-group! ()
   (when (and *mp-player-color-progress* (nonzero? *mp-player-color-progress*))
     (let* ((slot (the-as int (-> *mp-player-color-progress* selected-group)))
-           (color-rgb (-> *mp-player-color-progress* draft-skin colors slot))
            (tint-strength (-> *mp-player-color-progress* draft-skin strengths slot)))
-      (set! (-> *mp-player-color-progress* red) (the int (logand (ash color-rgb -16) #xff)))
-      (set! (-> *mp-player-color-progress* green) (the int (logand (ash color-rgb -8) #xff)))
-      (set! (-> *mp-player-color-progress* blue) (the int (logand color-rgb #xff)))
+      (load-hsb-from-rgb! *mp-player-color-progress* (-> *mp-player-color-progress* draft-skin colors slot))
       (set! (-> *mp-player-color-progress* tint-percent)
             (the int (min 100.0 (max 0.0 (+ 0.5 (* 100.0 tint-strength))))))
       (when (>= (-> *mp-player-color-progress* selected-slider) (mp-player-color-progress-slider-count))
@@ -100,10 +138,9 @@
   (when (and *mp-player-color-progress* (nonzero? *mp-player-color-progress*))
     (let ((slot (the-as int (-> *mp-player-color-progress* selected-group))))
       (set! (-> *mp-player-color-progress* draft-skin colors slot)
-            (the-as uint
-                    (logior (ash (the-as uint (-> *mp-player-color-progress* red)) 16)
-                            (ash (the-as uint (-> *mp-player-color-progress* green)) 8)
-                            (the-as uint (-> *mp-player-color-progress* blue)))))
+            (hsb->rgb (-> *mp-player-color-progress* hue)
+                      (-> *mp-player-color-progress* saturation)
+                      (-> *mp-player-color-progress* brightness)))
       (set! (-> *mp-player-color-progress* draft-skin strengths slot)
             (if (= slot MP_PLAYER_PRIMARY_SKIN_SLOT) 0.0 (/ (the float (-> *mp-player-color-progress* tint-percent)) 100.0)))
       (mp-player-skin-normalize-reserved-slots! (-> *mp-player-color-progress* draft-skin))))
@@ -386,7 +423,6 @@
              (nonzero? *mp-player-color-progress*)
              (-> *mp-player-color-progress* active?))
     (let ((draft-skin (-> *mp-player-color-progress* draft-skin)))
-      (mp-player-color-progress-store-selected-group!)
       (mp-player-skin-normalize-reserved-slots! draft-skin)
       (if (= (pc-multi-lobby-set-skin draft-skin) 1)
         (begin
@@ -407,6 +443,8 @@
       (mp-player-skin-copy! (-> *mp-player-color-progress* original-skin) (-> *multiplayer-preferences* skin))
       (mp-player-skin-copy! (-> *mp-player-color-progress* draft-skin) (-> *mp-player-color-progress* original-skin))
       (set! (-> *mp-player-color-progress* selected-slider) 0)
+      (set! (-> *mp-player-color-progress* selected-preset) 0)
+      (set! (-> *mp-player-color-progress* presets-open?) #f)
       (set! (-> *mp-player-color-progress* last-adjust-time) 0)
       (set! (-> *mp-player-color-progress* last-navigation-time) 0)
       (set! (-> *mp-player-color-progress* lobby-source?)
@@ -428,11 +466,13 @@
 (defun mp-player-color-progress-adjust! ((amount int))
   (when (and *mp-player-color-progress* (nonzero? *mp-player-color-progress*))
     (case (-> *mp-player-color-progress* selected-slider)
-      ((0) (set! (-> *mp-player-color-progress* red) (min 255 (max 0 (+ (-> *mp-player-color-progress* red) amount)))))
+      ((0) (set! (-> *mp-player-color-progress* hue) (mod (+ (-> *mp-player-color-progress* hue) amount 360) 360)))
       ((1)
-       (set! (-> *mp-player-color-progress* green) (min 255 (max 0 (+ (-> *mp-player-color-progress* green) amount)))))
+       (set! (-> *mp-player-color-progress* saturation)
+             (min 100 (max 0 (+ (-> *mp-player-color-progress* saturation) amount)))))
       ((2)
-       (set! (-> *mp-player-color-progress* blue) (min 255 (max 0 (+ (-> *mp-player-color-progress* blue) amount)))))
+       (set! (-> *mp-player-color-progress* brightness)
+             (min 100 (max 0 (+ (-> *mp-player-color-progress* brightness) amount)))))
       ((3)
        (set! (-> *mp-player-color-progress* tint-percent)
              (min 100 (max 0 (+ (-> *mp-player-color-progress* tint-percent) amount))))))
@@ -441,7 +481,7 @@
   (none))
 
 (defun mp-player-color-progress-coarse-step ((selected-slider int) (direction int))
-  (* direction (if (= selected-slider 3) 10 16)))
+  (* direction (if (zero? selected-slider) 15 10)))
 
 (defun mp-player-color-progress-select! ((amount int))
   (when (and *mp-player-color-progress* (nonzero? *mp-player-color-progress*))
@@ -471,6 +511,82 @@
     (mp-player-color-progress-load-selected-group!)
     (mp-player-color-progress-create-preview! p)
     (mp-player-color-progress-preview!))
+  (none))
+
+(defun load-skin-presets! ((state mp-player-color-progress-state))
+  (set! (-> state filled-presets) 0)
+  (dotimes (index SKIN_PRESET_COUNT)
+    (when (= (pc-multi-get-skin-preset index (-> state preset-skins index)) 1)
+      (logior! (-> state filled-presets) (ash 1 index))))
+  (none))
+
+(defun skin-preset-filled? ((state mp-player-color-progress-state) (index int))
+  (logtest? (-> state filled-presets) (ash 1 index)))
+
+(defun skin-preset-overwrite-pending? ((state mp-player-color-progress-state))
+  (and (>= (-> state overwrite-preset) 0)
+       (< (- (current-time) (-> state overwrite-time)) SKIN_PRESET_OVERWRITE_TIME)))
+
+(defun set-skin-presets-open! ((state mp-player-color-progress-state) (open? symbol))
+  (when open?
+    (load-skin-presets! state))
+  (set! (-> state presets-open?) open?)
+  (set! (-> state overwrite-preset) -1)
+  (none))
+
+(defun load-skin-preset! ((state mp-player-color-progress-state) (p progress))
+  (let ((index (-> state selected-preset)))
+    (cond
+      ((skin-preset-filled? state index)
+       (mp-player-skin-copy! (-> state draft-skin) (-> state preset-skins index))
+       (mp-player-color-progress-load-selected-group!)
+       (mp-player-color-progress-preview!)
+       (mp-player-color-progress-confirm! p))
+      (else (sound-play "menu-error"))))
+  (none))
+
+(defun save-skin-preset! ((state mp-player-color-progress-state))
+  (let ((index (-> state selected-preset)))
+    (cond
+      ((and (skin-preset-filled? state index)
+            (not (and (= (-> state overwrite-preset) index) (skin-preset-overwrite-pending? state))))
+       (set! (-> state overwrite-preset) index)
+       (set! (-> state overwrite-time) (current-time))
+       (sound-play "generic-beep"))
+      ((= (pc-multi-set-skin-preset index (-> state draft-skin)) 1)
+       (set! (-> state overwrite-preset) -1)
+       (load-skin-presets! state)
+       (sound-play "generic-beep"))
+      (else (sound-play "menu-error"))))
+  (none))
+
+(defun select-skin-preset! ((state mp-player-color-progress-state) (step int))
+  (set! (-> state selected-preset) (mod (+ (-> state selected-preset) step SKIN_PRESET_COUNT) SKIN_PRESET_COUNT))
+  (set! (-> state overwrite-preset) -1)
+  (sound-play "generic-beep")
+  (none))
+
+(defun consume-editor-button! ((button pad-buttons))
+  (logclear! (-> *cpad-list* cpads 0 button0-abs 0) button)
+  (logclear! (-> *cpad-list* cpads 0 button0-rel 0) button)
+  (none))
+
+(defun respond-skin-presets! ((state mp-player-color-progress-state) (p progress))
+  (cond
+    ((cpad-pressed? 0 triangle)
+     (consume-editor-button! (pad-buttons triangle))
+     (sound-play "menu-back")
+     (if (skin-preset-overwrite-pending? state)
+       (set! (-> state overwrite-preset) -1)
+       (set-skin-presets-open! state #f)))
+    ((cpad-pressed? 0 confirm)
+     (consume-editor-button! (pad-buttons confirm))
+     (save-skin-preset! state))
+    ((cpad-pressed? 0 square)
+     (consume-editor-button! (pad-buttons square))
+     (load-skin-preset! state p))
+    ((cpad-pressed? 0 up l-analog-up) (select-skin-preset! state -1))
+    ((cpad-pressed? 0 down l-analog-down) (select-skin-preset! state 1)))
   (none))
 
 (defun mp-player-color-progress-handle-navigation! ()
@@ -535,22 +651,24 @@
 (defmethod respond-progress ((this menu-mp-player-color-option) (p progress) (selected? symbol))
   (when (and this (nonzero? this) p (nonzero? p) (mp-player-color-progress-active?))
     (cond
+      ((cpad-pressed? 0 circle)
+       (consume-editor-button! (pad-buttons circle))
+       (mp-player-color-progress-switch-subject! p)
+       (sound-play "generic-beep"))
+      ((-> *mp-player-color-progress* presets-open?) (respond-skin-presets! *mp-player-color-progress* p))
       ((cpad-pressed? 0 triangle)
-       (logclear! (-> *cpad-list* cpads 0 button0-abs 0) (pad-buttons triangle))
-       (logclear! (-> *cpad-list* cpads 0 button0-rel 0) (pad-buttons triangle))
+       (consume-editor-button! (pad-buttons triangle))
        (sound-play "menu-back")
        (mp-player-color-progress-cancel! p))
       ((cpad-pressed? 0 confirm)
-       (logclear! (-> *cpad-list* cpads 0 button0-abs 0) (pad-buttons confirm))
-       (logclear! (-> *cpad-list* cpads 0 button0-rel 0) (pad-buttons confirm))
+       (consume-editor-button! (pad-buttons confirm))
        (mp-player-color-progress-confirm! p))
+      ((cpad-pressed? 0 square)
+       (consume-editor-button! (pad-buttons square))
+       (set-skin-presets-open! *mp-player-color-progress* #t)
+       (sound-play "generic-beep"))
       ((cpad-pressed? 0 l2) (mp-player-color-progress-cycle-group! -1) (sound-play "generic-beep"))
       ((cpad-pressed? 0 r2) (mp-player-color-progress-cycle-group! 1) (sound-play "generic-beep"))
-      ((cpad-pressed? 0 circle)
-       (logclear! (-> *cpad-list* cpads 0 button0-abs 0) (pad-buttons circle))
-       (logclear! (-> *cpad-list* cpads 0 button0-rel 0) (pad-buttons circle))
-       (mp-player-color-progress-switch-subject! p)
-       (sound-play "generic-beep"))
       (else (mp-player-color-progress-handle-navigation!) (mp-player-color-progress-handle-adjustment!))))
   0)
 
@@ -567,18 +685,62 @@
                           color))))
   (none))
 
+(defconstant SKIN_SLIDER_X 246)
+(defconstant SKIN_SLIDER_WIDTH 130)
+(defconstant SKIN_GRADIENT_STEPS 26)
+
+(defun skin-slider-y ((slider-index int))
+  (+ 132 (* slider-index 44)))
+
+(defun draw-slider-highlight! ((slider-index int))
+  (when (= slider-index (-> *mp-player-color-progress* selected-slider))
+    (mp-player-color-progress-draw-rect (- SKIN_SLIDER_X 8)
+                                        (- (skin-slider-y slider-index) 5)
+                                        (+ SKIN_SLIDER_WIDTH 16)
+                                        18
+                                        (mp-player-rgb->rgba (the uint #x606070) (the uint #x80))))
+  (none))
+
 (defun mp-player-color-progress-draw-slider ((slider-index int) (value int) (max-value int) (color rgba))
-  (let ((slider-y (+ 132 (* slider-index 44)))
-        (fill-width (the int (/ (* value 130) max-value))))
-    (when (and *mp-player-color-progress* (nonzero? *mp-player-color-progress*))
-      (when (= slider-index (-> *mp-player-color-progress* selected-slider))
-        (mp-player-color-progress-draw-rect 238
-                                            (- slider-y 5)
-                                            146
-                                            18
-                                            (mp-player-rgb->rgba (the uint #x606070) (the uint #x80)))))
-    (mp-player-color-progress-draw-rect 246 slider-y 130 8 (mp-player-rgb->rgba (the uint #x303038) (the uint #x80)))
-    (mp-player-color-progress-draw-rect 246 slider-y fill-width 8 color))
+  (let ((slider-y (skin-slider-y slider-index)))
+    (draw-slider-highlight! slider-index)
+    (mp-player-color-progress-draw-rect SKIN_SLIDER_X slider-y SKIN_SLIDER_WIDTH 8 (mp-player-rgb->rgba (the uint #x303038) (the uint #x80)))
+    (mp-player-color-progress-draw-rect SKIN_SLIDER_X slider-y (/ (* value SKIN_SLIDER_WIDTH) max-value) 8 color))
+  (none))
+
+(defun hsb-gradient-color ((slider-index int) (percent int))
+  (let ((state *mp-player-color-progress*))
+    (case slider-index
+      ((0) (hsb->rgb (/ (* percent 360) 100) 100 100))
+      ((1) (hsb->rgb (-> state hue) percent (-> state brightness)))
+      (else (hsb->rgb (-> state hue) (-> state saturation) percent)))))
+
+(defun skin-slider-step-x ((step int))
+  (mp-player-color-progress-layout-x (+ SKIN_SLIDER_X (/ (* step SKIN_SLIDER_WIDTH) SKIN_GRADIENT_STEPS))))
+
+(defun draw-hsb-gradient! ((slider-index int))
+  (when (nonnull? *display*)
+    (with-dma-buffer-add-bucket ((buffer (-> *display* frames (-> *display* on-screen) global-buf))
+                                 (bucket-id particles))
+      (dotimes (step SKIN_GRADIENT_STEPS)
+        (let ((left (skin-slider-step-x step))
+              (percent (/ (+ (* step 100) 50) SKIN_GRADIENT_STEPS)))
+          (draw-sprite2d-xy buffer
+                            left
+                            (skin-slider-y slider-index)
+                            (- (skin-slider-step-x (+ step 1)) left)
+                            8
+                            (mp-player-rgb->rgba (hsb-gradient-color slider-index percent) (the uint #x80)))))))
+  (none))
+
+(defun draw-hsb-slider! ((slider-index int) (value int) (max-value int))
+  (draw-slider-highlight! slider-index)
+  (draw-hsb-gradient! slider-index)
+  (mp-player-color-progress-draw-rect (+ SKIN_SLIDER_X -1 (/ (* value SKIN_SLIDER_WIDTH) max-value))
+                                      (- (skin-slider-y slider-index) 4)
+                                      3
+                                      16
+                                      (mp-player-rgb->rgba (the uint #xffffff) (the uint #x80)))
   (none))
 
 (defun mp-player-color-progress-print ((font-ctx font-context)
@@ -593,47 +755,28 @@
     (set! (-> font-ctx origin y) (the float y))
     (set-color! font-ctx color)
     (set-scale! font-ctx scale)
-    (set-width! font-ctx (mp-player-color-progress-layout-width 220))
+    (set-width! font-ctx (mp-player-color-progress-layout-width SKIN_TEXT_WIDTH))
     (set-height! font-ctx 28)
     (set-flags! font-ctx flags)
     (print-game-text text font-ctx #f 44 (bucket-id progress)))
   (none))
 
+(defun draw-skin-value-label! ((font-ctx font-context) (slider-index int) (label text-id) (value int) (suffix string))
+  (format (clear *temp-string*) "~S: ~D~S" (lookup-text! *common-text* label #f) value suffix)
+  (mp-player-color-progress-print font-ctx
+                                  *temp-string*
+                                  SKIN_SLIDER_X
+                                  (- (skin-slider-y slider-index) 20)
+                                  (font-color progress)
+                                  0.45
+                                  (font-flags kerning large))
+  (none))
+
 (defun mp-player-color-progress-draw-labels! ((font-ctx font-context))
   (when (and *mp-player-color-progress* (nonzero? *mp-player-color-progress*))
-    (format (clear *temp-string*)
-            "~S: ~D"
-            (lookup-text! *common-text* (text-id progress-lobby-color-red) #f)
-            (-> *mp-player-color-progress* red))
-    (mp-player-color-progress-print font-ctx
-                                    *temp-string*
-                                    246
-                                    112
-                                    (font-color progress)
-                                    0.45
-                                    (font-flags kerning large))
-    (format (clear *temp-string*)
-            "~S: ~D"
-            (lookup-text! *common-text* (text-id progress-lobby-color-green) #f)
-            (-> *mp-player-color-progress* green))
-    (mp-player-color-progress-print font-ctx
-                                    *temp-string*
-                                    246
-                                    156
-                                    (font-color progress)
-                                    0.45
-                                    (font-flags kerning large))
-    (format (clear *temp-string*)
-            "~S: ~D"
-            (lookup-text! *common-text* (text-id progress-lobby-color-blue) #f)
-            (-> *mp-player-color-progress* blue))
-    (mp-player-color-progress-print font-ctx
-                                    *temp-string*
-                                    246
-                                    200
-                                    (font-color progress)
-                                    0.45
-                                    (font-flags kerning large))
+    (draw-skin-value-label! font-ctx 0 (text-id progress-lobby-color-hue) (-> *mp-player-color-progress* hue) "")
+    (draw-skin-value-label! font-ctx 1 (text-id progress-lobby-color-saturation) (-> *mp-player-color-progress* saturation) "%")
+    (draw-skin-value-label! font-ctx 2 (text-id progress-lobby-color-brightness) (-> *mp-player-color-progress* brightness) "%")
     (when (mp-player-color-progress-texture-group?)
       (if (= (-> *mp-player-color-progress* tint-percent) 0)
         (format (clear *temp-string*)
@@ -653,6 +796,116 @@
                                       (font-flags kerning large))))
   (none))
 
+(defconstant SKIN_PRESET_SWATCH_COUNT 5)
+(defconstant SKIN_PRESET_ROW_Y 112)
+(defconstant SKIN_PRESET_ROW_SPACING 28)
+
+(defun print-skin-editor-header! ((font-ctx font-context) (text string))
+  (mp-player-color-progress-print font-ctx
+                                  text
+                                  150
+                                  82
+                                  (font-color progress-force-selected)
+                                  0.62
+                                  (font-flags kerning middle large))
+  (none))
+
+(defun print-skin-editor-help! ((font-ctx font-context) (help text-id) (y int))
+  (mp-player-color-progress-print font-ctx
+                                  (lookup-text! *common-text* help #f)
+                                  SKIN_SLIDER_X
+                                  y
+                                  (font-color progress)
+                                  0.35
+                                  (font-flags kerning large))
+  (none))
+
+(defconstant SKIN_PROMPT_CENTER_X 311)
+(defconstant SKIN_PROMPT_LEFT_OFFSET 48)
+(defconstant SKIN_PROMPT_RIGHT_OFFSET 53)
+
+(defun print-skin-editor-prompt! ((font-ctx font-context) (prompt text-id) (center-x int) (y int))
+  (mp-player-color-progress-print font-ctx
+                                  (lookup-text! *common-text* prompt #f)
+                                  (- center-x (/ SKIN_TEXT_WIDTH 2))
+                                  y
+                                  (font-color progress)
+                                  0.35
+                                  (font-flags kerning middle large))
+  (none))
+
+(defun draw-skin-sliders! ((font-ctx font-context) (color-rgb uint))
+  (draw-hsb-slider! 0 (-> *mp-player-color-progress* hue) 360)
+  (draw-hsb-slider! 1 (-> *mp-player-color-progress* saturation) 100)
+  (draw-hsb-slider! 2 (-> *mp-player-color-progress* brightness) 100)
+  (when (mp-player-color-progress-texture-group?)
+    (mp-player-color-progress-draw-slider 3
+                                          (-> *mp-player-color-progress* tint-percent)
+                                          100
+                                          (mp-player-rgb->rgba color-rgb (the uint #x80))))
+  (format (clear *temp-string*)
+          (lookup-text! *common-text* (text-id progress-lobby-color-group-format) #f)
+          (mp-player-skin-group-name (-> *mp-player-color-progress* selected-group)))
+  (print-skin-editor-header! font-ctx *temp-string*)
+  (mp-player-color-progress-draw-labels! font-ctx)
+  (print-skin-editor-prompt! font-ctx (text-id progress-lobby-color-save) (- SKIN_PROMPT_CENTER_X SKIN_PROMPT_LEFT_OFFSET) 294)
+  (print-skin-editor-prompt! font-ctx (text-id progress-lobby-color-switch) SKIN_PROMPT_CENTER_X 294)
+  (print-skin-editor-prompt! font-ctx (text-id progress-lobby-skin-presets-hint) (+ SKIN_PROMPT_CENTER_X SKIN_PROMPT_RIGHT_OFFSET) 294)
+  (print-skin-editor-prompt! font-ctx (text-id progress-lobby-color-cancel) SKIN_PROMPT_CENTER_X 308)
+  (none))
+
+(defun skin-preset-swatch-group ((swatch int))
+  (case swatch
+    ((0) (mp-player-skin-group primary))
+    ((1) (mp-player-skin-group jak-jacket))
+    ((2) (mp-player-skin-group daxter-fur))
+    ((3) (mp-player-skin-group gun-frame))
+    (else (mp-player-skin-group board-frame))))
+
+(defun skin-preset-swatch-color ((skin mp-player-skin) (swatch int))
+  (let ((slot (the-as int (skin-preset-swatch-group swatch))))
+    (if (or (zero? swatch) (> (-> skin strengths slot) 0.0))
+      (-> skin colors slot)
+      (the uint #x404048))))
+
+(defun draw-skin-preset-row! ((font-ctx font-context) (state mp-player-color-progress-state) (index int))
+  (let ((y (+ SKIN_PRESET_ROW_Y (* index SKIN_PRESET_ROW_SPACING))))
+    (when (= index (-> state selected-preset))
+      (mp-player-color-progress-draw-rect (- SKIN_SLIDER_X 8)
+                                          (- y 5)
+                                          (+ SKIN_SLIDER_WIDTH 16)
+                                          24
+                                          (mp-player-rgb->rgba (the uint #x606070) (the uint #x80))))
+    (format (clear *temp-string*) "~D" (+ index 1))
+    (mp-player-color-progress-print font-ctx *temp-string* SKIN_SLIDER_X y (font-color progress) 0.45 (font-flags kerning large))
+    (if (skin-preset-filled? state index)
+      (dotimes (swatch SKIN_PRESET_SWATCH_COUNT)
+        (mp-player-color-progress-draw-rect (+ SKIN_SLIDER_X 20 (* swatch 22))
+                                            (+ y 1)
+                                            18
+                                            13
+                                            (mp-player-rgb->rgba (skin-preset-swatch-color (-> state preset-skins index) swatch)
+                                                                 (the uint #x80))))
+      (mp-player-color-progress-print font-ctx
+                                      (lookup-text! *common-text* (text-id progress-lobby-skin-preset-empty) #f)
+                                      (+ SKIN_SLIDER_X 20)
+                                      y
+                                      (font-color progress)
+                                      0.45
+                                      (font-flags kerning large))))
+  (none))
+
+(defun draw-skin-presets! ((font-ctx font-context) (state mp-player-color-progress-state))
+  (print-skin-editor-header! font-ctx (lookup-text! *common-text* (text-id progress-lobby-skin-presets) #f))
+  (dotimes (index SKIN_PRESET_COUNT)
+    (draw-skin-preset-row! font-ctx state index))
+  (print-skin-editor-help! font-ctx
+                           (if (skin-preset-overwrite-pending? state)
+                             (text-id progress-lobby-skin-preset-overwrite)
+                             (text-id progress-lobby-skin-preset-help))
+                           294)
+  (none))
+
 (defun mp-player-color-progress-draw! ()
   (when (mp-player-color-progress-active?)
     (let* ((color-rgb (mp-player-color-progress-draft-rgb))
@@ -665,41 +918,9 @@
                           (font-color progress)
                           (font-flags kerning large))))
       (mp-player-color-progress-draw-rect 132 110 88 44 (mp-player-rgb->rgba color-rgb (the uint #x80)))
-      (mp-player-color-progress-draw-slider 0
-                                            (-> *mp-player-color-progress* red)
-                                            255
-                                            (mp-player-rgb->rgba (the uint #xff3030) (the uint #x80)))
-      (mp-player-color-progress-draw-slider 1
-                                            (-> *mp-player-color-progress* green)
-                                            255
-                                            (mp-player-rgb->rgba (the uint #x30ff30) (the uint #x80)))
-      (mp-player-color-progress-draw-slider 2
-                                            (-> *mp-player-color-progress* blue)
-                                            255
-                                            (mp-player-rgb->rgba (the uint #x3030ff) (the uint #x80)))
-      (when (mp-player-color-progress-texture-group?)
-        (mp-player-color-progress-draw-slider 3
-                                              (-> *mp-player-color-progress* tint-percent)
-                                              100
-                                              (mp-player-rgb->rgba color-rgb (the uint #x80))))
-      (format (clear *temp-string*)
-              (lookup-text! *common-text* (text-id progress-lobby-color-group-format) #f)
-              (mp-player-skin-group-name (-> *mp-player-color-progress* selected-group)))
-      (mp-player-color-progress-print font-ctx
-                                      *temp-string*
-                                      150
-                                      82
-                                      (font-color progress-force-selected)
-                                      0.62
-                                      (font-flags kerning middle large))
-      (mp-player-color-progress-draw-labels! font-ctx)
-      (mp-player-color-progress-print font-ctx
-                                      (lookup-text! *common-text* (text-id progress-lobby-color-help) #f)
-                                      246
-                                      294
-                                      (font-color progress)
-                                      0.35
-                                      (font-flags kerning large))))
+      (if (-> *mp-player-color-progress* presets-open?)
+        (draw-skin-presets! font-ctx *mp-player-color-progress*)
+        (draw-skin-sliders! font-ctx color-rgb))))
   (none))
 
 (defmethod draw-option ((this menu-mp-player-color-option)

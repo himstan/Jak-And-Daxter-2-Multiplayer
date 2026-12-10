@@ -27,6 +27,7 @@ bool write_string(uint32_t address, std::string_view value);
 bool read_preferences(uint32_t address, MultiplayerPreferences& preferences);
 bool write_preferences(uint32_t address, const MultiplayerPreferences& preferences);
 bool read_skin(uint32_t address, MPPlayerSkin& skin);
+bool write_skin(uint32_t address, const MPPlayerSkin& skin);
 std::optional<wire::LobbySummary> read_lobby_summary(uint32_t address);
 bool write_lobby_summary(uint32_t address, const wire::LobbySummary& summary);
 bool write_saved_player(uint32_t address, const SavedPlayer& player);

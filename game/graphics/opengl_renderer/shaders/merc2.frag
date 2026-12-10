@@ -32,22 +32,24 @@ uniform int decal_enable;
 uniform int gfx_hack_no_tex;
 
 const vec3 PLAYER_TINT_LUMINANCE_WEIGHTS = vec3(0.2126, 0.7152, 0.0722);
-const float PLAYER_TINT_BRIGHT_DETAIL = 1.5;
+const float PLAYER_TINT_BRIGHTNESS = 1.5;
+const int PLAYER_TINT_UNSHADED_DETAIL = 2;
 const float PLAYER_TINT_DARK_LIFT = 0.7;
+const float PLAYER_TINT_BLACK_FLOOR = 0.12;
 const float PLAYER_TINT_DETAIL_CONTRAST = 0.5;
 
 vec3 player_tint_preserve_detail(
   vec3 texel,
   vec3 material,
   vec3 target_color) {
-  target_color = pow(target_color, vec3(PLAYER_TINT_DARK_LIFT));
+  target_color = mix(vec3(PLAYER_TINT_BLACK_FLOOR), vec3(1.0), pow(target_color, vec3(PLAYER_TINT_DARK_LIFT)));
   float texel_luminance = dot(texel, PLAYER_TINT_LUMINANCE_WEIGHTS);
   float reference = max(player_tint_reference, 0.02);
   float target_luminance = dot(target_color, PLAYER_TINT_LUMINANCE_WEIGHTS);
   vec3 scaled = target_color * pow(clamp(texel_luminance / reference, 0.0, 3.0), PLAYER_TINT_DETAIL_CONTRAST);
   vec3 shifted = max(target_color + vec3((texel_luminance - reference) * PLAYER_TINT_DETAIL_CONTRAST), vec3(0.0));
   return mix(shifted, scaled, smoothstep(0.0, 0.3, target_luminance)) *
-    dot(material, PLAYER_TINT_LUMINANCE_WEIGHTS);
+    dot(material, PLAYER_TINT_LUMINANCE_WEIGHTS) * PLAYER_TINT_BRIGHTNESS;
 }
 
 void main() {
@@ -70,11 +72,8 @@ void main() {
       vec3 material = vec3(0.5);
       vec3 scene_light = vec3(1.0);
       if (decal_enable == 0) {
-        material = player_tint_policy == 3 ? vec3(0.5) : vtx_material_color;
+        material = player_tint_policy == PLAYER_TINT_UNSHADED_DETAIL ? vec3(0.5) : vtx_material_color;
         scene_light = vtx_light_color;
-      }
-      if (player_tint_policy == 1 || player_tint_policy == 3) {
-        material *= PLAYER_TINT_BRIGHT_DETAIL;
       }
 
       vec3 tinted_lit_color = player_tint_preserve_detail(T0.rgb, material, player_tint_color) * scene_light;

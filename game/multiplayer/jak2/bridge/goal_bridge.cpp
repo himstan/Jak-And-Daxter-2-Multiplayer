@@ -875,6 +875,14 @@ bool read_skin(const uint32_t address, MPPlayerSkin& skin) {
   return true;
 }
 
+bool write_skin(const uint32_t address, const MPPlayerSkin& skin) {
+  auto* destination = goal_ptr<MPPlayerSkinGOAL>(address);
+  if (!destination)
+    return false;
+  copy_player_skin_to_goal(skin, *destination);
+  return true;
+}
+
 std::optional<wire::LobbySummary> read_lobby_summary(const uint32_t address) {
   const auto* source = goal_ptr<LobbySummaryGOAL>(address);
   if (!source || source->rule_count > core::kGameRuleCapacity || source->player_count > core::kMaxPlayers)

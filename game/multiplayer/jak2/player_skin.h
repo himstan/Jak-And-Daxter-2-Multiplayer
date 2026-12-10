@@ -45,9 +45,8 @@ enum class MPPlayerSkinGroup : uint32_t {
 
 enum class MPPlayerTintPolicy : uint8_t {
   PRESERVE_DETAIL = 0,
-  BRIGHT_PRESERVE_DETAIL = 1,
-  KEEP_BRIGHTNESS = 2,
-  BRIGHT_UNSHADED_DETAIL = 3,
+  KEEP_BRIGHTNESS = 1,
+  UNSHADED_DETAIL = 2,
 };
 
 inline constexpr size_t kMPPlayerSkinSlotCount = 32;
@@ -216,13 +215,13 @@ inline constexpr auto kMPPlayerTextureGroups = std::to_array<MPPlayerTextureGrou
      .name = "Hat",
      .preference_key = "daxter_hat",
      .character = PlayerCharacter::DAXTER,
-     .tint_policy = MPPlayerTintPolicy::BRIGHT_UNSHADED_DETAIL,
+     .tint_policy = MPPlayerTintPolicy::UNSHADED_DETAIL,
      .textures = kMPDaxterHatTextures},
     {.group = MPPlayerSkinGroup::DAXTER_FUR,
      .name = "Fur",
      .preference_key = "daxter_fur",
      .character = PlayerCharacter::DAXTER,
-     .tint_policy = MPPlayerTintPolicy::BRIGHT_PRESERVE_DETAIL,
+     .tint_policy = MPPlayerTintPolicy::PRESERVE_DETAIL,
      .textures = kMPDaxterFurTextures},
     {.group = MPPlayerSkinGroup::GUN_FRAME,
      .name = "Frame",

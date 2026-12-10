@@ -1,6 +1,8 @@
 #pragma once
 
+#include <array>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <string_view>
 
@@ -11,6 +13,7 @@
 #include "game/multiplayer/platform/session/session_state.h"
 
 inline constexpr uint32_t kInvalidMultiplayerPlayerColor = 0xffffffffu;
+inline constexpr size_t kSkinPresetCount = 6;
 
 enum class PlayerNametagVisibility : uint8_t { ALWAYS, HOLD, OFF };
 
@@ -24,6 +27,7 @@ struct MultiplayerPreferences {
   std::string room_code;
   std::string player_name;
   MPPlayerSkin player_skin = get_default_player_skin(kInvalidMultiplayerPlayerColor);
+  std::array<std::optional<MPPlayerSkin>, kSkinPresetCount> skin_presets = {};
   bool automatic_port_mapping = true;
   bool steam_integration = false;
   bool player_collision = false;
@@ -61,3 +65,4 @@ bool can_edit_multiplayer_preferences(const MultiplayerPreferences& previous,
                                       const MultiplayerPreferences& next,
                                       const multiplayer::platform::SessionState& session);
 bool set_player_skin(const MPPlayerSkin& skin);
+bool set_skin_preset(size_t index, const MPPlayerSkin& skin);
