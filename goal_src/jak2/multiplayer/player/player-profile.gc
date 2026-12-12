@@ -58,6 +58,14 @@
       (suspend)))
   (none))
 
+(defbehavior changing-character-in-water? target ()
+  (and (nonnull? self (-> self water)) (logtest? (water-flags swimming) (-> self water flags))))
+
+(defbehavior enter-player-character-change target ((character mp-player-character))
+  (when (changing-character-in-water?)
+    ((-> target-swim-stance enter)))
+  (none))
+
 (defbehavior post-player-character-change target ()
   (when (nonnull? self (-> self control) (-> self state))
     (let* ((elapsed (the float (- (current-time) (-> self state-time))))
@@ -69,9 +77,12 @@
 
 (defbehavior exit-player-character-change target ()
   (when (nonnull? self (-> self control))
-    (if (and (nonnull? (-> self next-state)) (= (-> self next-state name) 'player-character-reappear))
-      (set-vector! (-> self control scale) 0.025 0.025 0.025 1.0)
-      (vector-identity! (-> self control scale)))
+    (cond
+      ((and (nonnull? (-> self next-state)) (= (-> self next-state name) 'player-character-reappear))
+       (set-vector! (-> self control scale) 0.025 0.025 0.025 1.0))
+      (else
+       (vector-identity! (-> self control scale))
+       (target-exit)))
     (update-transforms (-> self control))
     (when (focus-test? self indax)
       (target-indax-exit)))
@@ -81,6 +92,7 @@
 
 (defstate player-character-change (target)
   :event target-standard-event-handler
+  :enter enter-player-character-change
   :exit exit-player-character-change
   :code
     (behavior ((character mp-player-character))
@@ -103,7 +115,9 @@
           (send-event (ppointer->process (-> self sidekick)) 'matrix #f))
         (set! (-> self fact health) health)
         (animate-player-character-size!)
-        (go target-stance)))
+        (if (and (not-player-replica? self) (changing-character-in-water?))
+          (go target-swim-stance)
+          (go target-stance))))
   :post post-player-character-change)
 
 (defun apply-player-character-change! ((record mp-player-record) (character mp-player-character))
