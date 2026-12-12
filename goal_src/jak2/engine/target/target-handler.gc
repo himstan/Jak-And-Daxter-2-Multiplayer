@@ -1178,7 +1178,8 @@
         (label cfg-256)
         (b! (!= v1-0 'swim) cfg-270 :delay (nop!))
         (set! v0-0
-              (if (not (or (= (-> self control mod-surface mode) 'swim)
+              (if (not (or (player-replica? self)
+                           (= (-> self control mod-surface mode) 'swim)
                            (= (-> self control mod-surface mode) 'dive)
                            (and (-> self next-state) (= (-> self next-state name) 'target-hit))
                            (focus-test? self dead hit grabbed)

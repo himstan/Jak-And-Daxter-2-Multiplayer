@@ -3,6 +3,7 @@
 
 (define-extern deep-swim? (function symbol))
 (define-extern free-swimming? (function process symbol))
+(define-extern replica-holds-water-state? (function target symbol))
 
 ;; name: target-swim.gc
 ;; name in dgo: target-swim
@@ -31,10 +32,11 @@
     )
   :trans (behavior ()
     ((-> self state-hook))
+    (when (replica-holds-water-state? self) (return (the-as none 0)))
     (when (and (not (logtest? (water-flags wading) (-> self water flags)))
                (time-elapsed? (-> self water wade-time) (seconds 0.05))
                )
-      (if (logtest? (water-flags swimming) (-> self water flags))
+      (if (and (not-player-replica? self) (logtest? (water-flags swimming) (-> self water flags)))
           (go target-swim-stance)
           (go target-stance)
           )
@@ -79,10 +81,11 @@
   :exit (-> target-wade-stance exit)
   :trans (behavior ()
     ((-> self state-hook))
+    (when (replica-holds-water-state? self) (return (the-as none 0)))
     (when (and (not (logtest? (water-flags wading) (-> self water flags)))
                (time-elapsed? (-> self water wade-time) (seconds 0.1))
                )
-      (if (logtest? (water-flags swimming) (-> self water flags))
+      (if (and (not-player-replica? self) (logtest? (water-flags swimming) (-> self water flags)))
           (go target-swim-stance)
           (go target-stance)
           )
@@ -432,6 +435,10 @@
       (else
         (logior! (-> self water flags) (water-flags swim-ground))
         (set! (-> self control mod-surface) *swim-mods*))))
+  (when (replica-holds-water-state? self)
+    (target-swim-surface-tilt)
+    (sound-play "swim-bubbles" :id (-> self control board-jump-and-swim-sound))
+    (return #t))
   #f)
 
 (defstate target-swim-stance (target)
@@ -762,7 +769,7 @@
   :trans (behavior ()
     (when (and (free-swimming? self) (not-player-replica? self))
       (go target-swim-stance))
-    (if (time-elapsed? (-> self water swim-time) (seconds 0.5))
+    (if (and (time-elapsed? (-> self water swim-time) (seconds 0.5)) (not (replica-holds-water-state? self)))
         (go target-stance)
         )
     (cond
@@ -847,7 +854,7 @@
               )
         )
       (until #f
-        (when (time-elapsed? (-> self state-time) (seconds 0.05))
+        (when (and (time-elapsed? (-> self state-time) (seconds 0.05)) (not (replica-holds-water-state? self)))
           (if (and (or (not (cpad-hold? (-> self control cpad number) circle square)) (-> self control unknown-spool-anim00))
                    (time-elapsed? (-> self state-time) gp-0)
                    )
@@ -900,6 +907,7 @@
     (when (and (free-swimming? self) (not-player-replica? self))
       (go target-swim-stance))
     (if (and (cpad-pressed? (-> self control cpad number) x)
+             (not-player-replica? self)
              (not (logtest? (-> self state-flags) (state-flags prevent-jump)))
              (not (logtest? (water-flags head-under-water bouncing) (-> self water flags)))
              )
@@ -916,6 +924,7 @@
         (send-event self 'attack #f (static-attack-info ((id (new-attack-id)) (mode 'drown-death))))
         )
     (if (and (cpad-pressed? (-> self control cpad number) circle square)
+             (not-player-replica? self)
              (or (not (time-elapsed? (-> self control unknown-time-frame27) (seconds 10)))
                  (logtest? (-> self control status) (collide-status touch-ceiling))
                  )
@@ -953,6 +962,7 @@
             (spawn-ripples (-> self water) 0.2 (-> self control trans) 1 (-> self control transv) #t)
             )
           (if (and (not (logtest? (-> self water flags) (water-flags under-water)))
+                   (not (replica-holds-water-state? self))
                    (or (>= (ja-aframe-num 0) 222.0)
                        (and (!= (-> *cpad-list* cpads (-> self control cpad number) stick0-speed) 0.0) (>= (ja-aframe-num 0) 200.0))
                       )
@@ -982,7 +992,9 @@
           0.0
           0.1
           )
-        (if (not (logtest? (-> self water flags) (water-flags under-water)))
+        (if (and (not (logtest? (-> self water flags) (water-flags under-water)))
+                 (not (replica-holds-water-state? self))
+                 )
             (goto cfg-51)
             )
         (if (cpad-pressed? (-> self control cpad number) x)

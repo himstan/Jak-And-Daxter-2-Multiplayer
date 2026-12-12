@@ -434,6 +434,7 @@
      (case cur-state
        (('target-duck-high-jump-jump 'target-flop-high-jump-jump) #t)
        (else #f)))
+    (('target-jump) (or (= cur-state 'target-swim-jump) (= cur-state 'target-swim-jump-jump)))
     (else #f)))
 
 (defun player-replica-authoritative-action-observed? ((proc target) (cur-state symbol) (action-state symbol))
@@ -619,6 +620,18 @@
     (('target-swim-stance 'target-swim-walk 'target-swim-down 'target-swim-up) #t)
     (else #f)))
 
+(defun replica-water-state? ((state symbol))
+  (case state
+    (('target-wade-stance 'target-wade-walk) #t)
+    (else (player-replica-swim-state? state))))
+
+(defun replica-holds-water-state? ((proc target))
+  (when (player-replica? proc)
+    (let ((record (mp-player-controller-target-record *mp-player-controller* proc)))
+      (when (nonnull? record)
+        (return (replica-water-state? (mp-target-get-state-from-id (-> record action action-state-id)))))))
+  #f)
+
 (defun player-replica-apply-authoritative-action! ((proc target) (target-record target-record) (cur-state symbol))
   (let ((record (mp-player-controller-target-record *mp-player-controller* proc)))
     (when (and record
@@ -636,7 +649,7 @@
             (action-state (mp-target-get-state-from-id (-> record action action-state-id))))
         (when (and (nonnull? action-state)
                    (or (!= action-seq (-> record runtime last-action-sequence))
-                       (and (free-swimming? proc) (player-replica-swim-state? action-state) (!= cur-state action-state))))
+                       (and (replica-water-state? action-state) (!= cur-state action-state))))
           (cond
             ((player-replica-authoritative-action-observed? proc cur-state action-state)
              (player-replica-ack-authoritative-action! record action-seq))
