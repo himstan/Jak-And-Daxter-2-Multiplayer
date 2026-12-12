@@ -375,7 +375,10 @@
           (set! (-> self tube mod-x) f28-0)
           (let ((f0-8 (analog-input (the-as int (-> self control cpad lefty)) 128.0 32.0 110.0 1.0)))
             (set! (-> self tube mod-y) f0-8)
-            (tube-thrust f28-0 f0-8)
+            (if (player-replica? self)
+                (tube-sounds)
+                (tube-thrust f28-0 f0-8)
+                )
             )
           )
         (add-gravity)
@@ -519,7 +522,9 @@
              )
            )
           (('touched)
-           (send-event proc 'attack (-> block param 0) 'tube 0 0)
+           (if (not-player-replica? self)
+               (send-event proc 'attack (-> block param 0) 'tube 0 0)
+               )
            #f
            )
           (('attack 'attack-or-shove 'attack-invinc)
@@ -584,9 +589,14 @@
     (target-collide-set! 'tube 0.0)
     (set! (-> self control transv quad) (the-as uint128 0))
     (set! (-> self control ctrl-xz-vel) 0.0)
-    (logior! (-> self focus-status) (focus-status tube))
+    (if (not-player-replica? self)
+        (logior! (-> self focus-status) (focus-status tube))
+        )
     (remove-exit)
     (cond
+      ((player-replica? self)
+       (go target-tube)
+       )
       ((< (the-as
             float
             (send-event
@@ -688,7 +698,8 @@
              )
         (go target-tube-jump (-> *TARGET-bank* tube-jump-height-min) (-> *TARGET-bank* tube-jump-height-max))
         )
-    (when (and (not (logtest? (-> self control status) (collide-status on-surface)))
+    (when (and (not-player-replica? self)
+               (not (logtest? (-> self control status) (collide-status on-surface)))
                (time-elapsed? (-> self control last-time-on-surface) (seconds 0.2))
                (and (< 4096.0 (target-height-above-ground)) (!= (-> self control gspot-pat-surfce event) 7))
                )

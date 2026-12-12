@@ -1,6 +1,7 @@
 (in-package goal)
 
 (define-extern mp-any-remote-players-driving? (function symbol))
+(define-extern tube-state? (function symbol symbol))
 
 (define *mp-ride-along-rapid-camera?* #f)
 
@@ -286,6 +287,9 @@
            (aiming? (if (nonnull? jak-target) (ride-along-gunner? self) #f)))
       (ride-along-use-aim-camera! self aiming?)
       (mp-ride-along-update-camera-speed! (if (and active? (not aiming?)) #t #f))
+      (if (and (nonnull? jak-target (-> jak-target state)) (tube-state? (-> jak-target state name)))
+          (set-setting! 'slave-options 'set 0.0 (cam-slave-options BIKE_MODE))
+          (remove-setting! 'slave-options))
       (mp-ride-along-sync-camera-target! self jak-target)))
   (none))
 

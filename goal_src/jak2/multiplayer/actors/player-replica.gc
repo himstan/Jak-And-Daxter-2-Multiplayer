@@ -460,6 +460,14 @@
       (quaternion-copy! (-> control dir-targ) (-> record quat))))
   (none))
 
+(defun tube-state? ((state symbol))
+  (case state
+    (('target-tube-start 'target-tube 'target-tube-jump 'target-tube-hit) #t)
+    (else #f)))
+
+(defun replica-should-slide? ((record-state symbol))
+  (if (and (tube-state? record-state) (mp-level-active? 'forexitb)) #t #f))
+
 (defun player-replica-go-authoritative-action! ((proc target) (action-state symbol))
   (unless (nonnull? proc)
     (return (the-as none 0)))
@@ -597,6 +605,12 @@
     (('target-carry-drop) (go-process proc target-carry-drop))
     (('target-carry-throw) (go-process proc target-carry-throw))
     (('target-chain-pull) (go-process proc target-chain-pull))
+    (('target-tube-jump)
+     (when (and (nonnull? (-> proc state) *TARGET-bank*) (tube-state? (-> proc state name)))
+       (go-process proc
+                   target-tube-jump
+                   (-> *TARGET-bank* tube-jump-height-min)
+                   (-> *TARGET-bank* tube-jump-height-max))))
     (else #f))
   (none))
 
@@ -1091,6 +1105,15 @@
                    (when (>= (-> record runtime state-mismatch-count) 10)
                      (log 'debug "[PlayerReplica] Authoritative Non-Pole! Bumping ~A -> ~A~%" cur-state record-state)
                      (send-event proc 'end-mode 'pole)
+                     (set! (-> record runtime state-mismatch-count) 0)))
+                  ((and (replica-should-slide? record-state) (not (tube-state? cur-state)))
+                   (log 'debug "[PlayerReplica] Authoritative Slide! Bumping ~A -> ~A~%" cur-state record-state)
+                   (go-process proc target-tube-start (the-as handle #f))
+                   (set! (-> record runtime state-mismatch-count) 0))
+                  ((and (tube-state? cur-state) (not (replica-should-slide? record-state)))
+                   (when (>= (-> record runtime state-mismatch-count) 3)
+                     (log 'debug "[PlayerReplica] Authoritative Non-Slide! Bumping ~A -> ~A~%" cur-state record-state)
+                     (go-process proc target-falling #f)
                      (set! (-> record runtime state-mismatch-count) 0)))
                   ((= cur-state 'process-drawable-art-error)
                    (when (>= (-> record runtime state-mismatch-count) 10)
