@@ -149,6 +149,8 @@ class Merc2 {
     GLuint player_tint_color;
     GLuint player_tint_enabled;
     GLuint player_tint_strength;
+    GLuint player_tint_markings_color;
+    GLuint player_tint_markings_strength;
     GLuint player_tint_policy;
     GLuint player_tint_reference;
     
@@ -220,6 +222,8 @@ class Merc2 {
     u32 eye_instance_id = UINT32_MAX;
     u32 player_tint_color = 0;
     float player_tint_strength = 0.f;
+    u32 player_tint_markings_color = 0;
+    float player_tint_markings_strength = 0.f;
     float player_tint_reference = 0.5f;
     u8 player_tint_policy = 0;
   };

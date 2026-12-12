@@ -994,6 +994,7 @@
   (progress-lobby-color-group-pouch #x1000dd)
   (progress-lobby-color-group-hat #x1000de)
   (progress-lobby-color-group-fur #x1000df)
+  (progress-lobby-color-group-markings #x100176)
   (progress-lobby-color-group-straps #x1000e0)
   (progress-lobby-color-group-gloves #x1000e1)
   (mp-scene-skip-votes #x1000e2)

@@ -21,6 +21,7 @@
     ((= group (mp-player-skin-group jak-gloves)) (text-id progress-lobby-color-group-gloves))
     ((= group (mp-player-skin-group daxter-hat)) (text-id progress-lobby-color-group-hat))
     ((= group (mp-player-skin-group daxter-fur)) (text-id progress-lobby-color-group-fur))
+    ((= group (mp-player-skin-group daxter-markings)) (text-id progress-lobby-color-group-markings))
     ((= group (mp-player-skin-group gun-frame)) (text-id progress-lobby-color-group-gun-frame))
     ((= group (mp-player-skin-group gun-grip)) (text-id progress-lobby-color-group-gun-grip))
     ((= group (mp-player-skin-group gun-collar)) (text-id progress-lobby-color-group-gun-collar))
@@ -48,7 +49,7 @@
            (<= group (mp-player-skin-group jak-gloves)))
       (and (= character (mp-player-character daxter))
            (>= group (mp-player-skin-group daxter-hat))
-           (<= group (mp-player-skin-group daxter-fur)))))
+           (<= group (mp-player-skin-group daxter-markings)))))
 
 (defun gun-skin-group? ((group mp-player-skin-group))
   (and (>= group (mp-player-skin-group gun-frame))

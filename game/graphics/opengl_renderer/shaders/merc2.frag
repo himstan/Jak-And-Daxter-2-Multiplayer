@@ -19,6 +19,8 @@ uniform float light_recolor;
 uniform vec3 player_tint_color;
 uniform int player_tint_enabled;
 uniform float player_tint_strength;
+uniform vec3 player_tint_markings_color;
+uniform float player_tint_markings_strength;
 uniform int player_tint_policy;
 uniform float player_tint_reference;
 
@@ -37,19 +39,29 @@ const int PLAYER_TINT_UNSHADED_DETAIL = 2;
 const float PLAYER_TINT_DARK_LIFT = 0.7;
 const float PLAYER_TINT_BLACK_FLOOR = 0.12;
 const float PLAYER_TINT_DETAIL_CONTRAST = 0.5;
+const float PLAYER_TINT_ORANGE_GREEN_RATIO = 0.62;
+const float PLAYER_TINT_YELLOW_GREEN_RATIO = 0.80;
+
+float player_tint_source_brightness(vec3 source) {
+  return max(source.r, max(source.g, source.b));
+}
+
+float player_tint_markings_mask(vec3 source) {
+  return smoothstep(PLAYER_TINT_ORANGE_GREEN_RATIO, PLAYER_TINT_YELLOW_GREEN_RATIO, source.g / max(source.r, 0.001));
+}
 
 vec3 player_tint_preserve_detail(
   vec3 texel,
   vec3 material,
   vec3 target_color) {
   target_color = mix(vec3(PLAYER_TINT_BLACK_FLOOR), vec3(1.0), pow(target_color, vec3(PLAYER_TINT_DARK_LIFT)));
-  float texel_luminance = dot(texel, PLAYER_TINT_LUMINANCE_WEIGHTS);
+  float texel_brightness = player_tint_source_brightness(texel);
   float reference = max(player_tint_reference, 0.02);
   float target_luminance = dot(target_color, PLAYER_TINT_LUMINANCE_WEIGHTS);
-  vec3 scaled = target_color * pow(clamp(texel_luminance / reference, 0.0, 3.0), PLAYER_TINT_DETAIL_CONTRAST);
-  vec3 shifted = max(target_color + vec3((texel_luminance - reference) * PLAYER_TINT_DETAIL_CONTRAST), vec3(0.0));
+  vec3 scaled = target_color * pow(clamp(texel_brightness / reference, 0.0, 3.0), PLAYER_TINT_DETAIL_CONTRAST);
+  vec3 shifted = max(target_color + vec3((texel_brightness - reference) * PLAYER_TINT_DETAIL_CONTRAST), vec3(0.0));
   return mix(shifted, scaled, smoothstep(0.0, 0.3, target_luminance)) *
-    dot(material, PLAYER_TINT_LUMINANCE_WEIGHTS) * PLAYER_TINT_BRIGHTNESS;
+    player_tint_source_brightness(material) * PLAYER_TINT_BRIGHTNESS;
 }
 
 void main() {
@@ -76,11 +88,12 @@ void main() {
         scene_light = vtx_light_color;
       }
 
-      vec3 tinted_lit_color = player_tint_preserve_detail(T0.rgb, material, player_tint_color) * scene_light;
+      vec3 base_color = player_tint_preserve_detail(T0.rgb, material, player_tint_color) * scene_light;
+      vec3 markings_color = player_tint_preserve_detail(T0.rgb, material, player_tint_markings_color) * scene_light;
       color.rgb = mix(
-        color.rgb,
-        tinted_lit_color,
-        clamp(player_tint_strength, 0.0, 1.0));
+        mix(color.rgb, base_color, player_tint_strength),
+        mix(color.rgb, markings_color, player_tint_markings_strength),
+        player_tint_markings_mask(T0.rgb * material));
     }
 
     color.rgb = mix(color.rgb, T0.rgb * 2.0, eye_glow);

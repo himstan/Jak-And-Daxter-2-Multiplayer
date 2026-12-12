@@ -222,14 +222,19 @@ bool parse_skin(const json& object, MPPlayerSkin& skin) {
   const auto& texture_groups = object.at("player_texture_groups");
   for (const auto& definition : kMPPlayerTextureGroups) {
     const std::string key(definition.preference_key);
+    const size_t slot = player_skin_group_index(definition.group);
     uint32_t group_color = 0;
     float group_strength = 0.0f;
     if (!texture_groups.contains(key) ||
         !parse_texture_group(texture_groups.at(key), group_color, group_strength)) {
       complete = false;
+      if (definition.group == MPPlayerSkinGroup::DAXTER_MARKINGS) {
+        constexpr size_t fur_slot = player_skin_group_index(MPPlayerSkinGroup::DAXTER_FUR);
+        skin.colors[slot] = skin.colors[fur_slot];
+        skin.strengths[slot] = skin.strengths[fur_slot];
+      }
       continue;
     }
-    const size_t slot = player_skin_group_index(definition.group);
     skin.colors[slot] = group_color;
     skin.strengths[slot] = group_strength;
   }
