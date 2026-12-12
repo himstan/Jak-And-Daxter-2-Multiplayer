@@ -76,9 +76,12 @@
 (defun remote-warp-arrival-time ((replica target))
   (-> (remote-warp-arrival-for (-> replica player-slot)) time))
 
+(defun replica-clock-time ()
+  (-> *display* target-clock frame-counter))
+
 (defun remote-warp-arrival-pending? ((record mp-player-record))
   (let ((arrival (remote-warp-arrival-for (-> record identity player-slot))))
-    (and (-> arrival pending?) (not (time-elapsed? (-> arrival time) (seconds 2))))))
+    (and (-> arrival pending?) (< (- (replica-clock-time) (-> arrival time)) (seconds 2)))))
 
 (defun play-pending-warp-arrival! ((record mp-player-record) (replica target))
   (let ((arrival (remote-warp-arrival-for (-> record identity player-slot))))
@@ -145,7 +148,7 @@
            (mp-player-runtime-clear-flag! record (mp-player-runtime-flags warping warp-observed))
            (vector-copy! (-> arrival start) start-pos)
            (vector-copy! (-> arrival end) end-pos)
-           (set! (-> arrival time) (current-time))
+           (set! (-> arrival time) (replica-clock-time))
            (set! (-> arrival pending?) #t)))))
     (when (and (= phase MP_WARP_GATE_PHASE_BEGIN)
                (nonnull? gate-proc)
