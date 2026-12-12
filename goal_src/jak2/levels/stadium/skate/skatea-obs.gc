@@ -15,6 +15,15 @@
 
 (defconstant STADIUM_BOARD1_INACTIVE_SCORE -1)
 
+(defconstant SKATE_ARENA_AXIS_MIN_X (meters -144))
+(defconstant SKATE_ARENA_AXIS_MAX_X (meters 15.5))
+(defconstant SKATE_ARENA_AXIS_Z (meters -576))
+(defconstant SKATE_ARENA_INNER_RADIUS (meters 113))
+(defconstant SKATE_ARENA_OUTER_RADIUS (meters 129))
+
+(define *skate-gate-inner-plane* (new 'static 'plane :x 0.553969 :z 0.832537 :w (meters 468.93)))
+(define *board-pickup-position* (new 'static 'vector :x 505282.56 :y -38912.0 :z -2533785.5 :w 1.0))
+
 (deftype stadium-board1-state (structure)
   ((scores                  int32 MP_MAX_PLAYERS)
    (finished-mask           uint32)
@@ -28,6 +37,7 @@
    (result-display-until  time-frame)
    (trick-type            board-tricks)
    (board-picked-up       symbol)
+   (board-pickup          handle)
    (boost                 symbol)
    (grind                 symbol)
    (text                  symbol)
@@ -625,6 +635,9 @@
        (stadium-board1-reset)
        #t
        )
+      (('challenge-held?)
+       (and (-> self training?) (not (stadium-board1-tutorials-ready?)))
+       )
       (('start-challenge)
        (stadium-board1-start-challenge! (the-as symbol (-> arg3 param 0)))
        #t
@@ -710,42 +723,92 @@
     )
   )
 
+(defun in-skate-arena? ((point vector))
+  (let ((axis-point (new 'stack-no-clear 'vector)))
+    (set-vector! axis-point (fmax SKATE_ARENA_AXIS_MIN_X (fmin SKATE_ARENA_AXIS_MAX_X (-> point x))) 0.0 SKATE_ARENA_AXIS_Z 1.0)
+    (let ((radius (vector-vector-xz-distance point axis-point)))
+      (or (< radius SKATE_ARENA_INNER_RADIUS)
+          (and (< radius SKATE_ARENA_OUTER_RADIUS)
+               (< (-> point y) 0.0)
+               (< 0.0 (+ (vector-dot point *skate-gate-inner-plane*) (-> *skate-gate-inner-plane* w)))))))
+  )
+
+(defun skate-arena-player-pending? ((record mp-player-record) (context object))
+  (the symbol
+    (and (mp-remote-gameplay-player-connected? record)
+         (= (-> record connection activity) (mp-player-activity in-game))
+         (if (mp-player-record-dead-or-dying? record)
+             (not (modifiers-disable-respawn?))
+             (not (in-skate-arena? (-> record transform position))))))
+  )
+
+(defun skate-arena-awaiting-players? ()
+  (mp-for-each-player-record (player-slot record)
+    (when (skate-arena-player-pending? record #f)
+      (return #t)))
+  #f
+  )
+
+(defun skate-arena-local-player-ready? ()
+  (and (not (mp-local-player-dead-or-spectating?))
+       (in-skate-arena? (target-pos 0)))
+  )
+
+(defbehavior hold-board-pickup! hoverboard-training-manager ()
+  (let ((pickup (the-as collectable (handle->process (-> self board-pickup))))
+        (awaiting? (and (mp-session-in-game?) (skate-arena-awaiting-players?))))
+    (when (nonnull? pickup)
+      (if (or (not (mp-session-in-game?))
+              (and (not awaiting?) (skate-arena-local-player-ready?)))
+          (logior! (-> pickup flags) (collectable-flag pickup))
+          (logclear! (-> pickup flags) (collectable-flag pickup)))
+      (when (and awaiting?
+                 (not (movie?))
+                 (< (vector-vector-xz-distance (target-pos 0) *board-pickup-position*) (meters 10)))
+        (draw-waiting-players-text! (the-as (function mp-player-record object symbol) skate-arena-player-pending?) #f))))
+  (none)
+  )
+
+(defbehavior spawn-board-pickup! hoverboard-training-manager ()
+  (set! (-> self board-picked-up) (task-node-closed? (game-task-node forest-scouts-get-board)))
+  (when (not (-> self board-picked-up))
+    (let ((pickup (the-as collectable
+                    (ppointer->process
+                      (birth-pickup-at-point *board-pickup-position* (pickup-type board) 1.0 #f self (the-as fact-info #f))))))
+      (when (nonnull? pickup)
+        (send-event pickup 'get-notify #t)
+        (set! (-> pickup bob-amount) 0.0)
+        (set! (-> self board-pickup) (process->handle pickup))
+        (hold-board-pickup!))))
+  (none)
+  )
+
+(defbehavior leave-board-pickup! hoverboard-training-manager ()
+  (send-event (handle->process (-> self board-pickup)) 'die)
+  (set-continue! *game-info* "skatea-training" #f)
+  (none)
+  )
+
 (defstate wait-for-pickup (hoverboard-training-manager)
   :virtual #t
   :event hoverboard-training-manager-event-handler
   :enter (behavior ()
-    (set! (-> self board-picked-up) #f)
-    (cond
-      ((task-node-closed? (game-task-node forest-scouts-get-board))
-       (set! (-> self board-picked-up) #t)
-       )
-      (else
-        (let ((v1-0 (birth-pickup-at-point
-                      (new 'static 'vector :x 505282.56 :y -38912.0 :z -2533785.5 :w 1.0)
-                      (pickup-type board)
-                      1.0
-                      #t
-                      self
-                      (the-as fact-info #f)
-                      )
-                    )
-              )
-          (send-event (ppointer->process v1-0) 'get-notify #t)
-          )
-        (let ((gp-0 (new 'stack-no-clear 'task-arrow-params)))
-          (set! (-> gp-0 pos quad) (-> (new 'static 'vector :x 505282.56 :y -38912.0 :z -2533785.5 :w 1.0) quad))
-          (quaternion-identity! (-> gp-0 quat))
-          (set! (-> gp-0 flags) (task-arrow-flags))
-          (set! (-> gp-0 map-icon) (the-as uint 15))
-          (set! (-> self arrow) (process->handle (task-arrow-spawn gp-0 self)))
-          )
+    (spawn-board-pickup!)
+    (when (not (-> self board-picked-up))
+      (let ((gp-0 (new 'stack-no-clear 'task-arrow-params)))
+        (set! (-> gp-0 pos quad) (-> *board-pickup-position* quad))
+        (quaternion-identity! (-> gp-0 quat))
+        (set! (-> gp-0 flags) (task-arrow-flags))
+        (set! (-> gp-0 map-icon) (the-as uint 15))
+        (set! (-> self arrow) (process->handle (task-arrow-spawn gp-0 self)))
         )
       )
     )
   :exit (behavior ()
-    (set-continue! *game-info* "skatea-training" #f)
+    (leave-board-pickup!)
     )
   :trans (behavior ()
+    (hold-board-pickup!)
     (when (-> self board-picked-up)
       (let ((a1-0 (new 'stack-no-clear 'event-message-block)))
         (set! (-> a1-0 from) (process->ppointer self))
@@ -778,31 +841,13 @@
     (when (!= (-> self arrow) #f)
         (send-event (handle->process (-> self arrow)) 'leave)
         (set! (-> self arrow) (the-as handle #f)))
-    (set! (-> self board-picked-up) #f)
-    (cond
-      ((task-node-closed? (game-task-node forest-scouts-get-board))
-       (set! (-> self board-picked-up) #t)
-       )
-      (else
-        (let ((v1-0 (birth-pickup-at-point
-                      (new 'static 'vector :x 505282.56 :y -38912.0 :z -2533785.5 :w 1.0)
-                      (pickup-type board)
-                      1.0
-                      #t
-                      self
-                      (the-as fact-info #f)
-                      )
-                    )
-              )
-          (send-event (ppointer->process v1-0) 'get-notify #t)
-          )
-        )
-      )
+    (spawn-board-pickup!)
     )
   :exit (behavior ()
-    (set-continue! *game-info* "skatea-training" #f)
+    (leave-board-pickup!)
     )
   :trans (behavior ()
+    (hold-board-pickup!)
     (if (-> self board-picked-up)
         (go-virtual idle-training)
         )
@@ -1817,6 +1862,7 @@
   (set! (-> this hud-goal) (the-as handle #f))
   (set! (-> this voicebox) (the-as handle #f))
   (set! (-> this arrow) (the-as handle #f))
+  (set! (-> this board-pickup) (the-as handle #f))
   (set! (-> this gui-id) (new 'static 'sound-id))
   (set! (-> this gui-id)
         (add-process *gui-control* this (gui-channel message) (gui-action play) (-> this name) 81920.0 0)
