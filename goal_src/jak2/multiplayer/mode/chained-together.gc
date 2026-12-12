@@ -42,6 +42,7 @@
 (defconstant CHAIN_HAND_SPREAD (meters 0.06))
 (defconstant CHAIN_ROPE_GRIP (meters 0.7))
 (defconstant CHAIN_STANCE_MAX_JOINTS 256)
+(defconstant CHAIN_WAIST_REACH (meters 5))
 
 (define *chain-rope-spec*
   (new 'static
@@ -114,9 +115,23 @@
       ((mp-target-daxter? player) 0.5)
       (else 1.0))))
 
+(defun chain-drawn-body ((player target))
+  (the-as process-drawable
+          (if (and (mp-target-daxter? player) (nonnull? (-> player sidekick)))
+              (ppointer->process (-> player sidekick))
+              player)))
+
 (defun chain-anchor! ((out vector) (player target))
-  (vector-copy! out (-> player control trans))
-  (+! (-> out y) (if (mp-target-daxter? player) (meters 0.5) (meters 1)))
+  (let ((feet (-> player control trans))
+        (body (chain-drawn-body player)))
+    (vector-copy! out feet)
+    (+! (-> out y) (if (mp-target-daxter? player) (meters 0.5) (meters 1)))
+    (when (and (nonnull? body (-> body draw) (-> body node-list))
+               (not (logtest? (-> body draw status) (draw-control-status no-draw no-draw-temp))))
+      (let ((hips (cspace-by-name body "hips")))
+        (when (and (nonnull? hips (-> hips bone))
+                   (< (vector-vector-distance feet (-> hips bone transform trans)) CHAIN_WAIST_REACH))
+          (vector<-cspace! out hips)))))
   out)
 
 (defun chain-path-point ((link chain-link) (index int))
