@@ -14,6 +14,9 @@
   (set! *game-modifiers* (the-as uint 0))
   (none))
 
+(defun save-slot-used? ((save-slot int))
+  (and (nonnull? *progress-save-info*) (= (-> *progress-save-info* file save-slot present) 1)))
+
 (defun select-host-save! ((save-slot int) (new-game? symbol))
   (set! *host-save-chosen?* #t)
   (set! *game-modifiers-locked?* (not new-game?))
