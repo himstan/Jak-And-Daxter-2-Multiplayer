@@ -591,8 +591,14 @@
         (logclear! (-> *game-info* purchase-secrets) (game-secrets hero-mode))))
     changed?))
 
+(defconstant TASK_REOPEN_DELAY (seconds 1))
+
+(define *task-nodes-agreed-time* (the-as time-frame 0))
+
 (defun mp-apply-remote-world-state ()
-  (local-vars (completion-changed? symbol) (mode-changed? symbol))
+  (local-vars (completion-changed? symbol) (mode-changed? symbol) (reopen-disputed? symbol) (reopen-due? symbol))
+  (set! reopen-disputed? #f)
+  (set! reopen-due? (>= (- (-> *display* real-clock frame-counter) *task-nodes-agreed-time*) TASK_REOPEN_DELAY))
   (set! mode-changed? (apply-host-game-mode!))
   (set! completion-changed? (apply-remote-task-completion!))
   (when (mp-session-client?)
@@ -620,12 +626,16 @@
                       (when (or (mp-tomb-boulder-block-remote-task-open? i) (tomb-relayed-task? (the-as game-task-node i)))
                         (set! should-open? #f))
                       (when should-open?
+                        (set! reopen-disputed? #t))
+                      (when (and should-open? reopen-due?)
                         (log 'debug "[MP-Sync-State] Remote has active task node ~D. Opening locally.~%" i)
                         (let ((saved-context *mp-processing-remote-event*))
                           (set! *mp-processing-remote-event* #t)
                           (task-node-open! (the-as game-task-node i))
                           (mp-task-sync-after-remote-open! (the-as game-task-node i))
                           (set! *mp-processing-remote-event* saved-context)))))))))))))
+  (when (not reopen-disputed?)
+    (set! *task-nodes-agreed-time* (-> *display* real-clock frame-counter)))
   (when (or (apply-remote-task-completion!) completion-changed? mode-changed?)
     (update-task-masks 'mp-bootstrap-snapshot))
   (none))

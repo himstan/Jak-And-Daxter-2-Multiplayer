@@ -21,7 +21,13 @@
 (defconstant SKATE_ARENA_INNER_RADIUS (meters 113))
 (defconstant SKATE_ARENA_OUTER_RADIUS (meters 129))
 
-(define *skate-gate-inner-plane* (new 'static 'plane :x 0.553969 :z 0.832537 :w (meters 468.93)))
+(defconstant SKATE_GATE_WIDTH (meters 12.4))
+(defconstant SKATE_GATE_HEIGHT (meters 15.57))
+(defconstant SKATE_GATE_THICKNESS (meters 1))
+(defconstant SKATE_GATE_CLEARANCE (meters 0.5))
+(defconstant SKATE_ARENA_ENTRY_DEPTH (meters 8))
+
+(define *skate-gate-plane* (new 'static 'plane :x 0.553969 :z 0.832537 :w (meters 470.93)))
 (define *board-pickup-position* (new 'static 'vector :x 505282.56 :y -38912.0 :z -2533785.5 :w 1.0))
 
 (deftype stadium-board1-state (structure)
@@ -669,6 +675,7 @@
          (('pickup)
           (set! v0-0 #t)
           (set! (-> self board-picked-up) (the-as symbol v0-0))
+          (logior! (-> *game-info* features) (game-feature board))
           (stadium-board1-send-event! MP_EVENT_MISSION_STADIUM_BOARD1_BOARD_PICKED_UP 0)
           v0-0
           )
@@ -723,14 +730,27 @@
     )
   )
 
-(defun in-skate-arena? ((point vector))
+(defun skate-arena-radius ((point vector))
   (let ((axis-point (new 'stack-no-clear 'vector)))
     (set-vector! axis-point (fmax SKATE_ARENA_AXIS_MIN_X (fmin SKATE_ARENA_AXIS_MAX_X (-> point x))) 0.0 SKATE_ARENA_AXIS_Z 1.0)
-    (let ((radius (vector-vector-xz-distance point axis-point)))
-      (or (< radius SKATE_ARENA_INNER_RADIUS)
-          (and (< radius SKATE_ARENA_OUTER_RADIUS)
-               (< (-> point y) 0.0)
-               (< 0.0 (+ (vector-dot point *skate-gate-inner-plane*) (-> *skate-gate-inner-plane* w)))))))
+    (vector-vector-xz-distance point axis-point))
+  )
+
+(defun skate-gate-depth ((point vector))
+  (+ (vector-dot point *skate-gate-plane*) (-> *skate-gate-plane* w))
+  )
+
+(defun in-skate-arena? ((point vector) (entry-depth float))
+  (let ((radius (skate-arena-radius point)))
+    (or (< radius SKATE_ARENA_INNER_RADIUS)
+        (and (< radius SKATE_ARENA_OUTER_RADIUS)
+             (< (-> point y) 0.0)
+             (< entry-depth (skate-gate-depth point)))))
+  )
+
+(defun behind-skate-gate? ((point vector))
+  (and (>= (skate-arena-radius point) SKATE_ARENA_INNER_RADIUS)
+       (< (skate-gate-depth point) (- SKATE_GATE_THICKNESS)))
   )
 
 (defun skate-arena-player-pending? ((record mp-player-record) (context object))
@@ -739,7 +759,7 @@
          (= (-> record connection activity) (mp-player-activity in-game))
          (if (mp-player-record-dead-or-dying? record)
              (not (modifiers-disable-respawn?))
-             (not (in-skate-arena? (-> record transform position))))))
+             (not (in-skate-arena? (-> record transform position) SKATE_ARENA_ENTRY_DEPTH)))))
   )
 
 (defun skate-arena-awaiting-players? ()
@@ -751,7 +771,7 @@
 
 (defun skate-arena-local-player-ready? ()
   (and (not (mp-local-player-dead-or-spectating?))
-       (in-skate-arena? (target-pos 0)))
+       (in-skate-arena? (target-pos 0) SKATE_ARENA_ENTRY_DEPTH))
   )
 
 (defbehavior hold-board-pickup! hoverboard-training-manager ()
@@ -2060,12 +2080,30 @@
               :bounds (static-spherem 0 8 0 30)
               )
 
+(defbehavior block-gateway! skate-gate ()
+  (let ((corners (new 'stack-no-clear 'inline-array 'vector 2))
+        (gate-axis (vector-x-quaternion! (new 'stack-no-clear 'vector) (-> self root quat))))
+    (vector-copy! (-> corners 0) (-> self root trans))
+    (vector+float*! (-> corners 1) (-> corners 0) gate-axis SKATE_GATE_WIDTH)
+    (blocking-plane-spawn (the-as curve-control #f) corners SKATE_GATE_HEIGHT))
+  (none)
+  )
+
+(defbehavior gate-should-close? skate-gate ()
+  (and (logtest? (-> *game-info* features) (game-feature board))
+       (if (-> self onoff)
+           (in-skate-arena? (target-pos 0) SKATE_GATE_CLEARANCE)
+           (not (behind-skate-gate? (target-pos 0)))))
+  )
+
 (defstate idle (skate-gate)
   :virtual #t
   :event (behavior ((proc process) (argc int) (message symbol) (block event-message-block))
     (case message
       (('open)
        (remove-setting! 'minimap)
+       (when (not (-> self onoff))
+         (blocking-plane-destroy))
        (let ((v0-1 #t))
          (set! (-> self onoff) v0-1)
          v0-1
@@ -2073,6 +2111,8 @@
        )
       (('close)
        (set-setting! 'minimap 'clear 0.0 (minimap-flag minimap))
+       (when (-> self onoff)
+         (block-gateway!))
        (set! (-> self onoff) #f)
        #f
        )
@@ -2085,14 +2125,14 @@
     (until #f
       (if (-> self onoff)
           (ja :num! (seek! max 0.05))
-          (ja :num! (seek! 0.0 0.05))
+          (ja :num! (seek! 0.0 0.5))
           )
       (suspend)
       )
     #f
     )
   :post (behavior ()
-    (if (logtest? (-> *game-info* features) (game-feature board))
+    (if (gate-should-close?)
         (send-event self 'close)
         (send-event self 'open)
         )
@@ -2153,7 +2193,7 @@
   (send-event *target* 'reset-pickup 'trick-point)
   (ja-channel-push! 1 0)
   (cond
-    ((and (not (task-node-open? (game-task-node stadium-board1-training-judge)))
+    ((and (task-node-closed? (game-task-node stadium-board1-training-judge))
           (logtest? (-> *game-info* features) (game-feature board))
           )
      (let ((a0-15 (-> this skel root-channel 0)))
