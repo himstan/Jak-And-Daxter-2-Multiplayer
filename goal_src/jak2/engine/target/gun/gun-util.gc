@@ -934,7 +934,7 @@
           (s3-0 (-> this laser-dir))
           (f30-0 (rotate-y<-vector+vector (the-as vector (-> this laser-dir)) (-> this laser-dir 1)))
           )
-      (vector+float*! (-> s4-0 start-pos) s5-0 (the-as vector s3-0) -8192.0)
+      (set! (-> s4-0 start-pos quad) (-> s5-0 quad))
       (vector-float*! (-> s4-0 move-dist) (the-as vector s3-0) 163840.0)
       (let ((v1-13 s4-0))
         (set! (-> v1-13 radius) (-> this track-beam-size))
