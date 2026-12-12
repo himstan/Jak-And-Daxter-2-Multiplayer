@@ -51,6 +51,8 @@
 (defun start-run-restart! ()
   (set! *party-reset-pending?* #t)
   (reset-collected-pickups!)
+  (set! *gungame-red-intro-step* (the-as uint8 0))
+  (set! *gungame-yellow-intro-step* (the-as uint8 0))
   (when (and (mp-session-host?) (nonnull? *game-info*) (not (async-task-active? 'run-restart)))
     (run-async-task :tag 'run-restart :timeout RUN_RESTART_TIMEOUT_TICKS :poll run-restart-poll))
   (none))

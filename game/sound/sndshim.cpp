@@ -11,6 +11,10 @@
 
 std::unique_ptr<snd::Player> player;
 
+std::unique_lock<std::recursive_mutex> LockVoices() {
+  return player ? player->LockVoices() : std::unique_lock<std::recursive_mutex>();
+}
+
 void snd_StartSoundSystem() {
   player = std::make_unique<snd::Player>();
 
@@ -265,12 +269,14 @@ s32 snd_GetVoiceStatus(s32 voice) {
 }
 
 void snd_keyOnVoiceRaw(u32 core, u32 voice_id) {
+  const auto lock = LockVoices();
   if (voices[0]) {
     voices[0]->KeyOn();
   }
 }
 
 void snd_keyOffVoiceRaw(u32 core, u32 voice_id) {
+  const auto lock = LockVoices();
   if (voices[0]) {
     voices[0]->KeyOff();
   }

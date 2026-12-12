@@ -38,10 +38,12 @@ u32 sceSdGetAddr(u32 entry) {
   // u32 reg = entry & ~0x3f;
 
   // Only ever used for getting NAX
+  const auto lock = LockVoices();
   return voice->GetNax() << 1;
 }
 
 void sceSdSetSwitch(u32 entry, u32 value) {
+  const auto lock = LockVoices();
   u32 reg = entry & ~0x3f;
   u8 voice = 0;
   while (value) {
@@ -70,6 +72,7 @@ void sceSdSetAddr(u32 entry, u32 value) {
   if (!voice) {
     return;
   }
+  const auto lock = LockVoices();
   u32 reg = entry & ~0x3f;
 
   switch (reg) {
@@ -94,6 +97,7 @@ void sceSdSetParam(u32 entry, u32 value) {
   if (!voice) {
     return;
   }
+  const auto lock = LockVoices();
   u32 reg = entry & ~0x3f;
 
   switch (reg) {

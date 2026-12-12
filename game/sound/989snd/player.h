@@ -60,6 +60,7 @@ class Player {
   void ContinueAllSoundsInGroup(u8 group);
   void SetSoundVolPan(s32 sound_handle, s32 vol, s32 pan);
   void SubmitVoice(std::shared_ptr<Voice>& voice) { mSynth.AddVoice(voice); };
+  std::unique_lock<std::recursive_mutex> LockVoices() { return std::unique_lock(mTickLock); }
   void SetSoundPmod(s32 sound_handle, s32 mod);
   void InitCubeb();
   void DestroyCubeb();

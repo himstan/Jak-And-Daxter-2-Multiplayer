@@ -1,5 +1,6 @@
 #pragma once
 #include <memory>
+#include <mutex>
 
 #include "common/common_types.h"
 
@@ -22,6 +23,8 @@
 constexpr int kNVoices = 8;
 extern std::shared_ptr<snd::Voice> voices[kNVoices];
 extern u8 spu_memory[0x15160 * 10];
+
+std::unique_lock<std::recursive_mutex> LockVoices();
 
 using sceSdTransIntrHandler = int (*)(int, void*);
 
