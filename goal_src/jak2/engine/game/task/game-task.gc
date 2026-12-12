@@ -12334,7 +12334,7 @@
             :when-open #f
             :flags (game-task-node-flag save-on-life)
             :parent-node (new 'static 'array game-task-node 4
-              (game-task-node none)
+              (game-task-node mountain-lens-introduction)
               (game-task-node none)
               (game-task-node none)
               (game-task-node none)
@@ -12344,7 +12344,6 @@
             :borrow '()
             :open? #f
             :on-close #f
-            :description (text-id progress-missions-mountain-lens)
             )
           (new 'static 'game-task-node-info
             :level 'mountain
@@ -12353,7 +12352,7 @@
             :when-open #f
             :flags (game-task-node-flag save-on-life)
             :parent-node (new 'static 'array game-task-node 4
-              (game-task-node none)
+              (game-task-node mountain-lens-introduction)
               (game-task-node none)
               (game-task-node none)
               (game-task-node none)
@@ -12363,7 +12362,6 @@
             :borrow '()
             :open? #f
             :on-close #f
-            :description (text-id progress-missions-mountain-shard)
             )
           (new 'static 'game-task-node-info
             :level 'mountain
@@ -12372,7 +12370,7 @@
             :when-open #f
             :flags (game-task-node-flag save-on-life)
             :parent-node (new 'static 'array game-task-node 4
-              (game-task-node none)
+              (game-task-node mountain-lens-introduction)
               (game-task-node none)
               (game-task-node none)
               (game-task-node none)
@@ -12382,7 +12380,6 @@
             :borrow '()
             :open? #f
             :on-close #f
-            :description (text-id progress-missions-mountain-gear)
             )
           (new 'static 'game-task-node-info
             :level 'mountain
@@ -12391,7 +12388,7 @@
             :when-open #f
             :flags (game-task-node-flag save-on-life)
             :parent-node (new 'static 'array game-task-node 4
-              (game-task-node none)
+              (game-task-node mountain-lens-introduction)
               (game-task-node none)
               (game-task-node none)
               (game-task-node none)
@@ -12401,7 +12398,6 @@
             :borrow '()
             :open? #f
             :on-close #f
-            :description (text-id progress-missions-mountain-gear)
             )
           (new 'static 'game-task-node-info
             :level 'city
