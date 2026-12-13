@@ -1,3 +1,34 @@
+# 0.5.0
+-# Released 2026 December 13
+## Added
+- **Game Modifiers**
+  - **Ashelinked**: Links each player to the next one, just like in games such as Chained Together
+- **Game Rules**
+  - **Hoverless**: If enabled, no more hover glitch :(
+- **Stats in Credits**
+  - Some simple stats are shown at the end of each playthrough in the end-game credits
+## Changed
+- **Game Modifiers**
+  - **Die Together**: To be aligned with the pun naming, this was renamed to Krew Wipe
+- **Traffic**: Has been pretty much overhauled, whats noticeable is that handover of traffic between players should be seamless from now on, no more mass traffic despawn whenever an owner went far from you 
+- **Skin Editor**:
+  - Changed to HSB sliders
+  - Added the Gun and the JET-Board as editable now
+  - You can save and load up to 6 presets now.
+  - You can color Daxter's belly/marking separately now
+- **Stadium Skate Challenge**
+  - The board can only be picked up now after everyone has entered the stadium
+  - The door will close much faster as soon as the board is picked up
+## Fixed
+- Daxter's splat has been mapped so he no longer yells with Jak's voice
+- Cannot load in empty saves anymore in the Host menu
+- Other players will not be tweaking out while swimming anymore
+- Switching characters while swimming works now
+- Jak doesn't kick a Daxter off his shoulder if he hits a tube slide now
+- Gun lasers don't collide with the gun itself when Daxter holds them anymore
+- Tomb skipping works towards the Left Wing again
+- Passengers can use guns now in guard vehicles
+
 # 0.4.0
 -# Released 2026 November 30
 ## Added
