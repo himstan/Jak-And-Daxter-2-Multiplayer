@@ -101,6 +101,7 @@
 (defun tomb-relay-tasks! ()
   (when (and (mp-session-client?)
              (mp-session-in-game?)
+             (not *task-reopen-pending?*)
              (nonnull? *game-info* *mp-world-state*)
              (time-elapsed? *tomb-task-relay-time* (seconds 1)))
     (set! *tomb-task-relay-time* (current-time))

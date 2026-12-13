@@ -13,6 +13,8 @@
 (define-perm *mp-scene-coordinator-finalized-time* time-frame (the-as time-frame 0))
 (define-perm *mp-scene-vote-text* string (new 'global 'string 64 ""))
 
+(defconstant SCENE_LATCH_STATE_MARGIN 3)
+
 (defun mp-scene-player-bit ((player-slot uint))
   (if (mp-player-slot-valid? player-slot) (the-as uint (ash 1 player-slot)) (the uint 0)))
 
@@ -152,6 +154,12 @@
     (set! *mp-scene-coordinator-entered-mask* (logior *mp-scene-coordinator-entered-mask* player-bit))
     #t))
 
+(defun scene-latch-remote-player! ((record mp-player-record))
+  (set! (-> record action scene-latched?) (the uint8 1))
+  (set! (-> record action last-replayed-sequence)
+        (+ (-> record connection latest-state-sequence) SCENE_LATCH_STATE_MARGIN))
+  (none))
+
 (defun mp-scene-coordinator-note-remote-start! ((player-slot uint) (scene-name string))
   (let ((record (mp-player-record-by-slot player-slot)))
     (when (or (not (mp-scene-remote-player-record-connected? record))
@@ -159,8 +167,7 @@
       (return #f))
     (set! *mp-scene-coordinator-entered-mask*
           (logior *mp-scene-coordinator-entered-mask* (mp-scene-player-bit player-slot)))
-    (set! (-> record action scene-latched?) (the uint8 1))
-    (set! (-> record action last-replayed-sequence) (-> record connection latest-state-sequence))
+    (scene-latch-remote-player! record)
     #t))
 
 (defun mp-scene-coordinator-note-vote! ((player-slot uint) (scene-name string))
@@ -175,8 +182,7 @@
       (set! *mp-scene-coordinator-entered-mask* (logior *mp-scene-coordinator-entered-mask* player-bit))
       (set! *mp-scene-coordinator-vote-mask* (logior *mp-scene-coordinator-vote-mask* player-bit))
       (when (!= player-slot (mp-local-player-slot))
-        (set! (-> record action scene-latched?) (the uint8 1))
-        (set! (-> record action last-replayed-sequence) (-> record connection latest-state-sequence)))
+        (scene-latch-remote-player! record))
       new-vote?)))
 
 (defun mp-scene-coordinator-note-local-vote! ((scene-name string))

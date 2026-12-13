@@ -16,6 +16,8 @@
     (log 'debug "[MP-TaskSync] Cleared atoll battle settings after remote task close.~%"))
   (none))
 
+(define *task-reopen-pending?* #f)
+
 (define *client-closable-task-nodes*
   (new 'static 'boxed-array :type uint16
     (game-task-node city-oracle-level0-training)
