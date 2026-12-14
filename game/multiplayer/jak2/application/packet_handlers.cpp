@@ -337,8 +337,9 @@ std::vector<core::PlayerSlot> Jak2Adapter::traffic_subscribers(
     const core::PlayerSlot source,
     const platform::SessionSnapshot& session) const {
   std::vector<core::PlayerSlot> targets;
-  const auto& [revision, assignments] = state_.traffic().authority();
-  if (source >= core::kMaxPlayers || revision == 0)
+  const auto& authority = state_.traffic().authority();
+  const auto& assignments = authority.assignments;
+  if (source >= core::kMaxPlayers || authority.revision == 0)
     return targets;
   const auto bit = [](const core::PlayerSlot player_slot) -> uint8_t {
     return player_slot < core::kMaxPlayers ? static_cast<uint8_t>(1u << player_slot) : 0;

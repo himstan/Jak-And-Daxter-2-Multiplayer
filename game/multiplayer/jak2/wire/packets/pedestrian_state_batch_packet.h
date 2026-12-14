@@ -2,7 +2,6 @@
 
 #include <array>
 #include <cmath>
-#include <ranges>
 #include <vector>
 
 #include "game/multiplayer/jak2/core/multiplayer_types.h"
@@ -115,9 +114,9 @@ bool serialize_fields(Stream& stream, PacketT&& packet) {
   }
   uint8_t count = static_cast<uint8_t>(packet.pedestrians.size());
   auto anchor = platform::wire::make_position_anchor(
-      packet.pedestrians |
-      std::views::filter([](const auto& pedestrian) { return !pedestrian.predicted; }) |
-      std::views::transform(&PedestrianStateRecord::position));
+      packet.pedestrians, [](const PedestrianStateRecord& pedestrian) {
+        return pedestrian.predicted ? nullptr : &pedestrian.position;
+      });
   if (!platform::wire::serialize_u32(stream, packet.sample_time_ms) ||
       !platform::wire::serialize_u8(stream, count) ||
       !platform::wire::serialize_u8(stream, packet.level_id) ||

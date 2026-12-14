@@ -113,7 +113,7 @@ TEST(PlatformSerialization, AscendingIdsAndAnchoredPositionsRoundTrip) {
                                        0xffffffffu};
   const std::array<std::array<float, 3>, 2> positions = {
       {{-4096.0f, 50.0f, 123456.0f}, {4096.0f, 50.0f, 123520.0f}}};
-  auto anchor = make_position_anchor(positions);
+  auto anchor = make_position_anchor(positions, [](const auto& position) { return &position; });
   EXPECT_EQ(anchor.width[1], 0u);
   std::array<uint8_t, 64> bytes = {};
   serialize::WriteStream writer(bytes.data(), bytes.size());

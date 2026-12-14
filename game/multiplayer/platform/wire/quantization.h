@@ -182,15 +182,18 @@ struct PositionAnchor {
   std::array<uint32_t, 3> width = {};
 };
 
-template <typename Positions>
-PositionAnchor make_position_anchor(Positions&& positions) {
+template <typename Items, typename Position>
+PositionAnchor make_position_anchor(const Items& items, Position position_of) {
   PositionAnchor anchor;
   for (size_t axis = 0; axis < anchor.step.size(); ++axis) {
     int32_t low = kPositionSteps;
     int32_t high = 0;
-    for (const std::array<float, 3>& position : positions) {
-      low = std::min(low, position_step(position[axis]));
-      high = std::max(high, position_step(position[axis]));
+    for (const auto& item : items) {
+      const std::array<float, 3>* position = position_of(item);
+      if (!position)
+        continue;
+      low = std::min(low, position_step((*position)[axis]));
+      high = std::max(high, position_step((*position)[axis]));
     }
     if (low > high)
       continue;

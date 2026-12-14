@@ -2,7 +2,6 @@
 
 #include <algorithm>
 #include <array>
-#include <ranges>
 #include <vector>
 
 #include "game/multiplayer/jak2/core/multiplayer_types.h"
@@ -103,9 +102,10 @@ bool serialize_fields(Stream& stream, PacketT&& packet) {
     return false;
   }
   uint8_t count = static_cast<uint8_t>(packet.vehicles.size());
-  auto anchor = platform::wire::make_position_anchor(
-      packet.vehicles | std::views::filter([](const auto& vehicle) { return !vehicle.predicted; }) |
-      std::views::transform(&VehicleStateRecord::position));
+  auto anchor =
+      platform::wire::make_position_anchor(packet.vehicles, [](const VehicleStateRecord& vehicle) {
+        return vehicle.predicted ? nullptr : &vehicle.position;
+      });
   if (!platform::wire::serialize_u32(stream, packet.sample_time_ms) ||
       !platform::wire::serialize_uint_bits(stream, count, 7) ||
       !platform::wire::serialize_u8(stream, packet.level_id) ||
