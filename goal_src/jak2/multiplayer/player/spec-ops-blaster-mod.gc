@@ -132,7 +132,7 @@
   (let ((falloff (if (mp-local-projectile-owner? shot)
                      1.0
                      (lerp-scale 1.0 0.0 (vector-vector-distance (math-camera-pos) (-> shot root trans)) (meters 10) (meters 80)))))
-    (the int (fmin 100.0 (* 160.0 falloff (square (-> *setting-control* user-current sfx-volume)))))))
+    (the int (+ 0.5 (* 10.0 falloff (-> *setting-control* user-current sfx-volume))))))
 
 (defun play-spec-ops-blaster-mod-shot-sound! ((shot process-drawable))
   (let ((volume (spec-ops-blaster-mod-shot-volume shot)))
