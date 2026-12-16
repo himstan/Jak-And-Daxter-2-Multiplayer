@@ -1627,7 +1627,7 @@
   (if (want-to-board?)
       (send-event self 'change-mode 'board #f)
       )
-  (when (!= (not (-> *setting-control* user-current mirror)) (not (-> self mirror)))
+  (when (!= (not (and (-> *setting-control* user-current mirror) (not (mp-target-daxter? self)))) (not (-> self mirror)))
     (cond
       ((-> self mirror)
        (deactivate (-> self mirror 0))
