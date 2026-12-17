@@ -1214,3 +1214,100 @@
   0
   (none)
   )
+
+(defmethod draw ((this hud-homing-beacon))
+  (set-hud-piece-position! (-> this sprites 0) (the int (+ 457.0 (* 130.0 (-> this offset)))) 160)
+  (set! (-> this sprites 0 scale-x) 1.0)
+  (set! (-> this sprites 0 scale-y) 1.0)
+  (set! (-> this sprites 0 flags) (the-as uint 4))
+  (set! (-> this strings 0 scale) 0.5)
+  (set! (-> this strings 0 flags) (font-flags kerning middle large))
+  (format (clear (-> this strings 0 text)) "~D" (-> this values 0 current))
+  (set-as-offset-from! (the-as hud-sprite (-> this strings 0 pos)) (-> this sprites 0 pos) -16 60)
+  ((method-of-type hud draw) this)
+  0
+  (none)
+  )
+
+(defmethod update-values ((this hud-homing-beacon))
+  (set! (-> this values 0 target) (the int (-> *game-info* counter)))
+  ((method-of-type hud update-values) this)
+  0
+  (none)
+  )
+
+(defmethod init-callback ((this hud-homing-beacon))
+  (set! (-> this level) (level-get *level* 'lbbush))
+  (set! (-> this gui-id)
+        (add-process *gui-control* this (gui-channel hud-middle-right) (gui-action hidden) (-> this name) 81920.0 0)
+        )
+  (logior! (-> this flags) (hud-flags show))
+  (set! (-> this sprites 0 tex) (lookup-texture-by-id (new 'static 'texture-id :page #xd89)))
+  (alloc-string-if-needed this 0)
+  0
+  (none)
+  )
+
+(defmethod draw ((this hud-dark-eco-pickup))
+  (set-hud-piece-position! (-> this sprites 0) (the int (+ 457.0 (* 130.0 (-> this offset)))) 180)
+  (set! (-> this sprites 0 scale-x) 1.0)
+  (set! (-> this sprites 0 scale-y) 1.0)
+  (set! (-> this sprites 0 flags) (the-as uint 4))
+  (set! (-> this strings 0 flags) (font-flags kerning middle large))
+  (set! (-> this strings 0 scale) 0.5)
+  (format (clear (-> this strings 0 text)) "~D" (-> this values 0 current))
+  (set-as-offset-from! (the-as hud-sprite (-> this strings 0 pos)) (-> this sprites 0 pos) -16 26)
+  ((method-of-type hud draw) this)
+  0
+  (none)
+  )
+
+(defmethod update-values ((this hud-dark-eco-pickup))
+  (set! (-> this values 0 target) (the int (-> *game-info* counter)))
+  ((method-of-type hud update-values) this)
+  0
+  (none)
+  )
+
+(defmethod init-callback ((this hud-dark-eco-pickup))
+  (set! (-> this gui-id)
+        (add-process *gui-control* this (gui-channel hud-middle-right) (gui-action hidden) (-> this name) 81920.0 0)
+        )
+  (logior! (-> this flags) (hud-flags show))
+  (set! (-> this sprites 0 tex) (get-texture hud-darkeco-pickup-01 level-default-minimap))
+  (alloc-string-if-needed this 0)
+  0
+  (none)
+  )
+
+(defmethod draw ((this hud-green-eco-pickup))
+  (set-hud-piece-position! (-> this sprites 0) (the int (+ 457.0 (* 130.0 (-> this offset)))) 180)
+  (set! (-> this sprites 0 scale-x) 1.0)
+  (set! (-> this sprites 0 scale-y) 1.0)
+  (set! (-> this sprites 0 flags) (the-as uint 4))
+  (set! (-> this strings 0 flags) (font-flags kerning middle large))
+  (set! (-> this strings 0 scale) 0.5)
+  (format (clear (-> this strings 0 text)) "~D" (-> this values 0 current))
+  (set-as-offset-from! (the-as hud-sprite (-> this strings 0 pos)) (-> this sprites 0 pos) -16 26)
+  ((method-of-type hud draw) this)
+  0
+  (none)
+  )
+
+(defmethod update-values ((this hud-green-eco-pickup))
+  (set! (-> this values 0 target) (the int (-> *game-info* counter)))
+  ((method-of-type hud update-values) this)
+  0
+  (none)
+  )
+
+(defmethod init-callback ((this hud-green-eco-pickup))
+  (set! (-> this gui-id)
+        (add-process *gui-control* this (gui-channel hud-middle-right) (gui-action hidden) (-> this name) 81920.0 0)
+        )
+  (logior! (-> this flags) (hud-flags show))
+  (set! (-> this sprites 0 tex) (get-texture hud-green-eco-pickup-01 level-default-minimap))
+  (alloc-string-if-needed this 0)
+  0
+  (none)
+  )
