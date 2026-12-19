@@ -686,6 +686,8 @@
 
 (defun mp-spectate-update-overlay! ((manager mp-spectate-manager) (record mp-player-record))
   (when (and manager (nonzero? manager) (mp-spectate-overlay-process manager))
+    (dolist (name '(hud-health hud-dark-eco-symbol hud-map hud-timer hud-big-score hud-progress))
+      (hide-hud-quick (the-as symbol (car name))))
     (when (and record (nonzero? record))
       (mp-overlay-layout-set-integer! (-> manager overlay)
                                       manager
