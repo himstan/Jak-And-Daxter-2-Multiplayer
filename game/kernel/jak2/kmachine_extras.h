@@ -65,6 +65,10 @@ struct DiscordInfo {
   float percent_completed;  // float
   u32 focus_status;         // uint32
   u32 task;                 // string
+  u32 mode;                 // string, #f outside a multiplayer session
+  u32 lobby;                // symbol - bool
+  u8 party_size;
+  u8 party_max;
 };
 
 enum class FocusStatus : u32 {

@@ -13,12 +13,26 @@
 #include "game/kernel/common/Symbol4.h"
 #include "game/kernel/common/kmachine.h"
 #include "game/kernel/common/kscheme.h"
+#include "game/multiplayer/jak2/api/multiplayer_api.h"
 #include "game/overlord/jak2/iso.h"
 
 namespace kmachine_extras {
 using namespace jak2;
 
 AutoSplitterBlock g_auto_splitter_block_jak2;
+
+static std::string game_text_to_utf8(u32 game_string) {
+  // convert encodings
+  std::string text = get_font_bank(GameTextVersion::JAK2)
+                         ->convert_game_to_utf8(Ptr<String>(game_string).c()->data());
+
+  // get rid of special encodings like <COLOR_WHITE>
+  std::regex r("<.*?>");
+  while (std::regex_search(text, r)) {
+    text = std::regex_replace(text, r, "");
+  }
+  return text;
+}
 
 void update_discord_rpc(u32 discord_info) {
   if (gDiscordRpcEnabled) {
@@ -33,15 +47,7 @@ void update_discord_rpc(u32 discord_info) {
       // Get the data from GOAL
       int orbs = (int)info->orb_count;
       int gems = (int)info->gem_count;
-      // convert encodings
-      std::string status = get_font_bank(GameTextVersion::JAK2)
-                               ->convert_game_to_utf8(Ptr<String>(info->status).c()->data());
-
-      // get rid of special encodings like <COLOR_WHITE>
-      std::regex r("<.*?>");
-      while (std::regex_search(status, r)) {
-        status = std::regex_replace(status, r, "");
-      }
+      std::string status = game_text_to_utf8(info->status);
 
       char* level = Ptr<String>(info->level).c()->data();
       auto cutscene = Ptr<Symbol4<u32>>(info->cutscene)->value();
@@ -122,10 +128,23 @@ void update_discord_rpc(u32 discord_info) {
       }
       rpc.smallImageKey = small_image_key;
       rpc.smallImageText = small_image_text;
+      std::string party_id;
+      if (info->mode != offset_of_s7()) {
+        std::string mode = game_text_to_utf8(info->mode);
+        if (info->lobby != offset_of_s7()) {
+          status = "Lobby";
+        } else {
+          mode = fmt::format("{} | {}", mode, state);
+        }
+        strncpy(state, mode.c_str(), sizeof(state) - 1);
+        state[sizeof(state) - 1] = '\0';
+        rpc.partySize = info->party_size;
+        rpc.partyMax = info->party_max;
+        party_id = discord_party_id();
+        rpc.partyId = party_id.c_str();
+      }
       rpc.startTimestamp = gStartTime;
       rpc.details = status.c_str();
-      rpc.partySize = 0;
-      rpc.partyMax = 0;
       Discord_UpdatePresence(&rpc);
     }
   } else {

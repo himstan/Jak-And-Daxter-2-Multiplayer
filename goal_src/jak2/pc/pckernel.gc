@@ -10,6 +10,7 @@
 
 (define-extern get-active-mission-description (function discord-info string))
 (define-extern speedrun-mode? (function symbol))
+(define-extern session-player-count (function int))
 
 
 
@@ -391,6 +392,15 @@
   "are we in an actual cutscene and should letterbox the view?"
   (and (!= #f *scene-player*) (nonzero? movie?) (movie?)))
 
+(defun set-discord-session-info! ((info discord-info))
+  (set! (-> info mode) #f)
+  (when (and (mp-session-connected?) (nonnull? *game-mode*))
+    (set! (-> info mode) (lookup-text! *common-text* (-> *game-mode* category name) #f))
+    (set! (-> info lobby?) (not (mp-session-in-game?)))
+    (set! (-> info party-size) (session-player-count))
+    (set! (-> info party-max) (pc-multi-get-session-player-limit)))
+  (none))
+
 (defmethod update-discord-rpc ((obj pc-settings-jak2))
   "update discord rpc module"
   (let ((info (new 'stack 'discord-info)))
@@ -414,6 +424,7 @@
     (set! (-> info time-of-day) (-> *time-of-day-context* time))
     (set! (-> info percent-complete) (calculate-percentage *game-info*))
     (set! (-> info focus-status) (if *target* (-> *target* focus-status) 0))
+    (set-discord-session-info! info)
     ;; TODO - update to new with-profiler syntax
     (pc-discord-rpc-update info)
     )

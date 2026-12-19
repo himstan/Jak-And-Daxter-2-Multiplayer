@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "common/log/log.h"
+#include "common/util/fnv.h"
 #include "common/versions/versions.h"
 
 #include "game/external/steam/steam_client.h"
@@ -308,6 +309,17 @@ static int pc_multi_exchange_state(const u32 state_ptr) {
 
 void pc_multi_disconnect() {
   runtime().enqueue<multiplayer::platform::DisconnectSessionCommand>();
+}
+
+std::string discord_party_id() {
+  const auto snapshot = runtime().snapshot();
+  const auto& players = snapshot.session.players;
+  const auto host = std::ranges::find(players, snapshot.session.state.host_player_slot,
+                                      &multiplayer::platform::PlayerProfile::player_slot);
+  if (host == players.end())
+    return {};
+  const auto& id = host->player_id.bytes;
+  return fmt::format("{:016x}", fnv64(id.data(), id.size()));
 }
 
 static void pc_multi_setup_host(const u32 player_limit) {
