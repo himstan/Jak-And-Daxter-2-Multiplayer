@@ -382,6 +382,9 @@
   (the symbol (or (< (- (-> player clock frame-counter) (-> player control last-time-on-surface)) CHAIN_GROUND_GRACE)
                   (focus-test? player edge-grab pole on-water))))
 
+(defun chain-anchored? ((slot int))
+  (the symbol (or (logtest? (chain-player-flags slot) (chain-flag grounded)) (< 1.0 (chain-player-weight slot)))))
+
 (defun chain-hanging? ((slot int))
   (let ((direction (new 'stack-no-clear 'vector)))
     (do-chain-links-of slot (link from-end? index)
@@ -581,7 +584,7 @@
     (do-chain-links-of local-slot (link from-end? index)
       (when (chain-link-taut? link)
         (chain-pull-direction! direction link from-end?)
-        (if (zero? (-> link pivot-count))
+        (if (and (zero? (-> link pivot-count)) (chain-anchored? (chain-other-slot link from-end?)))
           (vector-! relative velocity (if from-end? (-> link to-vel) (-> link from-vel)))
           (vector-copy! relative velocity))
         (let ((inward (vector-dot relative direction)))
