@@ -246,8 +246,9 @@
     (return event))
   (the-as mp-fort-missile-target-event #f))
 
-(defun mp-event-build-stadium-board! ((event mp-stadium-board1-event) (event-type uint) (score int))
+(defun mp-event-build-stadium-board! ((event mp-stadium-board1-event) (event-type uint) (score int) (start-time time-frame))
   (when (and (nonnull? event) (mp-event-prepare! event event-type))
+    (set! (-> event payload start-time) start-time)
     (set! (-> event payload score) (the-as int32 score))
     (return event))
   (the-as mp-stadium-board1-event #f))

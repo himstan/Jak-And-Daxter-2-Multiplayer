@@ -117,9 +117,9 @@
     (mp-event-enqueue! (mp-event-build-fort-missile-target! event target-index)))
   (none))
 
-(defun mp-event-enqueue-stadium-board! ((event-type uint) (score int))
+(defun mp-event-enqueue-stadium-board! ((event-type uint) (score int) (start-time time-frame))
   (let ((event (new 'stack-no-clear 'mp-stadium-board1-event)))
-    (mp-event-enqueue! (mp-event-build-stadium-board! event event-type score)))
+    (mp-event-enqueue! (mp-event-build-stadium-board! event event-type score start-time)))
   (none))
 
 (defun mp-event-enqueue-palace-squid! ((details mp-palace-squid-build-data))

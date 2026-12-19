@@ -382,6 +382,7 @@
    (beep-time   time-frame)
    (hud-timer   handle)
    (mp-remote-start? symbol)
+   (mp-start-elapsed time-frame)
    (score       uint8)
    )
   (:state-methods
@@ -466,6 +467,7 @@
            )
          (when (and s4-0 (begin (send-event s5-2 'change-mode 'board #f) (focus-test? s5-2 board)))
             (set! (-> self mp-remote-start?) #f)
+            (set! (-> self mp-start-elapsed) 0)
             (change-parent self (ppointer->process s4-0))
             (try-update-focus (-> self focus) s5-2)
             ;; og:preserve-this pc port trick tracker
@@ -484,6 +486,8 @@
        (let ((source-record (the-as mp-player-record (-> block param 0)))
              (local-target (the-as process-focusable *target*)))
          (set! (-> self mp-remote-start?) #t)
+         (set! (-> self mp-start-elapsed)
+               (max 0 (min (the-as time-frame (-> block param 1)) (+ (-> self total-time) -1))))
          (mp-teleport-local-target-to-player! source-record #f)
          (when (and local-target (nonzero? local-target))
            (let ((cam (process-spawn camera-remote
@@ -526,8 +530,8 @@
 (defstate enter (judge)
   :virtual #t
   :enter (behavior ()
-    (set! (-> self start-time) (-> *display* game-clock frame-counter))
-    (send-event *target* 'get-pickup (pickup-type trick-judge) (the float (-> self total-time)))
+    (set! (-> self start-time) (- (-> *display* game-clock frame-counter) (-> self mp-start-elapsed)))
+    (send-event *target* 'get-pickup (pickup-type trick-judge) (the float (- (-> self total-time) (-> self mp-start-elapsed))))
     (sound-play "judge-start")
     (set! (-> self hud-timer) (ppointer->handle (process-spawn hud-timer :init hud-init-by-other :to self)))
     )
@@ -595,6 +599,7 @@
   (set! (-> this base-trans quad) (-> this root trans quad))
   (set! (-> this total-time) (seconds 90))
   (set! (-> this mp-remote-start?) #f)
+  (set! (-> this mp-start-elapsed) 0)
   (go (method-of-object this wait))
   (none)
   )
@@ -611,6 +616,7 @@
   (set! (-> self base-trans quad) (-> self root trans quad))
   (set! (-> self total-time) (seconds 90))
   (set! (-> self mp-remote-start?) #f)
+  (set! (-> self mp-start-elapsed) 0)
   (go-virtual wait)
   (none)
   )

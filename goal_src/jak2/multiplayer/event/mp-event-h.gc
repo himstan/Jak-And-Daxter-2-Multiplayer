@@ -531,7 +531,8 @@
   :size-assert 80)
 
 (deftype mp-stadium-board1-event-data (structure)
-  ((score int32)))
+  ((start-time time-frame)
+   (score      int32)))
 
 (deftype mp-stadium-board1-event (mp-event)
   ((payload mp-stadium-board1-event-data :inline :overlay-at (-> data 0)))

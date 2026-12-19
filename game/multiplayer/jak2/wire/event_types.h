@@ -11,7 +11,7 @@ struct EventDescriptor {
   uint8_t payload_size;
 };
 
-inline constexpr std::array<EventDescriptor, 79> kEvents = {{
+inline constexpr std::array<EventDescriptor, 80> kEvents = {{
     {1, "ORB", 12},
     {2, "GEM", 12},
     {3, "BREAK", 4},
@@ -54,10 +54,10 @@ inline constexpr std::array<EventDescriptor, 79> kEvents = {{
     {40, "MISSION_FAILED_RETRY_NO", 0},
     {41, "MISSION_FORTRESS_ROBOTANK_TRIGGER", 52},
     {44, "MISSION_GUNGAME_TARGET_BROKEN", 8},
-    {47, "MISSION_STADIUM_BOARD1_CHALLENGE_START", 4},
-    {48, "MISSION_STADIUM_BOARD1_SCORE_UPDATE", 4},
-    {49, "MISSION_STADIUM_BOARD1_CHALLENGE_END", 4},
-    {50, "MISSION_STADIUM_BOARD1_BOARD_PICKED_UP", 4},
+    {47, "MISSION_STADIUM_BOARD1_CHALLENGE_START", 12},
+    {48, "MISSION_STADIUM_BOARD1_SCORE_UPDATE", 12},
+    {49, "MISSION_STADIUM_BOARD1_CHALLENGE_END", 12},
+    {50, "MISSION_STADIUM_BOARD1_BOARD_PICKED_UP", 12},
     {51, "MISSION_KREW_COLLECTION_PICKUP", 1},
     {52, "MISSION_PASSENGER_STATE", 22},
     {53, "MISSION_CITY_POWER_TURRET_STATE", 18},
@@ -91,6 +91,7 @@ inline constexpr std::array<EventDescriptor, 79> kEvents = {{
     {81, "MECH_BLOCK_GRAB", 32},
     {82, "CREDITS_STAT", 26},
     {83, "PLAY_STAT", 2},
+    {84, "MISSION_STADIUM_BOARD1_SYNC_REQUEST", 12},
 }};
 
 inline const EventDescriptor* event_descriptor(uint8_t id) {

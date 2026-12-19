@@ -22,7 +22,7 @@
 (define-extern mp-event-enqueue-mtn-plat-shoot! (function uint vector none))
 (define-extern mp-event-enqueue-mtn-dice! (function uint int vector vector none))
 (define-extern mp-event-enqueue-fort-missile-target! (function uint none))
-(define-extern mp-event-enqueue-stadium-board! (function uint int none))
+(define-extern mp-event-enqueue-stadium-board! (function uint int time-frame none))
 (define-extern mp-event-enqueue-palace-squid! (function mp-palace-squid-build-data none))
 (define-extern mp-event-enqueue-widow-spydroid! (function uint int vector quaternion vector none))
 (define-extern mp-event-enqueue-widow-bomb! (function int vector none))
