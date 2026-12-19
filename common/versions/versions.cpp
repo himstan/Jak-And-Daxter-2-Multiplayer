@@ -43,7 +43,7 @@ std::string version_to_game_name_external(GameVersion v) {
     case GameVersion::Jak1:
       return "Jak 1";
     case GameVersion::Jak2:
-      return "Jak 2";
+      return "Jak & Daxter II Multiplayer";
     case GameVersion::Jak3:
       return "Jak 3";
     case GameVersion::JakX:
