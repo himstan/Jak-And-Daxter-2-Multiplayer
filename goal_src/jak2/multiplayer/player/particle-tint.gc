@@ -43,15 +43,15 @@
   (set! (-> spec random-multf) (-> source random-multf))
   (none))
 
-(defun tint-particle-channel! ((part int) (index int) (primary int) (channel int) (weight float))
+(defun tint-particle-channel! ((part int) (index int) (primary int) (channel int) (weight float) (white-core? symbol))
   (let ((main (particle-tint-saved index primary))
         (white (particle-tint-saved index (if (zero? primary) 1 0)))
         (fade (particle-tint-spec part (+ channel PARTICLE_TINT_CHANNELS)))
         (vanilla-fade (particle-tint-saved index (+ channel PARTICLE_TINT_CHANNELS))))
     (set-particle-tint-value! (particle-tint-spec part channel)
                               main
-                              (lerp (-> white initial-valuef) (-> main initial-valuef) weight)
-                              (lerp (-> white random-rangef) (-> main random-rangef) weight))
+                              (lerp (if white-core? (-> white initial-valuef) 0.0) (-> main initial-valuef) weight)
+                              (lerp (if white-core? (-> white random-rangef) 0.0) (-> main random-rangef) weight))
     (when (and fade (!= channel primary) (= (-> vanilla-fade flags) (sp-flag float)))
       (set-particle-tint-value! fade
                                 vanilla-fade
@@ -59,12 +59,12 @@
                                 (* (-> vanilla-fade random-rangef) (- 1.0 weight)))))
   (none))
 
-(defun tint-particles! ((parts (array int32)) (primary int) (color uint) (strength float))
+(defun tint-particles! ((parts (array int32)) (primary int) (color uint) (strength float) (white-core? symbol))
   (copy-particle-tint-specs! parts #t)
   (set! *tinted-particles* parts)
   (dotimes (index (-> parts length))
     (dotimes (channel PARTICLE_TINT_CHANNELS)
-      (tint-particle-channel! (-> parts index) index primary channel (particle-tint-weight color strength primary channel))))
+      (tint-particle-channel! (-> parts index) index primary channel (particle-tint-weight color strength primary channel) white-core?)))
   (none))
 
 (defun restore-tinted-particles! ()

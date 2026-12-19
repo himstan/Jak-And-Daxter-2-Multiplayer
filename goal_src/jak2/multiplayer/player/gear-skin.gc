@@ -49,9 +49,9 @@
 (defun draw-skin-tinted? ((draw draw-control) (group mp-player-skin-group))
   (and (nonnull? draw) (< 0.0 (-> draw pc-player-tint-strengths group))))
 
-(defun tint-draw-particles! ((draw draw-control) (group mp-player-skin-group) (parts (array int32)) (primary int))
+(defun tint-draw-particles! ((draw draw-control) (group mp-player-skin-group) (parts (array int32)) (primary int) (white-core? symbol))
   (when (draw-skin-tinted? draw group)
-    (tint-particles! parts primary (-> draw pc-player-tint-colors group) (-> draw pc-player-tint-strengths group)))
+    (tint-particles! parts primary (-> draw pc-player-tint-colors group) (-> draw pc-player-tint-strengths group) white-core?))
   (none))
 
 (defun gun-draw ((gun gun-info))
@@ -73,7 +73,7 @@
   (let ((draw (gun-draw gun)))
     (when (draw-skin-tinted? draw (mp-player-skin-group gun-laser))
       (tint-laser-sight-beam! draw)
-      (tint-draw-particles! draw (mp-player-skin-group gun-laser) *laser-sight-glow-parts* 0)))
+      (tint-draw-particles! draw (mp-player-skin-group gun-laser) *laser-sight-glow-parts* 0 #t)))
   (none))
 
 (defun laser-sight-beam-part ((gun gun-info))
@@ -82,12 +82,12 @@
                           VANILLA_LASER_SIGHT_BEAM_PART)))
 
 (defun tint-board-hover! ((player target))
-  (tint-draw-particles! (-> player draw) (mp-player-skin-group board-glow) *board-hover-parts* 2))
+  (tint-draw-particles! (-> player draw) (mp-player-skin-group board-glow) *board-hover-parts* 2 #f))
 
 (defun spawn-tinted-board-spin-attack ((tracker part-tracker))
   (let ((player (as-type (handle->process (-> tracker target)) process-drawable)))
     (when (and player (nonzero? (-> player node-list)))
-      (tint-draw-particles! (-> player draw) (mp-player-skin-group board-glow) *board-spin-attack-parts* 2)
+      (tint-draw-particles! (-> player draw) (mp-player-skin-group board-glow) *board-spin-attack-parts* 2 #f)
       (spawn-with-cspace (-> tracker part) (-> player node-list data (-> tracker target-joint)))
       (restore-tinted-particles!)))
   (set! (-> tracker callback) #f)
