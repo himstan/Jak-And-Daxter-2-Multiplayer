@@ -369,6 +369,10 @@ TEST(Jak2GoalBridge, NativeEventDefinitionsMatchEveryGoalIdAndPayloadSize) {
   EXPECT_EQ(types.try_enum_lookup("game-task")->entries().at("max"),
             multiplayer::jak2::core::kGameTaskCount);
   load_types("multiplayer/data/mp-world-h.gc", "debug-permission");
+  load_types("multiplayer/data/mp-world-h.gc", "speedrun-session");
+  load_types("engine/game/settings-h.gc", "game-feature");
+  load_types("engine/game/game-info-h.gc", "game-secrets");
+  load_types("pc/pckernel-impl.gc", "pc-cheats");
   load_types("multiplayer/data/mp-world-h.gc", "mp-world-sync-state");
   EXPECT_EQ(types.lookup_type("mp-world-sync-state")->get_size_in_memory(),
             sizeof(MPWorldSyncStateGOAL));
@@ -384,6 +388,15 @@ TEST(Jak2GoalBridge, NativeEventDefinitionsMatchEveryGoalIdAndPayloadSize) {
             offsetof(MPWorldSyncStateGOAL, debug_permissions));
   EXPECT_EQ(types.lookup_field_info("mp-world-sync-state", "hoverless").field.offset(),
             offsetof(MPWorldSyncStateGOAL, hoverless));
+  for (const auto& [field, offset] : std::initializer_list<std::pair<const char*, size_t>>{
+           {"speedrun", offsetof(MPWorldSyncStateGOAL, speedrun)},
+           {"speedrun-secrets", offsetof(MPWorldSyncStateGOAL, speedrun_secrets)},
+           {"speedrun-features", offsetof(MPWorldSyncStateGOAL, speedrun_features)},
+           {"speedrun-forbidden", offsetof(MPWorldSyncStateGOAL, speedrun_forbidden)},
+           {"speedrun-cheats", offsetof(MPWorldSyncStateGOAL, speedrun_cheats)},
+           {"speedrun-name", offsetof(MPWorldSyncStateGOAL, speedrun_name)}}) {
+    EXPECT_EQ(types.lookup_field_info("mp-world-sync-state", field).field.offset(), offset);
+  }
   const auto& permissions = types.try_enum_lookup("debug-permission")->entries();
   EXPECT_EQ((1u << permissions.size()) - 1u,
             static_cast<unsigned>(multiplayer::jak2::core::kDebugPermissionMask));
@@ -588,12 +601,12 @@ TEST(Jak2GoalBridge, DirectionalAggregateHasCanonicalCompactAbi) {
   EXPECT_EQ(sizeof(MPReplicationPedestrianStateGOAL), 60u);
   EXPECT_EQ(sizeof(MPReplicationTrafficSetGOAL), 13520u);
   EXPECT_EQ(sizeof(MPReplicationBootstrapStateGOAL), 16487u);
-  EXPECT_EQ(sizeof(MPReplicationFrameGOAL), 92960u);
-  EXPECT_EQ(sizeof(MPReplicationStateGOAL), 196224u);
+  EXPECT_EQ(sizeof(MPReplicationFrameGOAL), 93024u);
+  EXPECT_EQ(sizeof(MPReplicationStateGOAL), 196352u);
   EXPECT_EQ(offsetof(MPReplicationStateGOAL, local), 64u);
-  EXPECT_EQ(offsetof(MPReplicationStateGOAL, remote), 93024u);
-  EXPECT_EQ(offsetof(MPReplicationStateGOAL, outbound_events), 185984u);
-  EXPECT_EQ(offsetof(MPReplicationStateGOAL, inbound_events), 191104u);
+  EXPECT_EQ(offsetof(MPReplicationStateGOAL, remote), 93088u);
+  EXPECT_EQ(offsetof(MPReplicationStateGOAL, outbound_events), 186112u);
+  EXPECT_EQ(offsetof(MPReplicationStateGOAL, inbound_events), 191232u);
 }
 
 TEST(Jak2GoalBridge, PlayerActionLayoutMatchesGoal) {
@@ -1758,6 +1771,12 @@ TEST(Jak2GoalBridge, PlayerRulesAndTaskCompletionCrossTheWorldBridge) {
   state.local.world.player_collision = 1;
   state.local.world.friendly_fire = 1;
   state.local.world.hoverless = 1;
+  state.local.world.speedrun = 0xab;
+  state.local.world.speedrun_secrets = 0x80000001u;
+  state.local.world.speedrun_features = 0x8000000000000002ull;
+  state.local.world.speedrun_forbidden = 4;
+  state.local.world.speedrun_cheats = 0x8000000000000008ull;
+  std::ranges::copy(std::string_view("Any% \x01Krew"), state.local.world.speedrun_name);
   state.local.world.hero_mode = 1;
   state.local.world.debug_permissions = 0xff;
   state.local.world.completed_task_mask[0] = 0x02;
@@ -1770,6 +1789,13 @@ TEST(Jak2GoalBridge, PlayerRulesAndTaskCompletionCrossTheWorldBridge) {
   EXPECT_TRUE(local->world.player_collision);
   EXPECT_TRUE(local->world.friendly_fire);
   EXPECT_TRUE(local->world.hoverless);
+  EXPECT_EQ(local->world.speedrun, 0xab);
+  const multiplayer::jak2::core::SpeedrunRules local_rules = {.secrets = 0x80000001u,
+                                                              .features = 0x8000000000000002ull,
+                                                              .forbidden_features = 4,
+                                                              .cheats = 0x8000000000000008ull,
+                                                              .name = "Any% ?Krew"};
+  EXPECT_EQ(local->world.speedrun_rules, local_rules);
   EXPECT_TRUE(local->world.hero_mode);
   EXPECT_EQ(local->world.debug_permissions, multiplayer::jak2::core::kDebugPermissionMask);
   EXPECT_EQ(local->world.completed_task_mask.front(), 0x02);
@@ -1779,6 +1805,8 @@ TEST(Jak2GoalBridge, PlayerRulesAndTaskCompletionCrossTheWorldBridge) {
   remote->world.respawn_delay_seconds = 65535;
   remote->world.friendly_fire = false;
   remote->world.hoverless = false;
+  remote->world.speedrun = 0x15;
+  remote->world.speedrun_rules = {.secrets = 1, .features = 2, .forbidden_features = 3, .cheats = 5, .name = "Glitchless"};
   remote->world.hero_mode = false;
   remote->world.debug_permissions = 0x02;
   remote->world.completed_task_mask.front() = 0;
@@ -1790,6 +1818,12 @@ TEST(Jak2GoalBridge, PlayerRulesAndTaskCompletionCrossTheWorldBridge) {
   EXPECT_EQ(state.remote.world.player_collision, 1);
   EXPECT_EQ(state.remote.world.friendly_fire, 0);
   EXPECT_EQ(state.remote.world.hoverless, 0);
+  EXPECT_EQ(state.remote.world.speedrun, 0x15);
+  EXPECT_EQ(state.remote.world.speedrun_secrets, 1u);
+  EXPECT_EQ(state.remote.world.speedrun_features, 2u);
+  EXPECT_EQ(state.remote.world.speedrun_forbidden, 3u);
+  EXPECT_EQ(state.remote.world.speedrun_cheats, 5u);
+  EXPECT_STREQ(state.remote.world.speedrun_name, "Glitchless");
   EXPECT_EQ(state.remote.world.hero_mode, 0);
   EXPECT_EQ(state.remote.world.debug_permissions, 0x02);
   EXPECT_EQ(state.remote.world.completed_task_mask[0], 0);

@@ -51,6 +51,8 @@
       (logior! permissions (debug-permission host-debug))
       (if (nonnull? *multiplayer-preferences*)
           (logior! permissions (-> *multiplayer-preferences* debug-permissions))))
+    (if (-> *pc-settings* speedrunner-mode?)
+        (logclear! permissions (debug-permission cheats continues)))
     permissions))
 
 (defun debug-restricted-client? ()
@@ -95,7 +97,7 @@
 
 (defun enforce-debug-permissions! ()
   (enforce-debug-cheats!)
-  (when (and (= *master-mode* 'menu) (not (debug-menu-allowed?)))
+  (when (and (= *master-mode* 'menu) (not (debug-menu-allowed?)) (not *popup-menu-open*))
     (set-master-mode 'game))
   (none))
 

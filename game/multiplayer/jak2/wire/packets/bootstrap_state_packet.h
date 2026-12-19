@@ -38,6 +38,8 @@ struct BootstrapStatePacket : platform::wire::Packet<BootstrapStatePacket, Packe
   uint8_t debug_permissions = 0;
   uint32_t modifiers = 0;
   uint8_t game_mode = 0;
+  uint8_t speedrun = 0;
+  core::SpeedrunRules speedrun_rules;
   std::string summary;
   float host_camera_angle_y = 0.0f;
   std::optional<core::PlayerData> player_data;
@@ -97,6 +99,8 @@ bool serialize_fields(Stream& stream, PacketT&& packet) {
          platform::wire::serialize_u8(stream, packet.debug_permissions) &&
          platform::wire::serialize_u32(stream, packet.modifiers) &&
          platform::wire::serialize_u8(stream, packet.game_mode) &&
+         platform::wire::serialize_u8(stream, packet.speedrun) &&
+         serialize_speedrun_rules(stream, packet.speedrun_rules) &&
          serialize_game_summary(stream, packet.summary) &&
          platform::wire::serialize_angle(stream, packet.host_camera_angle_y) &&
          serialize_optional_player_data(stream, packet.player_data) &&

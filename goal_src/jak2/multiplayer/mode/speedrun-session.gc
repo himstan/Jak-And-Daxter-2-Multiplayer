@@ -1,0 +1,135 @@
+;;-*-Lisp-*-
+(in-package goal)
+
+(define-extern reset-collected-pickups! (function none))
+
+(define *session-speedrun-categories*
+  (new 'static 'boxed-array :type uint32
+       (speedrun-category newgame-normal)
+       (speedrun-category newgame-heromode)
+       (speedrun-category act-2)
+       (speedrun-category act-3)
+       (speedrun-category open-orbs-endgame)
+       (speedrun-category all-cheats-allowed)
+       (speedrun-category custom)))
+
+(define *speedrun-run* (the-as uint 0))
+(define *following-host-speedrun?* #f)
+(define *follower-cheats* (the-as pc-cheats 0))
+(define *follower-fps* 60)
+(define *follower-vsync?* #f)
+(define *follower-actor-vis?* #f)
+(define *speedrun-name-text* (new 'global 'string GAME_SUMMARY_BYTES (the-as string #f)))
+
+(defun speedrun-mode? ()
+  (the-as symbol (or (-> *pc-settings* speedrunner-mode?) *following-host-speedrun?*)))
+
+(defun speedrun-category-code ((category speedrun-category))
+  (dotimes (index (-> *session-speedrun-categories* length))
+    (if (= (-> *session-speedrun-categories* index) category)
+        (return (+ index 1))))
+  0)
+
+(defun session-speedrun-category ((session speedrun-session))
+  (the-as speedrun-category (-> *session-speedrun-categories* (+ (-> session category) -1))))
+
+(defun host-speedrun-session ()
+  (if (-> *pc-settings* speedrunner-mode?)
+      (new 'static 'speedrun-session
+           :category (speedrun-category-code (-> *speedrun-info* category))
+           :run *speedrun-run*)
+      (new 'static 'speedrun-session)))
+
+(defun speedrun-category-name ()
+  (cond
+    (*following-host-speedrun?*
+     (string<-charp (clear *speedrun-name-text*) (-> *mp-world-state* speedrun-name)))
+    (else
+     (pc-sr-mode-get-custom-category-name (-> *speedrun-info* active-custom-category index) *pc-cpp-temp-string*)
+     *pc-cpp-temp-string*)))
+
+(defun session-player-count ()
+  (let ((count 0))
+    (mp-for-each-player-record (player-slot record)
+      (if (nonzero? (-> record identity identity-ready?))
+          (+! count 1)))
+    count))
+
+(defun print-speedrun-players ((out string))
+  (if (or (mp-session-host?) (mp-session-client?))
+      (format out "<COLOR_WHITE>Players: <COLOR_GREEN>~S (~D/~D)~%"
+              (if (mp-session-host?) "Host" "Client")
+              (session-player-count)
+              (pc-multi-get-session-player-limit))
+      (format out "<COLOR_WHITE>Players: <COLOR_GREEN>Offline~%"))
+  (none))
+
+(defun publish-speedrun! ((world mp-world-sync-state))
+  (let ((custom? (and (-> *pc-settings* speedrunner-mode?)
+                      (= (-> *speedrun-info* category) (speedrun-category custom))))
+        (rules (-> *speedrun-info* active-custom-category)))
+    (set! (-> world speedrun) (host-speedrun-session))
+    (set! (-> world speedrun-secrets) (if custom? (-> rules secrets) (game-secrets)))
+    (set! (-> world speedrun-features) (if custom? (-> rules features) (game-feature)))
+    (set! (-> world speedrun-forbidden) (if custom? (-> rules forbidden-features) (game-feature)))
+    (set! (-> world speedrun-cheats) (if custom? (-> rules pc-cheats) (pc-cheats)))
+    (copyn-charp<-string (-> world speedrun-name) (if custom? (speedrun-category-name) "") GAME_SUMMARY_BYTES))
+  (none))
+
+(defun follow-host-category-rules! ()
+  (let ((rules (-> *speedrun-info* active-custom-category)))
+    (set! (-> rules secrets) (-> *mp-world-state* speedrun-secrets))
+    (set! (-> rules features) (-> *mp-world-state* speedrun-features))
+    (set! (-> rules forbidden-features) (-> *mp-world-state* speedrun-forbidden))
+    (set! (-> rules pc-cheats) (-> *mp-world-state* speedrun-cheats)))
+  (none))
+
+(defun prepare-session-run! ()
+  (when (mp-session-host?)
+    (set! *speedrun-run* (logand (+ *speedrun-run* 1) 31))
+    (clear-restart-state!)
+    (reset-collected-pickups!))
+  (none))
+
+(defun begin-host-run! ()
+  (reset-collected-pickups!)
+  (false! (-> *speedrun-info* has-started?))
+  (true! (-> *speedrun-info* display-run-info?))
+  (send-event (ppointer->process *speedrun-manager*) 'start-run)
+  (none))
+
+(defun stash-follower-settings! ()
+  (set! *follower-cheats* (-> *pc-settings* cheats))
+  (set! *follower-fps* (-> *pc-settings* target-fps))
+  (set! *follower-vsync?* (-> *pc-settings* vsync?))
+  (set! *follower-actor-vis?* (-> *pc-settings* ps2-actor-vis?))
+  (none))
+
+(defun restore-follower-settings! ()
+  (set! (-> *pc-settings* cheats) *follower-cheats*)
+  (set-frame-rate! *pc-settings* *follower-fps* #t)
+  (set! (-> *pc-settings* vsync?) *follower-vsync?*)
+  (set! (-> *pc-settings* ps2-actor-vis?) *follower-actor-vis?*)
+  (none))
+
+(defun follow-host-speedrun! ()
+  (when (nonnull? *mp-world-state*)
+    (let ((session (-> *mp-world-state* speedrun)))
+      (cond
+        ((or (not (mp-session-client?)) (zero? (-> session category)))
+         (when *following-host-speedrun?*
+           (restore-follower-settings!)
+           (set! *following-host-speedrun?* #f)))
+        (else
+         (set! (-> *speedrun-info* category) (session-speedrun-category session))
+         (if (= (-> *speedrun-info* category) (speedrun-category custom))
+             (follow-host-category-rules!))
+         (cond
+           ((not *following-host-speedrun?*)
+            (stash-follower-settings!)
+            (true! (-> *speedrun-info* display-run-info?)))
+           ((!= (-> session run) *speedrun-run*)
+            (begin-host-run!)))
+         (set! *speedrun-run* (-> session run))
+         (set! *following-host-speedrun?* #t)))))
+  (none))

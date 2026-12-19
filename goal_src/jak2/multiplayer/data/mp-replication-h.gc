@@ -229,9 +229,9 @@
    (bootstrap-valid?         uint8)
    (player-rules-valid?      uint8)
    (identity-generation      uint32))
-  :size-assert 92948)
+  :size-assert 93012)
 
-(defconstant MP_REPLICATION_STATE_SIZE 196224)
+(defconstant MP_REPLICATION_STATE_SIZE 196352)
 
 (deftype mp-replication-state (structure)
   ((abi-size             uint32)

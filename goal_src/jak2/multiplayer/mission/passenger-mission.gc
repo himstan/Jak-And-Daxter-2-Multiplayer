@@ -3,6 +3,7 @@
 
 (defconstant PASSENGER_MAX 8)
 (defconstant PASSENGER_WALK_GRACE (seconds 4))
+(defconstant PASSENGER_DITCH_RECOVER_DELAY (seconds 1.5))
 (defconstant TASK_ICON_KEY_BASE (the int #x50415300))
 
 (define-perm *passenger-task-node* uint (the uint 0))
@@ -117,6 +118,35 @@
 
 (defun passenger-can-fail-mission? ()
   (not (mp-session-client?)))
+
+(defun nav-poly-center! ((mesh nav-mesh) (poly nav-poly) (out vector))
+  (vector-reset! out)
+  (dotimes (index (-> poly vertex-count))
+    (vector+! out out (-> poly vertex index)))
+  (vector-float*! out out (/ 1.0 (the float (-> poly vertex-count))))
+  (vector+! out out (-> mesh bounds))
+  (set! (-> out w) 1.0)
+  out)
+
+(defun passenger-recover-from-ditch! ((proc civilian))
+  (let ((nav (-> proc nav)))
+    (when (and (not (passenger-can-fail-mission?))
+               (time-elapsed? (-> proc state-time) PASSENGER_DITCH_RECOVER_DELAY)
+               (nonnull? nav (-> nav state mesh)))
+      (let ((mesh (-> nav state mesh))
+            (parms (new 'stack-no-clear 'nav-find-poly-parms))
+            (pos (new 'stack-no-clear 'vector)))
+        (vector-! (-> parms point) (-> proc root trans) (-> mesh bounds))
+        (set! (-> parms y-threshold) (the-as float #x7f800000))
+        (set! (-> parms ignore) (the-as uint 3))
+        (find-nearest-poly-to-point-local mesh parms)
+        (when (-> parms poly)
+          (move-to-point! (-> proc root) (nav-poly-center! mesh (-> parms poly) pos))
+          (vector-reset! (-> proc root transv))
+          (set! (-> proc gnd-height) (-> pos y))
+          (set! (-> nav state current-poly) (-> parms poly))
+          (logior! (-> nav state flags) (nav-state-flag in-mesh))
+          #t)))))
 
 (defun passenger-set-hidden! ((proc civilian) (index int) (hidden? symbol))
   (let ((bit (ash 1 index)))

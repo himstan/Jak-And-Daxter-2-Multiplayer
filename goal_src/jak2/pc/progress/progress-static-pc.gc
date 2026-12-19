@@ -8,16 +8,6 @@ This gives us more freedom to write code how we want.
 
 (defun-extern mp-update-version-mismatch-ui! mp-connection-status none)
 
-(defun mp-progress-intro-start! ((hero-mode? symbol))
-  (set! (-> *game-info* mode) 'play)
-  (if hero-mode?
-      (initialize! *game-info* 'game (the-as game-save #f) "intro-start-hero")
-      (initialize! *game-info* 'game (the-as game-save #f) "intro-start")
-      )
-  (set-master-mode 'game)
-  0
-  )
-
 (deftype menu-paste-invite-option (menu-option) ())
 (deftype menu-connect-invite-option (menu-option) ())
 (deftype menu-copy-host-access-option (menu-option) ())

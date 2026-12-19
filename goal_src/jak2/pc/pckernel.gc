@@ -9,6 +9,7 @@
  |#
 
 (define-extern get-active-mission-description (function discord-info string))
+(define-extern speedrun-mode? (function symbol))
 
 
 
@@ -706,7 +707,7 @@
 
   ;; when speedrunning...the cheats are manually modified to facilitate the chosen category
   ;; don't persist these and don't spam the pc-settings saving routine every frame.
-  (when (and (not (-> *pc-settings* speedrunner-mode?))
+  (when (and (not (speedrun-mode?))
              (or (!= old (-> *pc-settings* cheats))
                  (!= old-unlocked (-> *pc-settings* cheats-unlocked))
                  (!= old-purchased (-> *pc-settings* cheats-purchased))

@@ -15,7 +15,7 @@ struct PlayerRulesPacket : platform::wire::Packet<PlayerRulesPacket, PacketType:
       .direction = platform::MessageDirection::HOST_TO_CLIENT,
       .delivery = platform::Delivery::RELIABLE_ORDERED,
       .cadence = platform::CadenceMode::DIRTY,
-      .maximum_payload_bytes = 11 + core::kGameSummaryBytes};
+      .maximum_payload_bytes = 40 + 2 * core::kGameSummaryBytes};
 
   uint16_t respawn_delay_seconds = core::kDefaultRespawnDelaySeconds;
   uint8_t player_collision = 0;
@@ -24,6 +24,8 @@ struct PlayerRulesPacket : platform::wire::Packet<PlayerRulesPacket, PacketType:
   uint8_t debug_permissions = 0;
   uint32_t modifiers = 0;
   uint8_t game_mode = 0;
+  uint8_t speedrun = 0;
+  core::SpeedrunRules speedrun_rules;
   std::string summary;
 };
 
@@ -37,12 +39,15 @@ bool serialize_fields(Stream& stream, PacketT&& packet) {
          platform::wire::serialize_u8(stream, packet.debug_permissions) &&
          platform::wire::serialize_u32(stream, packet.modifiers) &&
          platform::wire::serialize_u8(stream, packet.game_mode) &&
+         platform::wire::serialize_u8(stream, packet.speedrun) &&
+         serialize_speedrun_rules(stream, packet.speedrun_rules) &&
          serialize_game_summary(stream, packet.summary);
 }
 
 inline bool validate_packet(const PlayerRulesPacket& packet) {
   return packet.player_collision <= 1 && packet.friendly_fire <= 1 && packet.hoverless <= 1 &&
          (packet.debug_permissions & ~core::kDebugPermissionMask) == 0 &&
+         core::valid_game_summary(packet.speedrun_rules.name) &&
          core::valid_game_summary(packet.summary);
 }
 
@@ -55,6 +60,8 @@ inline PlayerRulesPacket to_packet(const core::PlayerRulesState& state) {
   packet.debug_permissions = state.debug_permissions;
   packet.modifiers = state.modifiers;
   packet.game_mode = state.game_mode;
+  packet.speedrun = state.speedrun;
+  packet.speedrun_rules = state.speedrun_rules;
   packet.summary = state.summary;
   return packet;
 }
@@ -67,6 +74,8 @@ inline void from_packet(const PlayerRulesPacket& packet, core::PlayerRulesState&
            .debug_permissions = packet.debug_permissions,
            .modifiers = packet.modifiers,
            .game_mode = packet.game_mode,
+           .speedrun = packet.speedrun,
+           .speedrun_rules = packet.speedrun_rules,
            .summary = packet.summary};
 }
 

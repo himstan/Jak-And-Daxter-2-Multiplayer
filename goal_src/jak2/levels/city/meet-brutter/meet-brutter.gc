@@ -982,6 +982,9 @@
         )
       )
     )
+  :trans (behavior ()
+    (if (passenger-recover-from-ditch! self)
+        (go-virtual wait-for-ride)))
   )
 
 (defstate ride (city-lurker)

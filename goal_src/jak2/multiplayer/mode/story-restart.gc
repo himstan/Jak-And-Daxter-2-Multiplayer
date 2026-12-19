@@ -9,13 +9,17 @@
 (defun story-hero-mode? ()
   (the symbol (and (nonnull? *game-info*) (logtest? (-> *game-info* purchase-secrets) (game-secrets hero-mode)))))
 
-(defun restart-run! ()
-  (log 'info "[Story-Restart] Party wiped. Starting a new game.~%")
+(defun clear-restart-state! ()
   (mp-death-spectate-abort!)
   (mp-close-local-fail-mission!)
   (set! *local-eliminated?* #f)
   (set! *mp-mission-failed-bootstrap-await-spawn?* #f)
   (set! *mp-mission-failed-bootstrap-pending?* #f)
+  (none))
+
+(defun restart-run! ()
+  (log 'info "[Story-Restart] Party wiped. Starting a new game.~%")
+  (clear-restart-state!)
   (initialize! *game-info* 'game (the-as game-save #f) (if (story-hero-mode?) "game-start-hero" "game-start"))
   (none))
 

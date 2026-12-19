@@ -13,6 +13,9 @@ struct MPWorldSyncStateGOAL {
   uint32_t sequence;
   uint64_t clock;
   uint64_t time_of_day_frame;
+  uint64_t speedrun_features;
+  uint64_t speedrun_forbidden;
+  uint64_t speedrun_cheats;
   float time_of_day_ratio;
   float weather_cloud;
   float weather_fog;
@@ -26,8 +29,11 @@ struct MPWorldSyncStateGOAL {
   uint8_t active_task_mask[64];
   uint8_t completed_task_mask[multiplayer::jak2::core::kGameTaskCompletionBytes];
   uint32_t modifiers;
+  uint32_t speedrun_secrets;
   uint8_t game_mode;
   uint8_t hoverless;
+  uint8_t speedrun;
+  char speedrun_name[multiplayer::jak2::core::kGameSummaryBytes];
   char summary[multiplayer::jak2::core::kGameSummaryBytes];
 };
 #pragma pack(pop)
@@ -48,5 +54,5 @@ struct MPReplicationBootstrapStateGOAL {
 };
 #pragma pack(pop)
 
-static_assert(sizeof(MPWorldSyncStateGOAL) == 234);
+static_assert(sizeof(MPWorldSyncStateGOAL) == 295);
 static_assert(sizeof(MPReplicationBootstrapStateGOAL) == 16487);

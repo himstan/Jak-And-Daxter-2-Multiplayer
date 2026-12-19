@@ -618,6 +618,12 @@ TEST(Jak2Protocol, PlayerRulesRoundTripOnlyInBootstrap) {
         world.debug_permissions = jak2::core::kDebugPermissionMask;
         world.modifiers = 0x80000003u;
         world.game_mode = 3;
+        world.speedrun = 0x2b;
+        world.speedrun_rules = {.secrets = 0x80000001u,
+                                .features = 0x8000000000000002ull,
+                                .forbidden_features = 4,
+                                .cheats = 8,
+                                .name = "Any% Krew"};
         world.summary = "Slot 2 - 34%";
         auto bytes = platform::wire::encode_packet(jak2::wire::to_packet(world));
         ASSERT_TRUE(bytes);
@@ -637,6 +643,8 @@ TEST(Jak2Protocol, PlayerRulesRoundTripOnlyInBootstrap) {
         without_rules.debug_permissions = 0;
         without_rules.modifiers = 0;
         without_rules.game_mode = 0;
+        without_rules.speedrun = 0;
+        without_rules.speedrun_rules = {};
         without_rules.summary.clear();
         EXPECT_EQ(platform::wire::encode_packet(jak2::wire::to_packet(without_rules)), bytes);
 
@@ -644,7 +652,7 @@ TEST(Jak2Protocol, PlayerRulesRoundTripOnlyInBootstrap) {
         bootstrap.world = world;
         bytes = platform::wire::encode_packet(jak2::wire::to_packet(bootstrap));
         ASSERT_TRUE(bytes);
-        EXPECT_EQ(bytes->size(), 236u + world.summary.size());
+        EXPECT_EQ(bytes->size(), 266u + world.speedrun_rules.name.size() + world.summary.size());
         auto initial = platform::wire::decode_packet<jak2::wire::BootstrapStatePacket>(*bytes);
         ASSERT_TRUE(initial);
         jak2::core::BootstrapState restored;
@@ -656,12 +664,17 @@ TEST(Jak2Protocol, PlayerRulesRoundTripOnlyInBootstrap) {
         EXPECT_EQ(restored.world.debug_permissions, jak2::core::kDebugPermissionMask);
         EXPECT_EQ(restored.world.modifiers, world.modifiers);
         EXPECT_EQ(restored.world.game_mode, 3);
+        EXPECT_EQ(restored.world.speedrun, 0x2b);
+        EXPECT_EQ(restored.world.speedrun_rules, world.speedrun_rules);
         EXPECT_EQ(restored.world.summary, world.summary);
         auto invalid = *initial;
         invalid.friendly_fire = 2;
         EXPECT_FALSE(platform::wire::encode_packet(invalid));
         invalid = *initial;
         invalid.hoverless = 2;
+        EXPECT_FALSE(platform::wire::encode_packet(invalid));
+        invalid = *initial;
+        invalid.speedrun_rules.name = "Any%\n";
         EXPECT_FALSE(platform::wire::encode_packet(invalid));
         invalid = *initial;
         invalid.debug_permissions = jak2::core::kDebugPermissionMask + 1;
@@ -755,10 +768,16 @@ TEST(Jak2Protocol, PlayerRulesPacketIsCompactAndRejectsMalformedFlags) {
                                                 .debug_permissions = 0x05,
                                                 .modifiers = 0xffffffffu,
                                                 .game_mode = 1,
+                                                .speedrun = 0xab,
+                                                .speedrun_rules = {.secrets = 0xffffffffu,
+                                                                   .features = ~0ull,
+                                                                   .forbidden_features = 1,
+                                                                   .cheats = ~0ull,
+                                                                   .name = "Hoverless%"},
                                                 .summary = "New Game - Slot 1"};
     const auto bytes = platform::wire::encode_packet(jak2::wire::to_packet(rules));
     ASSERT_TRUE(bytes);
-    ASSERT_EQ(bytes->size(), 12u + rules.summary.size());
+    ASSERT_EQ(bytes->size(), 42u + rules.speedrun_rules.name.size() + rules.summary.size());
     const auto decoded = platform::wire::decode_packet<jak2::wire::PlayerRulesPacket>(*bytes);
     ASSERT_TRUE(decoded);
     jak2::core::PlayerRulesState restored;

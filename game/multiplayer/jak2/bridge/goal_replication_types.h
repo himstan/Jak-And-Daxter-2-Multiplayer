@@ -19,7 +19,7 @@ inline constexpr size_t kMPReplicationVehicleCapacity = 64;
 inline constexpr size_t kMPReplicationAirlockCapacity =
     multiplayer::jak2::core::kMaxPlayers * multiplayer::jak2::core::kMaxAirlockStatesPerSnapshot;
 inline constexpr size_t kMPReplicationEventCapacity = 64;
-inline constexpr uint32_t kMPReplicationStateSize = 196224;
+inline constexpr uint32_t kMPReplicationStateSize = 196352;
 
 #pragma pack(push, 1)
 struct MPReplicationPlayerVehicleGOAL {
@@ -162,15 +162,15 @@ struct alignas(16) MPReplicationFrameGOAL {
   uint8_t player_rules_valid;
   uint32_t identity_generation;
 };
-static_assert(sizeof(MPReplicationFrameGOAL) == 92960);
+static_assert(sizeof(MPReplicationFrameGOAL) == 93024);
 static_assert(offsetof(MPReplicationFrameGOAL, players) == 16);
 static_assert(offsetof(MPReplicationFrameGOAL, world) == 4624);
-static_assert(offsetof(MPReplicationFrameGOAL, bootstrap) == 4864);
-static_assert(offsetof(MPReplicationFrameGOAL, enemies) == 21360);
-static_assert(offsetof(MPReplicationFrameGOAL, traffic) == 78720);
-static_assert(offsetof(MPReplicationFrameGOAL, boss) == 92240);
-static_assert(offsetof(MPReplicationFrameGOAL, airlocks) == 92352);
-static_assert(offsetof(MPReplicationFrameGOAL, authority) == 92912);
+static_assert(offsetof(MPReplicationFrameGOAL, bootstrap) == 4928);
+static_assert(offsetof(MPReplicationFrameGOAL, enemies) == 21424);
+static_assert(offsetof(MPReplicationFrameGOAL, traffic) == 78784);
+static_assert(offsetof(MPReplicationFrameGOAL, boss) == 92304);
+static_assert(offsetof(MPReplicationFrameGOAL, airlocks) == 92416);
+static_assert(offsetof(MPReplicationFrameGOAL, authority) == 92976);
 
 struct alignas(16) MPReplicationStateGOAL {
   uint32_t abi_size;
@@ -188,6 +188,6 @@ struct alignas(16) MPReplicationStateGOAL {
 
 static_assert(sizeof(MPReplicationStateGOAL) == kMPReplicationStateSize);
 static_assert(offsetof(MPReplicationStateGOAL, local) == 64);
-static_assert(offsetof(MPReplicationStateGOAL, remote) == 93024);
-static_assert(offsetof(MPReplicationStateGOAL, outbound_events) == 185984);
-static_assert(offsetof(MPReplicationStateGOAL, inbound_events) == 191104);
+static_assert(offsetof(MPReplicationStateGOAL, remote) == 93088);
+static_assert(offsetof(MPReplicationStateGOAL, outbound_events) == 186112);
+static_assert(offsetof(MPReplicationStateGOAL, inbound_events) == 191232);

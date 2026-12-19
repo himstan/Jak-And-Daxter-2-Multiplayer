@@ -20,4 +20,13 @@ bool serialize_game_summary(Stream& stream, std::string& summary) {
   return platform::wire::serialization::serialize_raw_bytes(stream, summary.data(), length);
 }
 
+template <typename Stream>
+bool serialize_speedrun_rules(Stream& stream, core::SpeedrunRules& rules) {
+  return platform::wire::serialize_u32(stream, rules.secrets) &&
+         platform::wire::serialize_u64(stream, rules.features) &&
+         platform::wire::serialize_u64(stream, rules.forbidden_features) &&
+         platform::wire::serialize_u64(stream, rules.cheats) &&
+         serialize_game_summary(stream, rules.name);
+}
+
 }  // namespace multiplayer::jak2::wire

@@ -3,6 +3,8 @@
 
 (define-extern *progress-save-info* mc-slot-info)
 
+(define-extern progress-intro-start (function symbol int))
+
 (define *lobby-area-text* (new 'global 'string 32 (the-as string #f)))
 (define *lobby-details-text* (new 'global 'string 48 (the-as string #f)))
 (define *story-save-text* (new 'global 'string 48 (the-as string #f)))
@@ -107,7 +109,7 @@
            (apply-hero-choice!))
          (cond
            ((and (story-new-game?) (< (-> *pc-settings* mp-selected-save-slot) 4)) (set-next-state p 'saving 0))
-           ((story-new-game?) (mp-progress-intro-start! (story-hero-mode?)))
+           ((story-new-game?) (progress-intro-start (story-hero-mode?)))
            (else (set-next-state p 'loading 0)))
          (none))
        :summary

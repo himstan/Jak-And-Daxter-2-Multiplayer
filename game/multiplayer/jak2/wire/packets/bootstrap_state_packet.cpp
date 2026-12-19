@@ -9,6 +9,7 @@ bool validate_packet(const BootstrapStatePacket& packet) {
          packet.player_collision <= 1 && packet.friendly_fire <= 1 && packet.hoverless <= 1 &&
          packet.hero_mode <= 1 &&
          (packet.debug_permissions & ~core::kDebugPermissionMask) == 0 &&
+         core::valid_game_summary(packet.speedrun_rules.name) &&
          core::valid_game_summary(packet.summary) &&
          std::isfinite(packet.money) &&
          std::isfinite(packet.gems) && std::isfinite(packet.skill) &&
@@ -53,6 +54,8 @@ BootstrapStatePacket to_packet(const core::BootstrapState& state) {
   packet.debug_permissions = state.world.debug_permissions;
   packet.modifiers = state.world.modifiers;
   packet.game_mode = state.world.game_mode;
+  packet.speedrun = state.world.speedrun;
+  packet.speedrun_rules = state.world.speedrun_rules;
   packet.summary = state.world.summary;
   packet.host_camera_angle_y = platform::wire::canonical_angle(state.host_camera_angle_y);
   return packet;
@@ -86,6 +89,8 @@ void from_packet(const BootstrapStatePacket& packet, core::BootstrapState& state
   state.world.debug_permissions = packet.debug_permissions;
   state.world.modifiers = packet.modifiers;
   state.world.game_mode = packet.game_mode;
+  state.world.speedrun = packet.speedrun;
+  state.world.speedrun_rules = packet.speedrun_rules;
   state.world.summary = packet.summary;
   state.host_camera_angle_y = packet.host_camera_angle_y;
 }

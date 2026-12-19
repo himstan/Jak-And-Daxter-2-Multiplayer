@@ -398,6 +398,15 @@ struct AirlockSnapshot {
   std::vector<AirlockState> states;
 };
 
+struct SpeedrunRules {
+  uint32_t secrets = 0;
+  uint64_t features = 0;
+  uint64_t forbidden_features = 0;
+  uint64_t cheats = 0;
+  std::string name;
+  bool operator==(const SpeedrunRules&) const = default;
+};
+
 struct PlayerRulesState {
   uint16_t respawn_delay_seconds = kDefaultRespawnDelaySeconds;
   bool player_collision = false;
@@ -406,6 +415,8 @@ struct PlayerRulesState {
   uint8_t debug_permissions = 0;
   uint32_t modifiers = 0;
   uint8_t game_mode = 0;
+  uint8_t speedrun = 0;
+  SpeedrunRules speedrun_rules;
   std::string summary;
   bool operator==(const PlayerRulesState&) const = default;
 };
@@ -432,6 +443,8 @@ struct WorldState {
   std::array<uint8_t, kGameTaskCompletionBytes> completed_task_mask = {};
   uint32_t modifiers = 0;
   uint8_t game_mode = 0;
+  uint8_t speedrun = 0;
+  SpeedrunRules speedrun_rules;
   std::string summary;
 };
 
@@ -443,6 +456,8 @@ inline PlayerRulesState player_rules(const WorldState& world) {
           .debug_permissions = world.debug_permissions,
           .modifiers = world.modifiers,
           .game_mode = world.game_mode,
+          .speedrun = world.speedrun,
+          .speedrun_rules = world.speedrun_rules,
           .summary = world.summary};
 }
 
@@ -454,6 +469,8 @@ inline void apply_player_rules(WorldState& world, const PlayerRulesState& rules)
   world.debug_permissions = rules.debug_permissions;
   world.modifiers = rules.modifiers;
   world.game_mode = rules.game_mode;
+  world.speedrun = rules.speedrun;
+  world.speedrun_rules = rules.speedrun_rules;
   world.summary = rules.summary;
 }
 

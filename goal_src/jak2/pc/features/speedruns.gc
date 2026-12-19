@@ -9,6 +9,14 @@
 
 (define-extern *pc-dead-pool* dead-pool)
 
+(define-extern speedrun-mode? (function symbol))
+
+(define-extern prepare-session-run! (function none))
+
+(define-extern speedrun-category-name (function string))
+
+(define-extern print-speedrun-players (function string none))
+
 (define *speedrun-info* (new 'static 'speedrun-info))
 (set! (-> *speedrun-info* active-custom-category) (new 'static 'speedrun-custom-category))
 (set! (-> *speedrun-info* dump-custom-category) (new 'static 'speedrun-custom-category))
@@ -69,6 +77,7 @@
   (none))
 
 (defmethod start-run! ((this speedrun-info))
+  (prepare-session-run!)
   ;; turn on speedrun verification display
   (true! (-> this display-run-info?))
   ;; reset has-started? flag so we can flip it back to #t when jak touches ground/out of blackout
@@ -136,6 +145,13 @@
 
   (none))
 
+(defun enforce-custom-category-rules! ((category speedrun-custom-category))
+  (when (nonnull? *game-info* category)
+    (set! (-> *game-info* secrets) (-> category secrets))
+    (logior! (-> *game-info* features) (-> category features))
+    (logclear! (-> *game-info* features) (-> category forbidden-features)))
+  (none))
+
 (defmethod enforce-settings! ((this speedrun-info))
   (set! (-> *pc-settings* ps2-actor-vis?) #t) ;; force PS2 actor visibility
   (set-frame-rate! *pc-settings* 60 #t) ;; force FPS to `60`
@@ -150,9 +166,7 @@
       ;; disable any active PC cheats
       (set! (-> *pc-settings* cheats) (the-as pc-cheats #x0)))
     (((speedrun-category custom))
-      (set! (-> *game-info* secrets) (-> *speedrun-info* active-custom-category secrets))
-      (logior! (-> *game-info* features) (-> *speedrun-info* active-custom-category features))
-      (logclear! (-> *game-info* features) (-> *speedrun-info* active-custom-category forbidden-features))
+      (enforce-custom-category-rules! (-> *speedrun-info* active-custom-category))
       (set! (-> *pc-settings* cheats) (-> *speedrun-info* active-custom-category pc-cheats))))
   (none))
 
@@ -293,11 +307,13 @@
 (define *speedrun-popup-menu-entries*
   (new 'static 'boxed-array :type popup-menu-entry
       (new 'static 'popup-menu-button :label "Reset"
+        :entry-disabled? (lambda () (mp-session-client?))
         :on-confirm
           (lambda ()
             (send-event (ppointer->process *speedrun-manager*) 'invoke (speedrun-menu-command reset))
             (send-event (ppointer->process (-> *speedrun-manager* 0 popup-menu)) 'close-menu)))
       (new 'static 'popup-menu-submenu :label "Built-in category select"
+        :entry-disabled? (lambda () (mp-session-client?))
         :entries (new 'static 'boxed-array :type popup-menu-entry
           (new 'static 'popup-menu-flag :label "Normal"
             :on-confirm (lambda () (set-category! *speedrun-info* (speedrun-category newgame-normal)))
@@ -319,6 +335,7 @@
             :is-toggled? (lambda () (= (-> *speedrun-info* category) (speedrun-category all-cheats-allowed))))
           ))
       (new 'static 'popup-menu-dynamic-submenu :label "Custom category select"
+        :entry-disabled? (lambda () (mp-session-client?))
         :get-length (lambda () (pc-sr-mode-get-custom-category-amount))
         :get-entry-label (lambda ((index int) (str-dest string)) (pc-sr-mode-get-custom-category-name index str-dest))
         :on-entry-confirm (lambda ((index int))
@@ -450,14 +467,14 @@
 (defmethod update! ((this speedrun-info))
   "A per frame update for speedrunning related stuff"
   ;; Ensure the speedrunner menu process is enabled or destroyed
-  (when (and (-> *pc-settings* speedrunner-mode?)
+  (when (and (speedrun-mode?)
              (not *speedrun-manager*))
     (process-spawn speedrun-manager :init speedrun-manager-init #f :from *pc-dead-pool* :to *pc-pool*))
-  (when (and (not (-> *pc-settings* speedrunner-mode?))
+  (when (and (not (speedrun-mode?))
              *speedrun-manager*)
     (deactivate (-> *speedrun-manager* 0)))
   ;; do speedrunner mode things
-  (when (-> *pc-settings* speedrunner-mode?)
+  (when (speedrun-mode?)
     ;; Check if run/autosplitter should be started (out of blackout and player has control of jak)
     (when (and (not (-> *speedrun-info* has-started?))
                *target*
@@ -491,17 +508,17 @@
 
 (defmethod draw-run-info ((this speedrun-info))
   "Draw speedrun related settings in the bottom left corner"
-  (when (and (-> *pc-settings* speedrunner-mode?)
+  (when (and (speedrun-mode?)
              (-> this display-run-info?))
     (clear *temp-string*)
     (clear *pc-encoded-temp-string*)
     (clear *pc-cpp-temp-string*)
+    (print-speedrun-players *temp-string*)
     (cond
       ((= (-> this category) (speedrun-category custom))
-       (pc-sr-mode-get-custom-category-name (-> this active-custom-category index) *pc-cpp-temp-string*)
        (format *temp-string*
-               "<COLOR_WHITE>Category: <COLOR_GREEN>~S~%<COLOR_WHITE>Secrets: <COLOR_GREEN>~D~%<COLOR_WHITE>Features: <COLOR_GREEN>~D~%<COLOR_WHITE>Forbidden Features: <COLOR_GREEN>~D~%<COLOR_WHITE>Cheats: <COLOR_GREEN>~D~%<COLOR_WHITE>Mod Version: <COLOR_GREEN>~S~%"
-               *pc-cpp-temp-string*
+               "<COLOR_WHITE>Category: <COLOR_GREEN>~S~%<COLOR_WHITE>Secrets: <COLOR_GREEN>~D~%<COLOR_WHITE>Features: <COLOR_GREEN>~D~%<COLOR_WHITE>Forbidden Features: <COLOR_GREEN>~D~%<COLOR_WHITE>Cheats: <COLOR_GREEN>~D~%<COLOR_WHITE>JaD2MP Version: <COLOR_GREEN>~S~%"
+               (speedrun-category-name)
                (-> this active-custom-category secrets)
                (-> this active-custom-category features)
                (-> this active-custom-category forbidden-features)
@@ -509,7 +526,7 @@
                *mod-version-text*))
       (else
         (format *temp-string*
-              "<COLOR_WHITE>Category: <COLOR_GREEN>~S~%<COLOR_WHITE>PC Cheats: <COLOR_GREEN>~D~%<COLOR_WHITE>Frame Rate: <COLOR_GREEN>~D~%<COLOR_WHITE>PS2 Actor Vis?: <COLOR_GREEN>~S~%<COLOR_WHITE>Mod Version: <COLOR_GREEN>~S~%"
+              "<COLOR_WHITE>Category: <COLOR_GREEN>~S~%<COLOR_WHITE>PC Cheats: <COLOR_GREEN>~D~%<COLOR_WHITE>Frame Rate: <COLOR_GREEN>~D~%<COLOR_WHITE>PS2 Actor Vis?: <COLOR_GREEN>~S~%<COLOR_WHITE>JaD2MP Version: <COLOR_GREEN>~S~%"
               (enum->string speedrun-category (-> this category))
               (the-as int (-> *pc-settings* cheats))
               (-> *pc-settings* target-fps)
@@ -520,7 +537,7 @@
       ;; reset bucket settings prior to drawing - font won't do this for us, and
       ;; draw-raw-image can sometimes mess them up. (intro sequence)
       (dma-buffer-add-gs-set-flusha buf (alpha-1 (new 'static 'gs-alpha :b #x1 :d #x1)) (tex1-1 (new 'static 'gs-tex1 :mmag #x1 :mmin #x1)))
-      (let ((font-ctx (new 'stack 'font-context *font-default-matrix* 510 (if (= (-> this category) (speedrun-category custom)) 355 365) 0.0 (font-color default) (font-flags right shadow kerning large))))
+      (let ((font-ctx (new 'stack 'font-context *font-default-matrix* 510 (if (= (-> this category) (speedrun-category custom)) 345 355) 0.0 (font-color default) (font-flags right shadow kerning large))))
         (set! (-> font-ctx scale) 0.325)
         (draw-string-adv *pc-encoded-temp-string* buf font-ctx))))
   (none))

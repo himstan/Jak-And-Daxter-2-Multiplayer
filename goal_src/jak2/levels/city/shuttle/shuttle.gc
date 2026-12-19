@@ -693,6 +693,9 @@
         )
       )
     )
+  :trans (behavior ()
+    (if (passenger-recover-from-ditch! self)
+        (go-virtual wait-for-ride)))
   )
 
 ;; WARN: disable def twice: 51. This may happen when a cond (no else) is nested inside of another conditional, but it should be rare.

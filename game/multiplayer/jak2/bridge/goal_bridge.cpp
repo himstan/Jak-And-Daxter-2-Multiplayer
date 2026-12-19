@@ -222,6 +222,14 @@ core::WorldState read_world(const MPWorldSyncStateGOAL& source) {
   result.modifiers = source.modifiers;
   result.game_mode = source.game_mode;
   result.hoverless = source.hoverless != 0;
+  result.speedrun = source.speedrun;
+  result.speedrun_rules = {
+      .secrets = source.speedrun_secrets,
+      .features = source.speedrun_features,
+      .forbidden_features = source.speedrun_forbidden,
+      .cheats = source.speedrun_cheats,
+      .name = core::printable_game_summary(
+          {source.speedrun_name, strnlen(source.speedrun_name, sizeof(source.speedrun_name))})};
   result.summary = core::printable_game_summary({source.summary, strnlen(source.summary, sizeof(source.summary))});
   return result;
 }
@@ -543,6 +551,13 @@ void write_world(const core::WorldState& source, MPWorldSyncStateGOAL& destinati
   destination.modifiers = source.modifiers;
   destination.game_mode = source.game_mode;
   destination.hoverless = source.hoverless;
+  destination.speedrun = source.speedrun;
+  destination.speedrun_secrets = source.speedrun_rules.secrets;
+  destination.speedrun_features = source.speedrun_rules.features;
+  destination.speedrun_forbidden = source.speedrun_rules.forbidden_features;
+  destination.speedrun_cheats = source.speedrun_rules.cheats;
+  std::ranges::copy(source.speedrun_rules.name.substr(0, sizeof(destination.speedrun_name) - 1),
+                    destination.speedrun_name);
   std::ranges::fill(destination.summary, '\0');
   std::ranges::copy(source.summary.substr(0, sizeof(destination.summary) - 1), destination.summary);
 }

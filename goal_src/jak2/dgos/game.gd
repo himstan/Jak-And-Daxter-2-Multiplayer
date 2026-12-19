@@ -427,6 +427,7 @@
   "game-modifiers.o" ;; added
   "game-rules.o" ;; added
   "story-restart.o" ;; added
+  "speedrun-session.o" ;; added
   "story-mode.o" ;; added
   "host-game.o" ;; added
   "mp-lobby-skin-editor.o" ;; added

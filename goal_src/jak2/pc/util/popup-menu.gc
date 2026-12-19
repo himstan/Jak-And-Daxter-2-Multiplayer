@@ -202,6 +202,8 @@
       ((-> menu-state on-dynamic-menu-entry-confirm) (-> menu-state entry-index))
       (let ((entry (-> menu-state entries (-> menu-state entry-index))))
         (cond
+          ((and (nonzero? (-> entry entry-disabled?)) ((-> entry entry-disabled?)))
+           #f)
           ((type? entry popup-menu-dynamic-submenu)
            ;; TODO - dont allow more than 10 nested menus
            (inc! (-> this curr-state-index))
