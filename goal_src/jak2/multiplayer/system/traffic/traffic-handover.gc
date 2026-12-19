@@ -15,7 +15,7 @@
   (cond
     ((not (nonnull? proc)) (the-as traffic-ownership #f))
     ((type? proc citizen) (-> (the-as citizen proc) ownership))
-    ((type? proc vehicle) (-> (the-as vehicle proc) ownership))
+    ((and (type? proc vehicle) (not (task-owned-vehicle-id? (-> (the-as vehicle proc) net-id)))) (-> (the-as vehicle proc) ownership))
     (else (the-as traffic-ownership #f))))
 
 (defun traffic-owned-locally? ((proc process-tree))

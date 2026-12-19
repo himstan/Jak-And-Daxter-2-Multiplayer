@@ -21,6 +21,12 @@
 (defun task-owned-vehicle-id? ((net-id uint))
   (and (mp-mission-vehicle-id? net-id) (!= net-id MP_MISSION_VEHICLE_CITY_SHUTTLE) (not (mp-race-vehicle-id? net-id))))
 
+(defun traffic-task-object? ((proc process))
+  (the-as symbol
+          (and (nonnull? proc)
+               (or (and (type? proc vehicle) (task-owned-vehicle-id? (-> (the-as vehicle proc) net-id)))
+                   (and (type? proc enemy) (passenger-net-id? (-> (the-as enemy proc) net-id)))))))
+
 (defun mp-mission-vehicle-matches-net-id? ((proc process) (net-id uint))
   (and proc (nonzero? proc) (type? proc vehicle) (= (-> (the-as vehicle proc) net-id) net-id)))
 

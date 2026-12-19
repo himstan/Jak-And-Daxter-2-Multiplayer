@@ -498,9 +498,9 @@
         (cond
           (v1-5
             (cond
+              ((traffic-task-object? s1-0))
               ((type? s1-0 citizen) (set! (-> (the-as citizen s1-0) net-id) (the uint 0)))
-              ((not (task-owned-vehicle-id? (-> (the-as vehicle s1-0) net-id)))
-               (set! (-> (the-as vehicle s1-0) net-id) (the uint 0))))
+              (else (set! (-> (the-as vehicle s1-0) net-id) (the uint 0))))
             (add-reserved-process this s3-0 s2-0)
             )
           (else
