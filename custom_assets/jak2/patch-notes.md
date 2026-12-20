@@ -1,3 +1,34 @@
+# 0.5.1
+-# Released 2026 December 20
+## Added
+- **Speedrun mode**
+  - If the host is in speedrun mode, it forces all clients into it also
+
+## Changed
+- **Ashelinked**
+  - Can pull the chain much faster now
+- **Discord integration**
+  - Filled in some of the party features so people can see how many players your lobby has
+## Fixed
+- Seeing Jak in the Hip Hog mirror as Daxter
+- Recolored JET-Board glow shows more clearly
+- Daxter didn't aim at targets
+- Bunch of UI elements clipping into text when spectating
+- Race condition when multiple Daxters get on the same Jak
+- Crash when completing some collection Burning Bush challenges
+- Clients not seeing the rebels, lurkers in:
+  - **Shuttle Underground fighters**
+  - **Rescue lurkers for Brutter**
+- **Win JET-Board stadium challenge**
+  - Late joiners couldn't start the challenge
+  - Not the real winner being reported sometimes
+  - Sometimes people not starting the challenge when being pulled in
+- **Ashelinked**
+  - Daxter riding on Jak not counting for the death checks
+  - Daxter riding on Jak making him ignore the chain
+  - Not facing the right direction when pulling the chain
+  - Sling each other up into the sky (this was very funny)
+
 # 0.5.0
 -# Released 2026 December 14
 ## Added
@@ -16,7 +47,7 @@
   - Added the Gun and the JET-Board as editable
   - You can save and load up to 6 presets
   - You can color Daxter's belly/marking separately
-- **Stadium Skate Challenge**
+- **Win JET-Board stadium challenge**
   - The board can only be picked up after everyone has entered the stadium
   - The door will close much faster as soon as the board is picked up
 ## Fixed
