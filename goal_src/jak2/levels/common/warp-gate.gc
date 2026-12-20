@@ -793,7 +793,7 @@
         (send-event-function *target* s5-0)
         )
       )
-    (when (warp-gate-should-broadcast? *target*)
+    (when (and (warp-gate-should-broadcast? *target*) (not (warp-gate-ride-along-follow?)))
       (mp-warp-gate-queue-event! (-> self entity aid)
                                (-> self continue)
                                MP_WARP_GATE_PHASE_BEGIN

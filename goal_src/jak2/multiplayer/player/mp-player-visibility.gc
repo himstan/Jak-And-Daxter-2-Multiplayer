@@ -71,7 +71,10 @@
              (nonzero? (-> sidekick-proc draw)))
     (if (or in-movie?
             (and (mp-target-jak? player-target)
-                 (let ((rider (get-jak-rider player-target))) (not (and (nonnull? rider) (mp-target-ride-along? rider)))))
+                 (or (not (nonnull? (-> player-target skel) (-> player-target draw)))
+                     (zero? (-> player-target skel active-channels))
+                     (logtest? (-> player-target draw status) (draw-control-status no-draw))
+                     (let ((rider (get-jak-rider player-target))) (not (and (nonnull? rider) (mp-target-ride-along? rider))))))
             (and (mp-target-daxter? player-target) (mp-target-ride-along? player-target)))
       (logior! (-> sidekick-proc draw status) (draw-control-status no-draw))
       (logclear! (-> sidekick-proc draw status) (draw-control-status no-draw))))

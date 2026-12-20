@@ -1100,7 +1100,8 @@
                    (let ((player-proc (mp-player-record-by-slot (-> proc player-slot))))
                      (when (and player-proc
                                 (!= MP_INVALID_PLAYER_SLOT (-> player-proc action riding-along-player-slot)))
-                       (go-process proc target-indax-jump-on (-> player-proc action riding-along-player-slot))
+                       (relink-ride-carrier! proc)
+                       (go-process proc target-ride-along)
                        (set! (-> record runtime state-mismatch-count) 0))))
                   ((and (mp-target-board-state? record-state) (not (player-replica-in-board-state? proc cur-state)))
                    (log 'debug "[PlayerReplica] Authoritative Board! Bumping ~A -> ~A~%" cur-state record-state)

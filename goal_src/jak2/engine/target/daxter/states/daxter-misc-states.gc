@@ -40,7 +40,7 @@
         (else
          (case message
            (('end-mode)
-            (if (and *local-riding-before-grabbed?* (not *scene-player*)) (go target-ride-along) (go target-stance)))
+            (if (target-resume-ride-along! #f) (go target-ride-along) (go target-stance)))
            (('play-anim) (go target-indax-grab (the-as symbol (-> block param 0))))
            (('clone-anim) (go target-clone-anim (process->handle (the-as process (-> block param 0)))))
            (('change-mode)
@@ -67,13 +67,15 @@
       (logclear! (-> self focus-status) (focus-status grabbed ignore))
       (target-exit)
       (target-indax-exit)
-      (set! *local-riding-before-grabbed?* #f))
+      (unless (and (nonnull? (-> self next-state))
+                   (case (-> self next-state name) (('target-indax-grab 'target-continue) #t)))
+        (set! *local-ride-carrier-slot* MP_INVALID_PLAYER_SLOT)))
   :code
     (behavior ((arg0 symbol))
       (set-forward-vel 0.0)
       (ja-channel-set! 1)
       (ja :group! daxter-indax-stance-ja :num! min)
-      (unless *local-riding-before-grabbed?*
+      (unless (mp-player-slot-valid? *local-ride-carrier-slot*)
         (let ((gp-0 0))
           (while (not (logtest? (-> self control status) (collide-status on-surface)))
             (+! gp-0 (- (current-time) (-> self clock old-frame-counter)))
