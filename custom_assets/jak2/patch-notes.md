@@ -1,14 +1,21 @@
+# 0.5.2
+-# Released 2026 December 21
+## Fixed
+- Daxter becoming spaghetti when doing backflips on his board
+- Not grounding yourself on slight slopes where you should be able to
+
 # 0.5.1
 -# Released 2026 December 20
 ## Added
 - **Speedrun mode**
   - If the host is in speedrun mode, it forces all clients into it also
-
 ## Changed
 - **Ashelinked**
   - Can pull the chain much faster now
 - **Discord integration**
   - Filled in some of the party features so people can see how many players your lobby has
+- **Daxter**
+  - Keeps shoulder riding through cutscenes and warp gates now
 ## Fixed
 - Seeing Jak in the Hip Hog mirror as Daxter
 - Recolored JET-Board glow shows more clearly
