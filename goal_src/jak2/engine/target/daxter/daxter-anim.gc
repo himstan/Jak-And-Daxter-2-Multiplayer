@@ -107,6 +107,7 @@
       ("jump-land" "indax-jump-land")
       ("jump-short-land" "indax-jump-land")
       ("jump-forward" "indax-jump-forward")
+      ("duck-high-jump" "indax-jump-forward")
       ("attack-from-stance" "indax-attack-spin")
       ("attack-from-stance-end" "indax-attack-spin-end")
       ("attack-from-stance-alt-end" "indax-attack-spin-end")
