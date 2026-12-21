@@ -479,7 +479,10 @@
           (set! (-> self skel generate-frame-function) create-interpolated-joint-animation-frame)
           (set! (-> self skel interp-select 0) 0)
           (set! (-> self skel interp-select 1) 0)
-          (set! (-> self skel prebind-function) #f)
+          (set! (-> self skel prebind-function)
+                (if (mp-target-daxter? (-> self parent 0))
+                    daxter-limit-board-scale!
+                    (the-as (function joint-anim-frame int joint-control int) #f)))
           (when (nonnull? (-> self neck))
             (set! (-> self neck flex-blend) 0.0))
           (when (and (nonnull? self (-> self head))

@@ -20,6 +20,7 @@
 (declare-type sparticle-launcher basic)
 
 (define-extern daxter-update-render-pose! (function sidekick none))
+(define-extern daxter-limit-board-scale! (function joint-anim-frame int joint-control int))
 (define-extern daxter-has-gun-pose? (function joint-control symbol))
 (define-extern get-daxter-pose-owner (function target sidekick))
 (define-extern pickup-target-pos (function process-focusable vector))
